@@ -247,20 +247,27 @@ Deno.serve(async (req) => {
   let breakerNote: any = null;
   if (body.due) {
     // the cron: tokens whose latest scan is oldest and past the limit (or lost inputs to a provider failure), a few per call
-    const { data: reports } = await supabase.from('token_reports').select('token_symbol, token_address, chain_id, report_content->metadata->>scanId');
+    // one database call returning a few bytes per token (2026-12-14): reading every token's latest scan here (54 REST calls, about
+    // 2.7 MB) on every cron run used up the free organization's 5 GB egress and got the project restricted
+    const { data: rows, error: dueError } = await supabase.rpc('token_refresh_due');
+    if (dueError) {   // the run still leaves its row, so monitoring sees the failure
+      const failed = [{ token: 'DUE', ok: false, rescanned: 0, error: `token_refresh_due failed: ${dueError.message}` }];
+      await finish(false, failed);
+      return json({ ok: false, results: failed }, 500);
+    }
     const due: Array<{ symbol: string; age: number; rank: number }> = [];
-    for (const r of reports ?? []) {
-      const scan = await latestScan({ symbol: r.token_symbol, address: r.token_address, chain: r.chain_id, report: null });
-      const age = scan ? ageHours(scan) : Infinity;
+    for (const r of (rows ?? []) as Array<{ token_symbol: string; scan_id: string | null; age_hours: number | null; has_gaps: boolean | null; page_scan_id: string | null }>) {
+      const scan = r.scan_id ? { id: r.scan_id } : null;
+      const age = scan && r.age_hours != null ? Number(r.age_hours) : Infinity;
       // rank 0: the page does not show the latest scan and that scan is complete (a visitor's scan on the site): a rebuild, no rescan
       // rank 1: past the age limit, missing, or the latest scan lost inputs to a provider failure: a rescan
       // a provider gap is retried once the incomplete scan is an hour old (each refresh already tries RESCANS times): a provider that
       // keeps failing must not trigger a paid rescan every 2 minutes
-      const gaps = scan ? transientGaps(scan).length : 0;
+      const gaps = scan && r.has_gaps ? 1 : 0;
       if (age > maxAge || (gaps && age > GAP_RETRY_HOURS)) due.push({ symbol: r.token_symbol, age, rank: 1 });
       // only a COMPLETE newer scan makes a page due for a rebuild: an incomplete one waits for its hourly retry above (2026-10-27: PENDLE
       // and WLD were rescanned every 2 minutes through this branch, two paid scans each time)
-      else if (scan && !gaps && (r as any).scanId !== scan.id) due.push({ symbol: r.token_symbol, age, rank: 0 });
+      else if (scan && !gaps && r.page_scan_id !== scan.id) due.push({ symbol: r.token_symbol, age, rank: 0 });
     }
     due.sort((a, b) => a.rank - b.rank || b.age - a.age);
     const limit = Math.max(1, Math.min(5, Number(body.limit ?? 2)));
