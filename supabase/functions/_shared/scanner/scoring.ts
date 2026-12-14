@@ -15,7 +15,7 @@ import { type Field, usable } from './field.ts';
 import { isRenounced } from './evm.ts';
 import type { ScanRecord } from './types.ts';
 
-export const SCORING_VERSION = '2.3.0'; // 2.2.0 -> 2.3.0: Community on structured LunarCrush + CoinGecko watchlist, live-checked Discord/Telegram; // 2.1.0 -> 2.2.0: concentration scored on raw top-10 with corroborated supply; measured zeros count; EVM absence claims earn nothing
+export const SCORING_VERSION = '2.4.0'; // 2.3.0 -> 2.4.0 (2026-12-14): LunarCrush dropped; sentiment is CoinGecko's community vote (max 15, an up-vote share leans high); dominance, interactions and trend have no source and leave the denominator; 2.2.0 -> 2.3.0: Community on structured LunarCrush + CoinGecko watchlist, live-checked Discord/Telegram; // 2.1.0 -> 2.2.0: concentration scored on raw top-10 with corroborated supply; measured zeros count; EVM absence claims earn nothing
 
 export interface DimensionScore {
   score: number | null;
@@ -122,7 +122,8 @@ export function scoreRecord(rec: ScanRecord): ScoreResult {
   // 2.3.0 (2026-10-27): structured LunarCrush inputs plus CoinGecko's watchlist, which every listed token has; Discord and Telegram
   // count when a live community is found and drop out of the denominator when there is none (never a penalty).
   const community = dimension([
-    { name: 'sentiment', field: so?.sentiment, max: 25, points: (v) => (v >= 75 ? 25 : v >= 60 ? 16 : v >= 45 ? 9 : v > 0 ? 4 : 0) },
+    // CoinGecko's up-vote share (2.4.0): most listed coins sit between 60 and 100, so only a clear majority scores well
+    { name: 'sentiment', field: so?.sentiment, max: 15, points: (v) => (v >= 85 ? 15 : v >= 70 ? 10 : v >= 50 ? 5 : v > 0 ? 2 : 0) },
     { name: 'social_dominance', field: so?.social_dominance, max: 15, points: (v) => (v >= 2 ? 15 : v >= 0.5 ? 10 : v >= 0.1 ? 6 : v > 0 ? 2 : 0) },
     { name: 'interactions_24h', field: so?.interactions_24h, max: 15, points: (v) => (v > 1e6 ? 15 : v > 1e5 ? 12 : v > 1e4 ? 8 : v > 1e3 ? 4 : v > 0 ? 1 : 0) },
     { name: 'trend', field: so?.trend, max: 10, points: (v) => (v === 'up' ? 10 : v === 'flat' ? 5 : 0) },

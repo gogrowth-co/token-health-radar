@@ -15,7 +15,6 @@
 //   `regenerate_snapshot: true` (bot-facing HTML is published content).
 import { serviceKey } from '../_shared/keys.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { fetchLunarCrushWithCache } from '../_shared/lunarcrushAPI.ts';
 import { requireAuthOrInternal, getClientIp } from '../_shared/authGuard.ts';
 import { AddressResolutionError, collectToken, normalizeChain, quality } from '../_shared/scanner/collect.ts';
 import { scoreRecord } from '../_shared/scanner/scoring.ts';
@@ -139,7 +138,7 @@ Deno.serve(async (req) => {
     }
 
     // Social + GitHub inputs (2026-10-27): links are gathered from the verified overrides, CoinGecko, CoinMarketCap, DefiLlama and the
-    // project's website and checked live on every scan (links.ts); LunarCrush is read from its structured coin list by contract address.
+    // project's website and checked live on every scan (links.ts). LunarCrush is no longer called (2026-12-14: its API needs a paid plan).
     const links = usable(rec.market.links) ? rec.market.links.value : {};
     // Verified corrections for tokens whose listed links point at the wrong channels: the first candidate of their kind.
     const { data: ov } = await supabase.from('token_social_overrides').select('telegram, discord, twitter, github, website, source_url').eq('token_address', rec.address_key).eq('chain_id', chainId).maybeSingle();
@@ -149,8 +148,7 @@ Deno.serve(async (req) => {
       address: addressForLookup, coingeckoId: usable(rec.market.coingecko_id) ? rec.market.coingecko_id.value : null, website: links.website ?? null,
       base: { github: links.github, discord: links.discord, telegram: links.telegram }, overrides: ov ?? undefined,
     });
-    const [lunar, telegram, discord, githubPick] = await Promise.all([
-      fetchLunarCrushWithCache(symbol ?? '', addressForLookup, chainId, supabase).catch(() => null),
+    const [telegram, discord, githubPick] = await Promise.all([
       bestCommunity(ctx, search, 'telegram'),
       bestCommunity(ctx, search, 'discord'),
       bestGithub(ctx, githubCandidates(search), search),
@@ -173,7 +171,7 @@ Deno.serve(async (req) => {
     const [priorDiscord, priorTelegram] = await Promise.all([priorCount('discord_members'), priorCount('telegram_members')]).catch(() => [null, null]);
     rec.social = {
       github,
-      community: communityFields({ lunar, watchlist: rec.market.watchlist_users,
+      community: communityFields({ sentimentVotes: rec.market.sentiment_votes_up_pct, watchlist: rec.market.watchlist_users,
         discord: reuseMemberCount(discord.field, priorDiscord, rec.scanned_at), telegram: reuseMemberCount(telegram.field, priorTelegram, rec.scanned_at) }, rec.scanned_at),
     };
     rec.quality = quality(rec, ctx, rec.quality.flags);
@@ -194,16 +192,17 @@ Deno.serve(async (req) => {
           ...key,
           discord_members: usable(rec.social.community.discord_members) ? rec.social.community.discord_members.value : null,
           telegram_members: usable(rec.social.community.telegram_members) ? rec.social.community.telegram_members.value : null,
-          galaxy_score: lunar?.galaxy_score ?? null,
-          alt_rank: lunar?.alt_rank ?? null,
-          sentiment: lunar?.sentiment ?? null,
-          interactions_24h: lunar?.interactions_24h ?? null,
-          posts_active: lunar?.posts_active ?? null,
-          contributors_active: lunar?.contributors_active ?? null,
-          social_dominance: lunar?.social_dominance ?? null,
-          trend: lunar?.trend ?? null,
-          lunarcrush_fetched_at: lunar ? (lunar.fetched_at ?? rec.scanned_at) : null, // a cache hit must not look freshly fetched
-          active_channels: [lunar ? 'lunarcrush' : null, usable(rec.social.community.telegram_members) ? 'telegram' : null, usable(rec.social.community.discord_members) ? 'discord' : null].filter(Boolean),
+          // LunarCrush columns stay null since 2026-12-14; sentiment is CoinGecko's up-vote share now
+          galaxy_score: null,
+          alt_rank: null,
+          sentiment: usable(rec.social.community.sentiment) ? rec.social.community.sentiment.value : null,
+          interactions_24h: null,
+          posts_active: null,
+          contributors_active: null,
+          social_dominance: null,
+          trend: null,
+          lunarcrush_fetched_at: null,
+          active_channels: [usable(rec.social.community.sentiment) ? 'coingecko_votes' : null, usable(rec.social.community.telegram_members) ? 'telegram' : null, usable(rec.social.community.discord_members) ? 'discord' : null].filter(Boolean),
           score: score.dimensions.community.score,
           updated_at: rec.scanned_at,
         },

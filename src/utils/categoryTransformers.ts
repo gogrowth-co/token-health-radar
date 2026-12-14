@@ -812,7 +812,7 @@ export const transformCommunityData = (data: CommunityData | null): CategoryFeat
   metrics.push({
     icon: Heart,
     title: "Sentiment",
-    description: "Community sentiment across social platforms — higher is more positive · Powered by LunarCrush®",
+    description: "Share of positive community sentiment votes on CoinGecko — higher is more positive",
     badgeLabel: sentiment > 0 ? `${sentiment.toFixed(1)}%` : "—",
     badgeVariant: sentVariant
   });
@@ -827,7 +827,7 @@ export const transformCommunityData = (data: CommunityData | null): CategoryFeat
   metrics.push({
     icon: TrendingUp,
     title: "Social Dominance",
-    description: "Share of total crypto social conversation — higher means more market mindshare · Powered by LunarCrush®",
+    description: "Share of total crypto social conversation · Not available: we have no social data source for it right now",
     badgeLabel: socialDominance > 0 ? `${socialDominance.toFixed(3)}%` : "—",
     badgeVariant: domVariant
   });
@@ -842,7 +842,7 @@ export const transformCommunityData = (data: CommunityData | null): CategoryFeat
   metrics.push({
     icon: Activity,
     title: "Trend",
-    description: "Social momentum direction — is buzz growing or fading? · Powered by LunarCrush®",
+    description: "Social momentum direction · Not available: we have no social data source for it right now",
     badgeLabel: trendLabel,
     badgeVariant: trendVariant
   });

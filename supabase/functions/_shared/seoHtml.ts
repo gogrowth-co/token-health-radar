@@ -537,7 +537,7 @@ const STATIC_DEFS: Record<StaticKey, { title: string; description: string; h1: s
     title: `Token Sniffer vs Token Health Scan — Honest Comparison`,
     description: "Compare Token Sniffer and Token Health Scan: scoring depth, chains, AI analysis, security signals, pricing.",
     h1: "Token Sniffer vs Token Health Scan",
-    body: `<p>Both tools surface token risks. ${SITE_NAME} adds AI risk analysis, multi-chain coverage including Solana, locked-liquidity duration data, GitHub-backed development scoring, and LunarCrush social sentiment.</p>`,
+    body: `<p>Both tools surface token risks. ${SITE_NAME} adds AI risk analysis, multi-chain coverage including Solana, locked-liquidity duration data, GitHub-backed development scoring, and community scoring from CoinGecko followers and sentiment votes plus live Discord and Telegram counts.</p>`,
     jsonLd: [
       {
         "@context": "https://schema.org",
@@ -660,7 +660,7 @@ const STATIC_DEFS: Record<StaticKey, { title: string; description: string; h1: s
         <li><strong>AI risk narrative</strong> — plain-English summary of every risk flag, not just raw data</li>
         <li><strong>Solana support</strong> — full scoring on Solana tokens, not just EVM chains</li>
         <li><strong>Development scoring</strong> — GitHub activity, contributors, and code health signals</li>
-        <li><strong>Community scoring</strong> — LunarCrush social sentiment, holder growth, social dominance</li>
+        <li><strong>Community scoring</strong> — CoinGecko followers and sentiment votes, live Discord and Telegram member counts</li>
         <li><strong>Locked liquidity duration</strong> — not just whether liquidity is locked, but for how long</li>
       </ul>
       <h2>When to use Token Sniffer</h2>

@@ -113,34 +113,27 @@ export async function collectGithub(ctx: ScanContext, githubUrl: string | undefi
   };
 }
 
-/** Community fields from the legacy providers' results. A zero or a missing answer is unknown, never a low score. */
+/** Community fields. A zero or a missing answer is unknown, never a low score. */
 /**
- * Community inputs (2026-10-27): LunarCrush's structured coin list (sentiment, social dominance, interactions; trend from its 7-day
- * series), CoinGecko's watchlist count, and the Discord and Telegram communities found and checked by links.ts. A token LunarCrush
- * does not track is 'not_listed' (a fact); only a LunarCrush call that did not answer is a provider failure.
+ * Community inputs (2.4.0, 2026-12-14): CoinGecko's watchlist count and its community sentiment vote (both free, in the market data
+ * response), and the Discord and Telegram communities found and checked by links.ts. LunarCrush was dropped: its API needs a paid plan
+ * (HTTP 402 from 2026-11-21) and its failure held every token page for three weeks. Social dominance, 24-hour interactions and the
+ * 7-day trend have no live source now: they are 'no_source' (shown as not available, out of the denominator), never a provider failure,
+ * so they never hold a page (Gabriel 2026-12-14: degrade, never halt).
  */
 export function communityFields(raw: {
-  lunar: { sentiment: number | null; social_dominance: number | null; interactions_24h: number | null; trend: string | null; fetched_at?: string; lookup?: 'ok' | 'not_listed' | 'failed'; detail?: string } | null;
+  sentimentVotes: Field<number>;
   watchlist: Field<number>;
   discord: Field<number>;
   telegram: Field<number>;
-}, nowIso: string): CommunityFacts {
-  // A provider timestamp in the future is invalid provenance: the reading is dropped instead of being reused as fresh.
-  const futureLunar = !!raw.lunar?.fetched_at && Date.parse(raw.lunar.fetched_at) > Date.parse(nowIso) + FUTURE_SKEW_MS;
-  const lunar = futureLunar ? null : raw.lunar;
-  const lc: SourceRef = { source: 'lunarcrush', fetched_at: lunar?.fetched_at ?? nowIso };
-  const absent = (what: string): Field<any> =>
-    !lunar || lunar.lookup === 'failed' ? unknown('provider_failed', `LunarCrush did not answer${lunar?.detail ? ` (${lunar.detail})` : ''}`, [lc])
-    : lunar.lookup === 'not_listed' ? unknown('not_listed', 'LunarCrush does not track this token', [lc])
-    : unknown('no_data', `LunarCrush has no ${what} for this token`, [lc]);
-  // A measured 0 is a reading (sentiment 0, dominance 0); only null/non-numeric/out-of-range is missing.
-  const num = (v: number | null | undefined, what: string, max = Infinity): Field<number> =>
-    lunar?.lookup === 'ok' && typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= max ? ok(v, lc, { confidence: 'medium' }) : absent(what);
+}, _nowIso: string): CommunityFacts {
+  const none = (what: string): Field<any> =>
+    unknown('no_source', `${what}: no live source since LunarCrush was dropped (2026-12-14)`);
   return {
-    sentiment: num(lunar?.sentiment, 'sentiment', 100),
-    social_dominance: num(lunar?.social_dominance, 'social dominance', 100),
-    interactions_24h: num(lunar?.interactions_24h, '24-hour interactions'),
-    trend: lunar?.lookup === 'ok' && (lunar.trend === 'up' || lunar.trend === 'down' || lunar.trend === 'flat') ? ok(lunar.trend, lc, { confidence: 'medium' }) : absent('7-day trend'),
+    sentiment: raw.sentimentVotes,
+    social_dominance: none('social dominance'),
+    interactions_24h: none('24-hour interactions'),
+    trend: none('7-day trend'),
     watchlist_users: raw.watchlist,
     discord_members: raw.discord,
     telegram_members: raw.telegram,
