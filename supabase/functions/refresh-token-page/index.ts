@@ -105,9 +105,11 @@ async function runScan(t: Token) {
 async function livePage(sym: string) {
   const r = await fetch(`${SITE}/token/${sym}?fresh=${Date.now()}`, { headers: { 'user-agent': 'Twitterbot/1.0' }, signal: AbortSignal.timeout(20000) });
   const html = r.ok ? await r.text() : '';
-  const m = html.match(/health score: ([\d—]+)\/100\. Security ([\d—]+), Liquidity ([\d—]+), Tokenomics ([\d—]+), Community ([\d—]+), Development ([\d—]+)/);
-  const num = (v: string) => (v === '—' ? null : Number(v));
-  return { status: r.status, scores: m ? { overall: num(m[1]), ...Object.fromEntries(DIMS.map((k, i) => [k, num(m[i + 2])])) } as Record<string, number | null> : null,
+  // the page carries its scores as data (2026-12-26); the sentence is for readers and may change
+  let scores: Record<string, number | null> | null = null;
+  const raw = html.match(/data-scores="([^"]+)"/)?.[1];
+  if (raw) try { scores = JSON.parse(raw.replace(/&quot;/g, '"').replace(/&#34;/g, '"').replace(/&amp;/g, '&')); } catch { /* reported as a mismatch */ }
+  return { status: r.status, scores,
     scannedAt: html.match(/<time datetime="([^"]+)"/)?.[1] ?? null };
 }
 

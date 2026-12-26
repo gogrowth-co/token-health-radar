@@ -14,6 +14,7 @@
 export const CHAIN_MAP = {
   ethereum: {
     name: 'Ethereum',
+    tag: 'ETH', // the network label on a token card (symbol below is the chain's gas coin)
     moralis: '0x1',
     goplus: '1',
     gecko: 'eth',
@@ -24,6 +25,7 @@ export const CHAIN_MAP = {
   },
   bsc: {
     name: 'BNB Chain',
+    tag: 'BNB',
     moralis: '0x38',
     goplus: '56',
     gecko: 'bsc',
@@ -34,6 +36,7 @@ export const CHAIN_MAP = {
   },
   arbitrum: {
     name: 'Arbitrum',
+    tag: 'ARB',
     moralis: '0xa4b1',
     goplus: '42161',
     gecko: 'arbitrum',
@@ -44,6 +47,7 @@ export const CHAIN_MAP = {
   },
   optimism: {
     name: 'Optimism',
+    tag: 'OP',
     moralis: '0xa',
     goplus: '10',
     gecko: 'optimism',
@@ -54,6 +58,7 @@ export const CHAIN_MAP = {
   },
   base: {
     name: 'Base',
+    tag: 'BASE',
     moralis: '0x2105',
     goplus: '8453',
     gecko: 'base',
@@ -64,6 +69,7 @@ export const CHAIN_MAP = {
   },
   polygon: {
     name: 'Polygon',
+    tag: 'POL',
     moralis: '0x89',
     goplus: '137',
     gecko: 'polygon_pos',
@@ -74,6 +80,7 @@ export const CHAIN_MAP = {
   },
   solana: {
     name: 'Solana',
+    tag: 'SOL',
     moralis: null,
     goplus: null,
     gecko: 'solana',

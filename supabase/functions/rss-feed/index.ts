@@ -46,7 +46,7 @@ function formatReportContent(report: TokenReport): string {
   }
 
   // Add Overall Score if available
-  if (content.metadata?.overallScore) {
+  if (typeof content.metadata?.overallScore === 'number') {
     description += `<h2>Overall Health Score: ${content.metadata.overallScore}/100</h2>\n\n`;
   }
 
@@ -54,11 +54,11 @@ function formatReportContent(report: TokenReport): string {
   if (content.metadata?.scores) {
     description += `<h2>Category Scores</h2>\n<ul>\n`;
     const scores = content.metadata.scores;
-    if (scores.security) description += `<li>Security: ${scores.security}/100</li>\n`;
-    if (scores.tokenomics) description += `<li>Tokenomics: ${scores.tokenomics}/100</li>\n`;
-    if (scores.liquidity) description += `<li>Liquidity: ${scores.liquidity}/100</li>\n`;
-    if (scores.community) description += `<li>Community: ${scores.community}/100</li>\n`;
-    if (scores.development) description += `<li>Development: ${scores.development}/100</li>\n`;
+    if (typeof scores.security === 'number') description += `<li>Security: ${scores.security}/100</li>\n`;
+    if (typeof scores.tokenomics === 'number') description += `<li>Tokenomics: ${scores.tokenomics}/100</li>\n`;
+    if (typeof scores.liquidity === 'number') description += `<li>Liquidity: ${scores.liquidity}/100</li>\n`;
+    if (typeof scores.community === 'number') description += `<li>Community: ${scores.community}/100</li>\n`;
+    if (typeof scores.development === 'number') description += `<li>Development: ${scores.development}/100</li>\n`;
     description += `</ul>\n\n`;
   }
 

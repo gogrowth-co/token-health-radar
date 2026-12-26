@@ -486,7 +486,7 @@ export default function ScanResult() {
     return finalText;
   })();
 
-  const networkName = isSolanaChain ? "SOL" : chainConfig?.name === "Base" ? "BASE" : (chainConfig?.name === "Arbitrum" ? "ARB" : "ETH");
+  const networkName = isSolanaChain ? "SOL" : (chainConfig?.tag ?? chainName);
   // Use the calculated overall score from the scan data
   const overallScore: number | null = typeof scanData.overall_score === 'number' ? scanData.overall_score : null;
 

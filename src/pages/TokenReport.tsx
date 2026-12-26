@@ -26,6 +26,7 @@ import {
   ChevronRight,
   CheckCircle,
   XCircle,
+  MinusCircle,
   AlertTriangle,
   Info,
   Wallet,
@@ -33,6 +34,7 @@ import {
   RefreshCw
 } from "lucide-react";
 import { Loader2 } from "lucide-react";
+import { isScore, notScoredReason, scoreBand, scoreLabel, type MaybeScore } from "@/utils/scoreDisplay";
 import {
   generateTokenTitle,
   generateTokenDescription,
@@ -77,14 +79,8 @@ interface ReportData {
     tokenSymbol: string;
     currentPrice: number;
     marketCap: number;
-    overallScore: number;
-    scores: {
-      security: number;
-      tokenomics: number;
-      liquidity: number;
-      community: number;
-      development: number;
-    };
+    overallScore: number | null; // null = not scored, never 0
+    scores: Record<"security" | "tokenomics" | "liquidity" | "community" | "development", number | null>;
     generatedAt: string;
   };
 }
@@ -153,8 +149,8 @@ export default function TokenReport() {
     tokenSymbol: tokenCacheData?.symbol || reportData?.metadata?.tokenSymbol || symbol || "",
     currentPrice: tokenCacheData?.current_price_usd ?? reportData?.metadata?.currentPrice ?? 0,
     marketCap: tokenCacheData?.market_cap_usd ?? reportData?.metadata?.marketCap ?? 0,
-    overallScore: reportData?.metadata?.overallScore ?? 0,
-    scores: reportData?.metadata?.scores || { security: 0, tokenomics: 0, liquidity: 0, community: 0, development: 0 },
+    overallScore: reportData?.metadata?.overallScore ?? null,
+    scores: reportData?.metadata?.scores || { security: null, tokenomics: null, liquidity: null, community: null, development: null },
     generatedAt: reportData?.metadata?.generatedAt || new Date().toISOString()
   }), [reportData, tokenCacheData, symbol]);
 
@@ -208,23 +204,20 @@ export default function TokenReport() {
   }, [safeMetadata.chainId, safeMetadata.tokenAddress, imageUrl]);
 
   // Memoize helper functions for performance
-  const getScoreColor = useMemo(() => (score: number) => {
-    if (score >= 80) return "text-green-600 dark:text-green-400";
-    if (score >= 60) return "text-yellow-600 dark:text-yellow-400";
-    return "text-red-600 dark:text-red-400";
-  }, []);
+  const getScoreColor = (score: MaybeScore) => ({
+    good: "text-green-600 dark:text-green-400",
+    medium: "text-yellow-600 dark:text-yellow-400",
+    bad: "text-red-600 dark:text-red-400",
+    none: "text-muted-foreground",
+  })[scoreBand(score)];
 
-  const getScoreIcon = useMemo(() => (score: number) => {
-    if (score >= 80) return <CheckCircle className="h-5 w-5 text-green-600 dark:text-green-400" />;
-    if (score >= 60) return <AlertTriangle className="h-5 w-5 text-yellow-600 dark:text-yellow-400" />;
-    return <XCircle className="h-5 w-5 text-red-600 dark:text-red-400" />;
-  }, []);
+  const getScoreIcon = (score: MaybeScore) => {
+    const Icon = { good: CheckCircle, medium: AlertTriangle, bad: XCircle, none: MinusCircle }[scoreBand(score)];
+    return <Icon className={`h-5 w-5 ${getScoreColor(score)}`} />;
+  };
 
-  const getScoreDescription = useMemo(() => (score: number) => {
-    if (score >= 80) return "Excellent";
-    if (score >= 60) return "Moderate";
-    return "High Risk";
-  }, []);
+  const getScoreDescription = (score: MaybeScore) =>
+    ({ good: "Excellent", medium: "Moderate", bad: "High Risk", none: "Not measured" })[scoreBand(score)];
 
   const renderAnalysisContent = (content: string | AnalysisSection) => {
     if (!content) return null;
@@ -521,9 +514,9 @@ export default function TokenReport() {
             {seoData.name} ({seoData.symbol.toUpperCase()}) Risk Report
           </h1>
           <div className="flex flex-wrap items-center gap-4 mb-4">
-            <Badge variant="outline">Overall Score: {reportData.metadata.overallScore}/100</Badge>
-            <Badge variant="outline">${metadata.currentPrice?.toFixed(4)}</Badge>
-            <Badge variant="outline">Market Cap: ${metadata.marketCap?.toLocaleString()}</Badge>
+            <Badge variant="outline">Overall Score: {scoreLabel(reportData.metadata.overallScore, "not scored")}</Badge>
+            {metadata.currentPrice ? <Badge variant="outline">${metadata.currentPrice.toFixed(4)}</Badge> : null}
+            {metadata.marketCap ? <Badge variant="outline">Market Cap: ${metadata.marketCap.toLocaleString()}</Badge> : null}
           </div>
           <p className="text-muted-foreground text-sm">
             Generated on {new Date(metadata.generatedAt).toLocaleDateString('en-US', { 
@@ -561,95 +554,32 @@ export default function TokenReport() {
         <section className="mb-8">
           <h2 className="text-2xl font-semibold mb-4">Risk Analysis Scores</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Security</CardTitle>
-                <Shield className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="flex items-center space-x-2">
-                  {getScoreIcon(metadata.scores.security)}
-                  <div className={`text-2xl font-bold ${getScoreColor(metadata.scores.security)}`}>
-                    {metadata.scores.security}/100
-                  </div>
-                </div>
-                <p className="text-xs text-muted-foreground mt-1">
-                  {getScoreDescription(metadata.scores.security)}
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Tokenomics</CardTitle>
-                <DollarSign className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="flex items-center space-x-2">
-                  {getScoreIcon(metadata.scores.tokenomics)}
-                  <div className={`text-2xl font-bold ${getScoreColor(metadata.scores.tokenomics)}`}>
-                    {metadata.scores.tokenomics}/100
-                  </div>
-                </div>
-                <p className="text-xs text-muted-foreground mt-1">
-                  {getScoreDescription(metadata.scores.tokenomics)}
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Liquidity</CardTitle>
-                <TrendingUp className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="flex items-center space-x-2">
-                  {getScoreIcon(metadata.scores.liquidity)}
-                  <div className={`text-2xl font-bold ${getScoreColor(metadata.scores.liquidity)}`}>
-                    {metadata.scores.liquidity}/100
-                  </div>
-                </div>
-                <p className="text-xs text-muted-foreground mt-1">
-                  {getScoreDescription(metadata.scores.liquidity)}
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Community</CardTitle>
-                <Users className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="flex items-center space-x-2">
-                  {getScoreIcon(metadata.scores.community)}
-                  <div className={`text-2xl font-bold ${getScoreColor(metadata.scores.community)}`}>
-                    {metadata.scores.community}/100
-                  </div>
-                </div>
-                <p className="text-xs text-muted-foreground mt-1">
-                  {getScoreDescription(metadata.scores.community)}
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Development</CardTitle>
-                <Code className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="flex items-center space-x-2">
-                  {getScoreIcon(metadata.scores.development)}
-                  <div className={`text-2xl font-bold ${getScoreColor(metadata.scores.development)}`}>
-                    {metadata.scores.development}/100
-                  </div>
-                </div>
-                <p className="text-xs text-muted-foreground mt-1">
-                  {getScoreDescription(metadata.scores.development)}
-                </p>
-              </CardContent>
-            </Card>
+            {([
+              ["Security", "security", Shield, reportData.securityAnalysis],
+              ["Tokenomics", "tokenomics", DollarSign, reportData.tokenomicsAnalysis],
+              ["Liquidity", "liquidity", TrendingUp, reportData.liquidityAnalysis],
+              ["Community", "community", Users, reportData.communityAnalysis],
+              ["Development", "development", Code, reportData.developmentAnalysis],
+            ] as const).map(([title, key, Icon, analysis]) => {
+              const score = metadata.scores?.[key];
+              return (
+                <Card key={key} data-score-card={key}>
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">{title}</CardTitle>
+                    <Icon className="h-4 w-4 text-muted-foreground" />
+                  </CardHeader>
+                  <CardContent>
+                    <div className="flex items-center space-x-2">
+                      {getScoreIcon(score)}
+                      <div className={`text-2xl font-bold ${getScoreColor(score)}`}>{scoreLabel(score)}</div>
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      {isScore(score) ? getScoreDescription(score) : `Missing data, not a finding${notScoredReason(analysis) ? `: ${notScoredReason(analysis)}` : ""}`}
+                    </p>
+                  </CardContent>
+                </Card>
+              );
+            })}
           </div>
         </section>
 
