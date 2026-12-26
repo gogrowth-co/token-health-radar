@@ -1,3 +1,4 @@
+import { scoreLabel } from "@/utils/scoreDisplay";
 import { trackPurchaseOnce } from "@/lib/analytics";
 
 import { useState, useEffect } from "react";
@@ -165,7 +166,7 @@ export default function Dashboard() {
                           <div className="flex items-center gap-4">
                             <div className="text-center">
                               <p className="text-sm text-muted-foreground">Score</p>
-                              <p className="font-medium">{scan.score_total}/100</p>
+                              <p className="font-medium">{scoreLabel(scan.score_total, "Not scored")}</p>
                             </div>
                             <Button variant="outline" size="sm" asChild>
                               <Link to={`/scan-result?token=${scan.token_address}`}>

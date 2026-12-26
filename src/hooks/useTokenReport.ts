@@ -46,14 +46,8 @@ interface ReportData {
     tokenSymbol: string;
     currentPrice: number;
     marketCap: number;
-    overallScore: number;
-    scores: {
-      security: number;
-      tokenomics: number;
-      liquidity: number;
-      community: number;
-      development: number;
-    };
+    overallScore: number | null;
+    scores: Record<"security" | "tokenomics" | "liquidity" | "community" | "development", number | null>;
     generatedAt: string;
   };
 }

@@ -9,7 +9,7 @@ interface TokenSEOData {
   coingecko_id?: string;
   current_price_usd?: number;
   market_cap_usd?: number;
-  overall_score?: number;
+  overall_score?: number | null;
   token_address: string;
   chain_id: string;
 }

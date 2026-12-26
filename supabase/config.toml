@@ -136,8 +136,3 @@ verify_jwt = false
 [functions.generate-hero-image]
 verify_jwt = false
 
-[functions.make-webhook]
-verify_jwt = false
-
-[functions.test-webhook-send]
-verify_jwt = false

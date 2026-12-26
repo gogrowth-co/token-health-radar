@@ -13,6 +13,7 @@ import TokenScore from "@/components/TokenScore";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { supabase } from "@/integrations/supabase/client";
+import { isScore, scoreLabel } from "@/utils/scoreDisplay";
 
 // Define interfaces for our token data
 interface TokenReport {
@@ -20,7 +21,7 @@ interface TokenReport {
   name: string;
   symbol: string;
   logo: string;
-  score: number;
+  score: number | null; // null = not scored
   categories: string[];
   color: string;
   description?: string;
@@ -44,17 +45,11 @@ const categoryIcons = {
   "Scaling": <Shield className="w-3 h-3" />
 };
 
-// Helper function to extract overall score from report content
-const extractOverallScore = (reportContent: any): number => {
-  if (reportContent?.metadata?.overallHealthScore) {
-    return reportContent.metadata.overallHealthScore;
-  }
-  if (reportContent?.metadata?.scores) {
-    const scores = reportContent.metadata.scores;
-    const avgScore = Math.round((scores.security + scores.liquidity + scores.tokenomics + scores.community + scores.development) / 5);
-    return avgScore;
-  }
-  return 75; // Default fallback score
+// The score the token's own page shows. Never recomputed here: averaging the categories counted a missing one as 0, and a
+// report without scores got a made-up 75 (28 of 54 tokens were wrong on 2026-12-26).
+const extractOverallScore = (reportContent: any): number | null => {
+  const overall = reportContent?.metadata?.overallScore;
+  return isScore(overall) ? overall : null;
 };
 
 // Helper function to determine categories based on token data
@@ -322,7 +317,7 @@ export default function TokenDirectory() {
                     {/* Score Display */}
                     <div className="text-center">
                       <div className="text-2xl font-bold text-foreground">
-                        {token.score}/100
+                        {scoreLabel(token.score, "Not scored")}
                       </div>
                       <div className="text-xs text-muted-foreground">Health Score</div>
                     </div>

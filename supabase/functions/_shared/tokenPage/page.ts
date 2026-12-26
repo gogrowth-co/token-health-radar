@@ -124,9 +124,16 @@ export function renderTokenPage(t) {
   const dev = t.development_score ?? "—";
   const canonical = `${SITE_URL}/token/${encodeURIComponent(t.symbol.toLowerCase())}`;
   const title = `${sym} Token Risk Analysis ${new Date().getFullYear()} | ${SITE_NAME}`;
-  const description =
-    `${name} (${sym}) health score: ${overall}/100. Security ${sec}, Liquidity ${liq}, ` +
-    `Tokenomics ${tok}, Community ${com}, Development ${dev}. Independent risk audit.`;
+  // An empty score is said in words, never "—/100" (2026-12-26). With an overall the sentence keeps its exact shape: V4's X package check
+  // and the refresh read-back parse it ("health score: N/100. Security N, ..."; a category we could not measure is "—").
+  const scored = typeof overall === "number";
+  const unmeasured = [["Security", sec], ["Liquidity", liq], ["Tokenomics", tok], ["Community", com], ["Development", dev]].filter(([, v]) => typeof v !== "number").map(([k]) => k);
+  const inWords = [["Security", sec], ["Liquidity", liq], ["Tokenomics", tok], ["Community", com], ["Development", dev]]
+    .map(([k, v]) => `${k} ${typeof v === "number" ? `${v}/100` : "not measured"}`).join(", ");
+  const description = scored
+    ? `${name} (${sym}) health score: ${overall}/100. Security ${sec}, Liquidity ${liq}, ` +
+      `Tokenomics ${tok}, Community ${com}, Development ${dev}. ${unmeasured.length ? `Not measured: ${unmeasured.join(", ")}. ` : ""}Independent risk audit.`
+    : `${name} (${sym}) has no overall health score yet: ${inWords}. Missing data is not a finding. Independent risk audit.`;
 
   const faqEntities = [
     {
@@ -134,7 +141,7 @@ export function renderTokenPage(t) {
       name: `What is the ${sym} health score?`,
       acceptedAnswer: {
         "@type": "Answer",
-        text: `${name} has an overall health score of ${overall}/100 — Security ${sec}, Liquidity ${liq}, Tokenomics ${tok}, Community ${com}, Development ${dev}.`,
+        text: scored ? `${name} has an overall health score of ${overall}/100: ${inWords}.` : `${name} has no overall health score yet: ${inWords}. Missing data is not a finding about the token.`,
       },
     },
     {
@@ -142,7 +149,7 @@ export function renderTokenPage(t) {
       name: `Is ${sym} safe?`,
       acceptedAnswer: {
         "@type": "Answer",
-        text: `${name} received a security score of ${sec}/100. Always do your own research.`,
+        text: typeof sec === "number" ? `${name} received a security score of ${sec}/100. Always do your own research.` : `We could not measure the security of ${name} in the latest scan, so we give no security score. Always do your own research.`,
       },
     },
     ...(Array.isArray(t.faq)
@@ -211,13 +218,13 @@ export function renderTokenPage(t) {
       t.price_usd ? `Current price: <strong>$${Number(t.price_usd).toFixed(6)}</strong>.` : ""
     } ${t.scanned_at ? `Scores from our scan of <time datetime="${esc(t.scanned_at)}">${esc(t.scanned_at.slice(0, 16).replace("T", " "))} UTC</time>.` : `Last updated ${(t.updated_at || new Date().toISOString()).split("T")[0]}.`}</p>
 
-    <div class="grid">
-      <div class="card"><div class="score ${scoreClass(overall)}">${overall}</div><div class="label">Overall</div></div>
-      <div class="card"><div class="score ${scoreClass(sec)}">${sec}</div><div class="label">Security</div></div>
-      <div class="card"><div class="score ${scoreClass(liq)}">${liq}</div><div class="label">Liquidity</div></div>
-      <div class="card"><div class="score ${scoreClass(tok)}">${tok}</div><div class="label">Tokenomics</div></div>
-      <div class="card"><div class="score ${scoreClass(com)}">${com}</div><div class="label">Community</div></div>
-      <div class="card"><div class="score ${scoreClass(dev)}">${dev}</div><div class="label">Development</div></div>
+    <div class="grid" data-scores="${esc(JSON.stringify({ overall: t.overall_score ?? null, security: t.security_score ?? null, liquidity: t.liquidity_score ?? null, tokenomics: t.tokenomics_score ?? null, community: t.community_score ?? null, development: t.development_score ?? null }))}">
+      <div class="card"><div class="score ${scoreClass(overall)}">${overall}</div><div class="label">Overall${scored ? "" : " (not scored)"}</div></div>
+      <div class="card"><div class="score ${scoreClass(sec)}">${sec}</div><div class="label">Security${typeof sec === "number" ? "" : " (not measured)"}</div></div>
+      <div class="card"><div class="score ${scoreClass(liq)}">${liq}</div><div class="label">Liquidity${typeof liq === "number" ? "" : " (not measured)"}</div></div>
+      <div class="card"><div class="score ${scoreClass(tok)}">${tok}</div><div class="label">Tokenomics${typeof tok === "number" ? "" : " (not measured)"}</div></div>
+      <div class="card"><div class="score ${scoreClass(com)}">${com}</div><div class="label">Community${typeof com === "number" ? "" : " (not measured)"}</div></div>
+      <div class="card"><div class="score ${scoreClass(dev)}">${dev}</div><div class="label">Development${typeof dev === "number" ? "" : " (not measured)"}</div></div>
     </div>
 
     ${t.what_is ? `<h2>What is ${esc(name)}?</h2><p>${esc(t.what_is)}</p>` : ""}
