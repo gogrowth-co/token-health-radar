@@ -39,6 +39,9 @@ export class ScanContext {
   stats: Record<string, ProviderStat> = {};
   calls = 0;
   credits = 0;
+  cmcIds = new Map<string, number>(); // address -> CoinMarketCap id resolved in this scan (market.ts), reused by links.ts
+  /** Drill: these providers answer nothing in this scan (internal callers only, run-token-scan `drill_fail`). */
+  failProviders: string[] = [];
   constructor(public budget: ScanBudget = DEFAULT_BUDGET, public now: () => Date = () => new Date()) {}
 
   private stat(p: string): ProviderStat {
@@ -48,12 +51,17 @@ export class ScanContext {
   async fetchJson<T = any>(
     provider: string,
     url: string,
-    init: RequestInit & { timeoutMs?: number; retries?: number; credits?: number; excerpt?: (d: any) => Record<string, unknown>; asText?: boolean } = {},
+    init: RequestInit & { timeoutMs?: number; retries?: number; credits?: number; excerpt?: (d: any) => Record<string, unknown>; asText?: boolean; answers?: number[] } = {},
   ): Promise<FetchResult<T>> {
     const fetched_at = this.now().toISOString();
     const ref: SourceRef = { source: provider, fetched_at };
     const st = this.stat(provider);
     const b = breaker.get(provider);
+    if (this.failProviders.includes(provider)) {
+      st.failures++;
+      st.last_reason = 'provider_failed';
+      return { ok: false, reason: 'provider_failed', ref, detail: 'drill: this provider was switched off for this scan' };
+    }
     if (b && b.openUntil > Date.now()) return { ok: false, reason: 'circuit_open', ref, detail: `${provider} circuit open` };
     if (this.calls >= this.budget.maxCalls) return { ok: false, reason: 'budget_exhausted', ref, detail: 'per-scan call budget spent' };
     const credits = init.credits ?? 0;
@@ -83,8 +91,8 @@ export class ScanContext {
         const text = await res.text();
         st.ms += Date.now() - t0;
         st.last_status = res.status;
-        if (res.status === 404) {
-          last = { ok: false, reason: 'not_found', status: 404, ref, detail: redact(text.slice(0, 160)) };
+        if (res.status === 404 || init.answers?.includes(res.status)) {   // `answers`: other statuses this endpoint uses to say "not here"
+          last = { ok: false, reason: 'not_found', status: res.status, ref, detail: redact(text.slice(0, 160)) };
           break; // a 404 is an answer, not a failure: don't retry, don't trip the breaker
         }
         if (res.status === 429) {

@@ -3,7 +3,7 @@
 // datasets (unlock schedule). All values are GLOBAL scope (aggregated across
 // chains), which is why they are never compared 1:1 against one chain's
 // on-chain totalSupply (USDC: 75.2B global vs 50.2B on Ethereum).
-import { crossCheckNumber, type Field, ok, type SourceRef, unknown } from './field.ts';
+import { type ReasonCode, crossCheckNumber, type Field, ok, type SourceRef, unknown } from './field.ts';
 import type { ScanContext } from './http.ts';
 
 export interface MarketData {
@@ -28,13 +28,13 @@ export interface MarketData {
 
 const CG_BASE = 'https://api.coingecko.com/api/v3';
 
-export async function fetchMarketData(ctx: ScanContext, cgPlatform: string, address: string, cmcAddress: string | null): Promise<MarketData> {
+export async function fetchMarketData(ctx: ScanContext, cgPlatform: string, address: string, cmcAddress: string | null, chainId: string | null = null): Promise<MarketData> {
   const key = Deno.env.get('COINGECKO_API_KEY');
   const cg = await ctx.fetchJson(`coingecko`, `${CG_BASE}/coins/${cgPlatform}/contract/${address}?localization=false&tickers=false&community_data=false&developer_data=false&sparkline=false`, {
     headers: key ? { 'x-cg-demo-api-key': key, Accept: 'application/json' } : { Accept: 'application/json' },
     excerpt: (d) => ({ id: d.id, circulating_supply: d.market_data?.circulating_supply, total_supply: d.market_data?.total_supply, max_supply: d.market_data?.max_supply, last_updated: d.market_data?.last_updated }),
   });
-  const cmc = cmcAddress ? await fetchCmc(ctx, cmcAddress) : cmcSkipped();
+  const cmc = cmcAddress ? await fetchCmc(ctx, cmcAddress, cg.ok ? String(cg.data?.symbol ?? '') : '', chainId) : cmcSkipped();
 
   const miss = <T>(r: { reason: any; detail?: string; ref: SourceRef }): Field<T> =>
     unknown<T>(r.reason === 'not_found' ? 'not_listed' : r.reason, r.detail, [r.ref]);
@@ -100,7 +100,30 @@ function cmcSkipped() {
   return { circulating_supply: f, total_supply: f, max_supply: f };
 }
 
-async function fetchCmc(ctx: ScanContext, address: string): Promise<{ circulating_supply: Field<number>; total_supply: Field<number>; max_supply: Field<number> }> {
+// CoinMarketCap lists these under another chain's contract, so no address match exists. Checked by hand 2026-12-26: circulating supply equals
+// CoinGecko's (OKB 21,000,000; VIRTUAL within 0.1%). Key: chain id + our address.
+const CMC_FIXED_ID: Record<string, number> = {
+  '0x1:0x75231f58b43240c9718dd58b4967c5114342a86c': 3897, // OKB
+  '0x2105:0x0b3e328455c4059eeb9e3f84b5543f74e24e7e1b': 29420, // VIRTUAL
+};
+
+/**
+ * CoinMarketCap's id by symbol, accepted ONLY when a listed coin carries exactly this contract (2026-12-26). Its lookup by address answers
+ * 400 "Invalid value for 'slug': 'null'" for some coins it does list (ARB, KAITO, AVNT, COAI); a symbol alone is never enough: "AERO"
+ * is a different coin there.
+ */
+async function cmcIdBySymbol(ctx: ScanContext, H: Record<string, string>, address: string, symbol: string, chainId: string | null): Promise<{ id: number | null; reason: ReasonCode; ref?: SourceRef }> {
+  const fixed = CMC_FIXED_ID[`${chainId}:${address.toLowerCase()}`];
+  if (fixed) return { id: fixed, reason: 'not_listed' };
+  if (!/^[a-z0-9.$_-]{1,20}$/i.test(symbol)) return { id: null, reason: 'not_listed' };
+  const r = await ctx.fetchJson('coinmarketcap', `https://pro-api.coinmarketcap.com/v1/cryptocurrency/map?symbol=${encodeURIComponent(symbol.toUpperCase())}`, { headers: H, credits: 1, retries: 1, answers: [400] });
+  if (!r.ok) return { id: null, reason: r.reason === 'not_found' ? 'not_listed' : r.reason, ref: r.ref };
+  const same = (a: unknown) => typeof a === 'string' && (chainId === 'solana' ? a === address : a.toLowerCase() === address.toLowerCase());
+  const hit = (Array.isArray(r.data?.data) ? r.data.data : []).find((c: any) => same(c?.platform?.token_address));
+  return { id: typeof hit?.id === 'number' ? hit.id : null, reason: 'not_listed', ref: r.ref };
+}
+
+async function fetchCmc(ctx: ScanContext, address: string, symbol: string, chainId: string | null): Promise<{ circulating_supply: Field<number>; total_supply: Field<number>; max_supply: Field<number> }> {
   const key = Deno.env.get('COINMARKETCAP_API_KEY');
   const none = (reason: any, detail?: string, refs: SourceRef[] = []) => {
     const f = unknown<number>(reason, detail, refs, { unit: 'tokens', scope: 'global' });
@@ -108,21 +131,26 @@ async function fetchCmc(ctx: ScanContext, address: string): Promise<{ circulatin
   };
   if (!key) return none('provider_failed', 'COINMARKETCAP_API_KEY not configured');
   const H = { 'X-CMC_PRO_API_KEY': key, Accept: 'application/json' };
-  const info = await ctx.fetchJson('coinmarketcap', `https://pro-api.coinmarketcap.com/v2/cryptocurrency/info?address=${encodeURIComponent(address)}&skip_invalid=true`, { headers: H, credits: 1, retries: 1 });
-  if (!info.ok) return none(info.reason === 'not_found' ? 'not_listed' : info.reason, info.detail, [info.ref]);
-  const entry: any = info.data?.data ? Object.values(info.data.data)[0] : null;
-  if (!entry?.id) return none('not_listed', 'CoinMarketCap has no asset for this address', [info.ref]);
-  const q = await ctx.fetchJson('coinmarketcap', `https://pro-api.coinmarketcap.com/v2/cryptocurrency/quotes/latest?id=${entry.id}`, {
+  const info = await ctx.fetchJson('coinmarketcap', `https://pro-api.coinmarketcap.com/v2/cryptocurrency/info?address=${encodeURIComponent(address)}&skip_invalid=true`, { headers: H, credits: 1, retries: 1, answers: [400] });
+  if (!info.ok && info.reason !== 'not_found') return none(info.reason, info.detail, [info.ref]);
+  let id: number | null = info.ok && info.data?.data ? ((Object.values(info.data.data)[0] as any)?.id ?? null) : null;
+  if (!id) {
+    const bySymbol = await cmcIdBySymbol(ctx, H, address, symbol, chainId);
+    if (!bySymbol.id) return none(bySymbol.reason, 'CoinMarketCap has no asset for this address', [info.ref, ...(bySymbol.ref ? [bySymbol.ref] : [])]);
+    id = bySymbol.id;
+  }
+  ctx.cmcIds.set(address.toLowerCase(), id);
+  const q = await ctx.fetchJson('coinmarketcap', `https://pro-api.coinmarketcap.com/v2/cryptocurrency/quotes/latest?id=${id}`, {
     headers: H,
     credits: 1,
     retries: 1,
     excerpt: (d) => {
-      const x = d.data?.[entry.id];
-      return { id: entry.id, circulating_supply: x?.circulating_supply, total_supply: x?.total_supply, max_supply: x?.max_supply, last_updated: x?.last_updated };
+      const x = d.data?.[id!];
+      return { id, circulating_supply: x?.circulating_supply, total_supply: x?.total_supply, max_supply: x?.max_supply, last_updated: x?.last_updated };
     },
   });
   if (!q.ok) return none(q.reason, q.detail, [q.ref]);
-  const d = q.data?.data?.[entry.id];
+  const d = q.data?.data?.[id];
   const num = (v: unknown, what: string): Field<number> =>
     typeof v === 'number' && v > 0 ? ok(v, q.ref, { unit: 'tokens', scope: 'global' }) : unknown('no_data', `CoinMarketCap has no ${what}`, [q.ref], { unit: 'tokens', scope: 'global' });
   return { circulating_supply: num(d?.circulating_supply, 'circulating supply'), total_supply: num(d?.total_supply, 'total supply'), max_supply: num(d?.max_supply, 'max supply') };

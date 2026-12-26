@@ -49,7 +49,8 @@ function dimension(inputs: Input[], opts: { minInputs?: number } = {}): Dimensio
     const single = !!f && (usable(f) as boolean) && !!i.corroborated && f.corroborated !== true && (!i.gateOnlyIf || i.gateOnlyIf(f.value));
     if (f && (usable(f) as boolean) && !single) used[i.name] = { value: f.value, points: i.points(f.value), max: i.max };
     else {
-      const why = !f ? 'missing' : single ? 'not_corroborated (one source only; two independent sources required)' : f.status === 'disputed' ? `disputed (${f.reason ?? 'sources_disagree'})` : (f.reason ?? 'unknown');
+      // a second source that is down for now is a gap to retry, not a fact about the token (field.ts lostReason)
+      const why = !f ? 'missing' : single ? (f.lost ? `${f.lost} (the second source did not answer)` : 'not_corroborated (one source only; two independent sources required)') : f.status === 'disputed' ? `disputed (${f.reason ?? 'sources_disagree'})` : (f.reason ?? 'unknown');
       if (f?.reason !== 'not_applicable') excluded[i.name] = why;
       if (i.required) missingRequired.push(`${i.name}: ${why}`);
     }
@@ -101,7 +102,7 @@ export function scoreRecord(rec: ScanRecord): ScoreResult {
   // corroborated too. The label-adjusted share stays a stored, displayed measurement but does not drive the score: it
   // depends on labels and on balances below rank 10 that no second source checks (Codex round 2, finding 2).
   const denominatorOk = usable(c.total_supply_onchain) && c.total_supply_onchain.corroborated === true;
-  const conc: Field<number> = { ...c.top10_pct, corroborated: usable(c.top10_pct) && c.top10_pct.corroborated === true && denominatorOk };
+  const conc: Field<number> = { ...c.top10_pct, corroborated: usable(c.top10_pct) && c.top10_pct.corroborated === true && denominatorOk, lost: c.top10_pct?.lost ?? c.total_supply_onchain?.lost };
   const tokenomics = dimension([
     { name: 'circulating_ratio', field: rec.derived.circulating_ratio, max: 35, points: (v) => band(v, [[0.3, 6], [0.5, 12], [0.7, 18], [0.9, 24]], 35), required: true, corroborated: true },
     { name: 'top10_pct', field: conc, max: 40, points: (v) => band(v, [[20, 40], [35, 32], [50, 22], [70, 12]], 4), required: true, corroborated: true },
