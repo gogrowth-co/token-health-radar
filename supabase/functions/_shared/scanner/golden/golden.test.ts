@@ -19,8 +19,27 @@ export function getPath(rec: ScanRecord, path: string): Field<unknown> | undefin
   return cur;
 }
 
-export function checkExpectations(rec: ScanRecord, expect: Record<string, any>): string[] {
+// What this test is for (rewritten 2026-12-26: it was red every day from 10 Oct, comparing today's market with numbers frozen on 24 Sep):
+// - a FACT (decimals, authorities, proxy, owner, address) must match exactly: a mismatch is a scanner bug or a wrong source;
+// - a MOVING number (supply in circulation, holder shares) must be there and in a wide band around the hand-verified value: a wrong field,
+//   a wrong unit or a lost factor of ten still fails, a quarterly release does not;
+// - an answer LOST for now (a provider busy or down) is counted, not failed: GitHub's address is rate limited all the time. When more than
+//   LOST_MAX of all checks are lost, the last test fails: then a provider is really down.
+const MOVING: Array<[RegExp, { rel?: number; abs?: number }]> = [
+  [/^market\.circulating_supply$|^unlocks\.unscheduled_supply$/, { rel: 0.3 }],
+  [/^chain\.top\d+_pct$/, { abs: 15 }],
+  [/^derived\.circulating_ratio$/, { abs: 0.15 }],
+  [/^chain\.total_supply_onchain$/, { rel: 0.3 }],
+];
+const LOST = new Set(['provider_failed', 'timeout', 'rate_limited', 'circuit_open', 'budget_exhausted']);
+export const LOST_MAX = 0.2;
+export const tally = { checks: 0, lost: [] as string[] };
+const today = () => new Date().toISOString().slice(0, 10);
+
+export function checkExpectations(rec: ScanRecord, expect: Record<string, any>, lost: string[] = []): string[] {
   const errors: string[] = [];
+  const settledSupply = corroborated(rec.market.circulating_supply);
+  const unlockDay = expect['unlocks.next_unlock_date']?.eq;
   for (const [path, e] of Object.entries(expect)) {
     if (path === 'flags') {
       const bad = rec.quality.flags.filter((f) => f.severity !== 'info');
@@ -31,6 +50,23 @@ export function checkExpectations(rec: ScanRecord, expect: Record<string, any>):
     const f = getPath(rec, path);
     if (!f) {
       errors.push(`${path}: field missing`);
+      continue;
+    }
+    // an answer that did not arrive, or could not be confirmed because the second source did not answer
+    if ((f.reason && LOST.has(f.reason) && f.status !== 'ok') || (f.lost && ('corroborated' in e || f.status !== 'ok'))) { lost.push(`${path} (${f.lost ?? f.reason})`); continue; }
+    // unlock facts are inferred from a supply two sources agree on; without that agreement there is nothing to infer
+    if (path.startsWith('unlocks.') && !settledSupply && (e.reason === 'no_data' || e.eq === 'derived_fully_circulating' || 'approx' in e)) continue;
+    // a dated unlock is a fact until its day; after it the next one must lie ahead
+    if (unlockDay && unlockDay < today() && path.startsWith('unlocks.next_unlock_')) {
+      if (path === 'unlocks.next_unlock_date' && f.status === 'ok' && String(f.value) < today()) errors.push(`${path} = ${f.value}: already past`);
+      continue;
+    }
+    const band = 'approx' in e ? MOVING.find(([re]) => re.test(path))?.[1] : undefined;
+    if (band) {
+      // the two market sources may disagree by a few percent on a given day: the value is still checked, the status is not
+      if (typeof f.value !== 'number' || !['ok', 'disputed'].includes(f.status)) { errors.push(`${path} = ${JSON.stringify(f.value)} [${f.status}${f.reason ? ':' + f.reason : ''}]: expected about ${e.approx}`); continue; }
+      const tol = band.abs ?? Math.abs(e.approx) * band.rel!;
+      if (Math.abs(f.value - e.approx) > tol) errors.push(`${path} = ${f.value}: far from the hand-verified ${e.approx} (band ${tol})`);
       continue;
     }
     const where = `${path} = ${JSON.stringify(f.value)} [${f.status}${f.reason ? ':' + f.reason : ''}]`;
@@ -100,7 +136,11 @@ for (const t of golden.tokens) {
     fn: async () => {
       resetBreakers();
       const rec = await collectToken(t.address, t.chain);
-      const errors = [...checkExpectations(rec, t.expect), ...checkInvariants(rec)];
+      const lost: string[] = [];
+      const errors = [...checkExpectations(rec, t.expect, lost), ...checkInvariants(rec)];
+      tally.checks += Object.keys(t.expect).length;
+      tally.lost.push(...lost.map((l) => `${t.id} ${l}`));
+      if (lost.length) console.log(`${t.id}: not answered now, not counted: ${lost.join('; ')}`);
       const outDir = Deno.env.get('GOLDEN_OUT');
       if (outDir) {
         await Deno.writeTextFile(`${outDir}/${t.id}.json`, JSON.stringify(rec, null, 1));
@@ -112,3 +152,9 @@ for (const t of golden.tokens) {
     },
   });
 }
+
+Deno.test('golden: the providers answered', () => {
+  const share = tally.checks ? tally.lost.length / tally.checks : 0;
+  if (share > LOST_MAX) throw new Error(`${tally.lost.length} of ${tally.checks} checks got no answer (limit ${LOST_MAX * 100}%): a data provider is down\n  - ${tally.lost.join('\n  - ')}`);
+});
+

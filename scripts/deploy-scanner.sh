@@ -21,7 +21,7 @@ deno check supabase/functions/_shared/scanner/*.ts supabase/functions/run-token-
 echo "gate 2/3: offline unit tests"
 deno test -A supabase/functions/_shared/scanner/scanner.test.ts
 echo "gate 3/3: live golden set"
-deno test -A supabase/functions/_shared/scanner/golden/
+deno test -A supabase/functions/_shared/scanner/golden/golden.test.ts
 
 echo "gate passed; deploying: ${FUNCS[*]}"
 for f in "${FUNCS[@]}"; do
