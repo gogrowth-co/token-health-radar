@@ -8,12 +8,13 @@
 //
 // Auth: x-refresh-secret = TOKEN_PAGE_REFRESH_SECRET (the V4 server: it can only ask for page refreshes), x-internal-secret, or the
 // service role key. Body: { tokens: [{ symbol } | { address, chain }], max_age_hours?: 24, no_rescan?: bool, force?: bool }
-// or { due: true, limit?: 2, max_age_hours?: 20 } (the cron: the tokens whose scan is oldest past the limit).
+// or { hubs: true } (rebuild the two crawler link lists now) or { due: true, limit?: 2, max_age_hours?: 20 } (the cron: the tokens whose scan is oldest past the limit).
 import { serviceKey } from '../_shared/keys.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { projectKeyRole } from '../_shared/authGuard.ts';
 import { DIMS, movedReport, noticeOf, reportFromScan, scanTime } from '../_shared/tokenPage/report.ts';
 import { renderTokenPage } from '../_shared/tokenPage/page.ts';
+import { syncHubs } from '../_shared/tokenPage/hubs.ts';
 import { BREAKER_WINDOW_H, PROBE_EVERY_H, RESCAN_TOKENS_PER_HOUR, breakerFrom } from './breaker.ts';
 import { heroBgSvg, ogCardSvg, storySvg, svgToPng, type CardInput } from '../_shared/tokenPage/card.ts';
 
@@ -268,8 +269,12 @@ Deno.serve(async (req) => {
   const started = Date.now();
   // every call leaves a row (token_page_refresh_runs): monitoring matches each cron run to its own result
   const { data: run } = await supabase.from('token_page_refresh_runs').insert({ trigger: body.due ? 'due' : 'tokens' }).select('id').single();
+  // the /token and /publications link lists crawlers read: once an hour from the cron, when a page was created, or on { hubs: true }
+  let hubsDue = body.hubs === true || (!!body.due && new Date(started).getUTCMinutes() < 10);
+  let hubs: Record<string, string> | null = null;
   const finish = async (ok: boolean, results: any[]) => {
     if (run?.id) await supabase.from('token_page_refresh_runs').update({ finished_at: new Date().toISOString(), ok, results }).eq('id', run.id);
+    if (hubsDue) hubs = await syncHubs(supabase, (key, html) => upload('seo-snapshots', key, html, 'text/html; charset=utf-8'));   // after the row: never delays or fails it
   };
   const maxAge = Number(body.max_age_hours ?? (body.due ? 20 : 24));
   // drill_fail: replay a provider outage on ONE named token (never the cron): its page must keep the last complete scan and name the gap
@@ -321,7 +326,7 @@ Deno.serve(async (req) => {
   }
   if (!refs.length) {
     await finish(true, []);
-    return json({ ok: true, results: [], note: !body.due ? 'no tokens given' : breakerNote?.rescans_due ? `ramp: ${breakerNote.rescans_due} token(s) due, ${RESCAN_TOKENS_PER_HOUR} rescans per hour` : 'nothing due', breaker: breakerNote });
+    return json({ ok: true, results: [], note: !body.due ? 'no tokens given' : breakerNote?.rescans_due ? `ramp: ${breakerNote.rescans_due} token(s) due, ${RESCAN_TOKENS_PER_HOUR} rescans per hour` : 'nothing due', breaker: breakerNote, hubs });
   }
   const results: any[] = [];
   for (const ref of refs) {
@@ -329,7 +334,8 @@ Deno.serve(async (req) => {
     results.push(ref.probe ? { ...(await refresh(ref, { ...opts, rescans: 1 })), probe: true } : await refresh(ref, opts));
   }
   const ok = results.every((r) => r.ok);
+  if (results.some((r) => r.new_page && r.ok)) hubsDue = true;
   await finish(ok, results.map((r) => ({ token: r.token, ok: r.ok, rescanned: r.rescanned ?? 0, scan_attempts: r.scan_attempts ?? 0, probe: !!r.probe,
     unchanged: !!r.unchanged, error: r.error ?? null, gaps: r.gaps ?? null, degraded: r.degraded ?? null })));
-  return json({ ok, results, ms: Date.now() - started, breaker: breakerNote });
+  return json({ ok, results, ms: Date.now() - started, breaker: breakerNote, hubs });
 });
