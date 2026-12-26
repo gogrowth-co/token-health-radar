@@ -6,7 +6,7 @@
  *   POST /functions/v1/partner-scan  {"chain":"base","address":"0x..."}   header x-partner-key: <secret>
  *   200 scored result · 422 not scored (partner must not charge) · 400 bad input · 401 bad key · 502 scan failed
  */
-import { normalizeScanInput, runScan } from "../_shared/paidScan.ts";
+import { isFullScore, normalizeScanInput, runScan } from "../_shared/paidScan.ts";
 import { sha256Hex } from "../_shared/x402.ts";
 
 function json(body: unknown, status = 200) {
@@ -36,8 +36,8 @@ Deno.serve(async (req: Request) => {
   try {
     const result = await runScan(norm.address, norm.chainName, norm.chainId);
     console.log(`[partner-scan] ${partner} ${norm.chainName}:${norm.address} overall=${result.overall_score}`);
-    if (typeof result.overall_score !== "number") {
-      return json({ error: "Not scored: not enough verified data for a verdict.", partial: result }, 422);
+    if (!isFullScore(result)) {
+      return json({ error: result.partial ? "Partial score only: a security check has no agreed answer." : "Not scored: not enough verified data for a verdict.", partial: result }, 422);
     }
     return json(result);
   } catch (e) {

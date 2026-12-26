@@ -59,6 +59,13 @@ interface HowToBuyStep {
   icon?: string;
 }
 
+interface TokenNotice {
+  status: "moved" | "bridged";
+  text: string;
+  newSymbol?: string | null;
+  sourceUrl?: string | null;
+}
+
 interface ReportData {
   whatIsToken: string;
   riskOverview: string;
@@ -80,6 +87,8 @@ interface ReportData {
     currentPrice: number;
     marketCap: number;
     overallScore: number | null; // null = not scored, never 0
+    partial?: string[] | null; // security checks without an agreed answer: they earned no points
+    notice?: TokenNotice | null;
     scores: Record<"security" | "tokenomics" | "liquidity" | "community" | "development", number | null>;
     generatedAt: string;
   };
@@ -139,7 +148,12 @@ export default function TokenReport() {
   }, [symbol, refetch]);
 
   const reportData = data?.reportData;
-  const tokenCacheData = data?.tokenCacheData;
+  // a scan of a contract no market lists stores "Token 0x..." / "UNKNOWN" in the cache: the report's own name is the right one then
+  const tokenCacheData = useMemo(() => {
+    const cache = data?.tokenCacheData;
+    const useReport = cache?.symbol === "UNKNOWN" || data?.reportData?.metadata?.notice?.status === "moved";
+    return cache && useReport ? { ...cache, name: data?.reportData?.metadata?.tokenName || symbol?.toUpperCase() || cache.name, symbol: symbol || cache.symbol, current_price_usd: undefined, market_cap_usd: undefined } : cache;
+  }, [data, symbol]);
 
   // Create safe metadata with defaults to ensure consistent hook calls
   const safeMetadata = useMemo(() => ({
@@ -150,6 +164,8 @@ export default function TokenReport() {
     currentPrice: tokenCacheData?.current_price_usd ?? reportData?.metadata?.currentPrice ?? 0,
     marketCap: tokenCacheData?.market_cap_usd ?? reportData?.metadata?.marketCap ?? 0,
     overallScore: reportData?.metadata?.overallScore ?? null,
+    partial: reportData?.metadata?.partial ?? null,
+    notice: reportData?.metadata?.notice ?? null,
     scores: reportData?.metadata?.scores || { security: null, tokenomics: null, liquidity: null, community: null, development: null },
     generatedAt: reportData?.metadata?.generatedAt || new Date().toISOString()
   }), [reportData, tokenCacheData, symbol]);
@@ -492,7 +508,7 @@ export default function TokenReport() {
             symbol={seoData.symbol}
             logoUrl={seoData.logo_url}
             overallScore={reportData.metadata.overallScore}
-            heroUrl={heroUrl}
+            heroUrl={metadata.notice?.status === "moved" ? undefined : heroUrl}
             currentPrice={seoData.current_price_usd}
             marketCap={seoData.market_cap_usd}
           />
@@ -514,7 +530,7 @@ export default function TokenReport() {
             {seoData.name} ({seoData.symbol.toUpperCase()}) Risk Report
           </h1>
           <div className="flex flex-wrap items-center gap-4 mb-4">
-            <Badge variant="outline">Overall Score: {scoreLabel(reportData.metadata.overallScore, "not scored")}</Badge>
+            <Badge variant="outline">Overall Score: {scoreLabel(reportData.metadata.overallScore, "not scored")}{metadata.partial?.length ? " (partial)" : ""}</Badge>
             {metadata.currentPrice ? <Badge variant="outline">${metadata.currentPrice.toFixed(4)}</Badge> : null}
             {metadata.marketCap ? <Badge variant="outline">Market Cap: ${metadata.marketCap.toLocaleString()}</Badge> : null}
           </div>
@@ -523,12 +539,27 @@ export default function TokenReport() {
               year: 'numeric', 
               month: 'numeric', 
               day: 'numeric' 
-            })} | Updated Weekly | Last Updated: {new Date(metadata.generatedAt).toLocaleDateString('en-US', { 
+            })} | Updated Daily | Last Updated: {new Date(metadata.generatedAt).toLocaleDateString('en-US', { 
               month: 'long', 
               year: 'numeric' 
             })}
           </p>
         </header>
+
+        {metadata.notice && (
+          <section className="mb-8" role="note" data-token-notice={metadata.notice.status}>
+            <Card className="border-yellow-600/60">
+              <CardContent className="pt-6 flex gap-3">
+                <AlertTriangle className="h-5 w-5 shrink-0 text-yellow-600 dark:text-yellow-400" />
+                <p className="leading-relaxed">
+                  {metadata.notice.text}
+                  {metadata.notice.newSymbol && <> <Link to={`/token/${metadata.notice.newSymbol.toLowerCase()}`} className="text-primary underline">See the {metadata.notice.newSymbol.toUpperCase()} report</Link>.</>}
+                  {metadata.notice.sourceUrl && <> <a href={metadata.notice.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-primary underline">Official source</a>.</>}
+                </p>
+              </CardContent>
+            </Card>
+          </section>
+        )}
 
         {/* What is Token */}
         <section className="mb-8">
@@ -551,7 +582,7 @@ export default function TokenReport() {
         </section>
 
         {/* Scores Grid */}
-        <section className="mb-8">
+        {metadata.notice?.status !== "moved" && <section className="mb-8">
           <h2 className="text-2xl font-semibold mb-4">Risk Analysis Scores</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {([
@@ -574,17 +605,17 @@ export default function TokenReport() {
                       <div className={`text-2xl font-bold ${getScoreColor(score)}`}>{scoreLabel(score)}</div>
                     </div>
                     <p className="text-xs text-muted-foreground mt-1">
-                      {isScore(score) ? getScoreDescription(score) : `Missing data, not a finding${notScoredReason(analysis) ? `: ${notScoredReason(analysis)}` : ""}`}
+                      {isScore(score) ? `${getScoreDescription(score)}${key === "security" && metadata.partial?.length ? `. Partial: ${metadata.partial.join("; ")}` : ""}` : `Missing data, not a finding${notScoredReason(analysis) ? `: ${notScoredReason(analysis)}` : ""}`}
                     </p>
                   </CardContent>
                 </Card>
               );
             })}
           </div>
-        </section>
+        </section>}
 
         {/* Detailed Analysis Sections */}
-        {[
+        {metadata.notice?.status !== "moved" && [
           { 
             title: "Security Score", 
             content: reportData.securityAnalysis, 

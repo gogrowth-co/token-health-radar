@@ -69,8 +69,9 @@ export function checkInvariants(rec: ScanRecord): string[] {
   const m = rec.market;
   const sec = score.dimensions.security;
   if (sec.score !== null) {
-    if (!corroborated(c.mint_authority_active)) errors.push('security scored without a corroborated mint authority');
-    if (rec.chain_id === 'solana' && !corroborated(c.freeze_authority_active)) errors.push('security scored without a corroborated freeze authority');
+    // 2.5.0: an uncorroborated authority may stand behind a Security score only when the score says so (partial)
+    if (!corroborated(c.mint_authority_active) && !sec.partial?.mint_authority_active) errors.push('security scored without a corroborated mint authority');
+    if (rec.chain_id === 'solana' && !corroborated(c.freeze_authority_active) && !sec.partial?.freeze_authority_active) errors.push('security scored without a corroborated freeze authority');
   }
   if (score.dimensions.tokenomics.score !== null) {
     if (!corroborated(m.circulating_supply)) errors.push('tokenomics scored without corroborated circulating supply');

@@ -65,9 +65,10 @@ function dimensionSection(dim, d) {
   const used = Object.entries(d.inputs_used || {});
   const points = used.map(([k, x]) => `${(SAY[k] || ((v) => `${LABEL(k)}: ${v}.`))(x.value)} (${x.points} of ${x.max} points)`);
   for (const [k, r] of Object.entries(d.inputs_excluded || {})) points.push(`Not counted: ${LABEL(k)} (${why(r)}).`);
+  const missed = Object.entries(d.partial || {}).map(([k, p]) => `${LABEL(k)}: ${why(p.why)}`);
   const weakest = [...used].sort((a, b) => (b[1].max - b[1].points) - (a[1].max - a[1].points))[0];
   const lead = weakest && weakest[1].points < weakest[1].max ? ` The most points were lost on ${LABEL(weakest[0])}.` : " Every input scored full points.";
-  return { summary: `${TITLE[dim]} scores ${d.score}/100 from ${used.length} input${used.length === 1 ? "" : "s"} read in this scan.${lead}`, keyPoints: points };
+  return { summary: `${TITLE[dim]} scores ${d.score}/100 from ${used.length} input${used.length === 1 ? "" : "s"} read in this scan.${missed.length ? ` It is a partial score: ${missed.join("; ")}, so ${missed.length > 1 ? "those checks earned" : "that check earned"} no points.` : ""}${lead}`, keyPoints: points };
 }
 
 const noDigits = (s) => typeof s === "string" && s.trim() && !/\d/.test(s);
@@ -84,6 +85,7 @@ export function reportFromScan(t, scan, old, cache) {
   const at = scanTime(scan);
   const date = at.slice(0, 10);
   const overall = ds.overall ?? scan.score_total ?? null;
+  const partial = (ds.partial || []).map((p) => `${LABEL(p.input)}: ${why(p.why)}`);
   const lowest = scored.sort((a, b) => scores[a] - scores[b])[0];
   const highest = [...scored].sort((a, b) => scores[b] - scores[a])[0];
   const orc = old?.report_content || {};
@@ -92,11 +94,11 @@ export function reportFromScan(t, scan, old, cache) {
     metadata: {
       scores, overallScore: overall, chainId: t.chain, tokenAddress: t.address.toLowerCase(),
       tokenName: name, tokenSymbol: sym, currentPrice: v(fd.market?.price_usd), marketCap: v(fd.market?.market_cap_usd),
-      scannedAt: at, scanId: scan.id, scoringVersion: scan.scoring_version, excludedDimensions: excluded,
+      scannedAt: at, scanId: scan.id, scoringVersion: scan.scoring_version, excludedDimensions: excluded, partial: partial.length ? partial : null,
       generatedBy: "scan", generatedAt: new Date().toISOString(),
     },
     whatIsToken: whatIs,
-    riskOverview: (overall != null ? `${name} (${sym}) scores ${overall}/100 in our scan of ${date}. ` : `${name} (${sym}) has no overall score in our scan of ${date}: we do not average around a dimension we could not score. `) +
+    riskOverview: (overall != null ? `${name} (${sym}) scores ${overall}/100 in our scan of ${date}. ${partial.length ? `This is a partial score: a security check has no agreed answer (${partial.join("; ")}), so it earned no points. ` : ""}` : `${name} (${sym}) has no overall score in our scan of ${date}: we do not average around a dimension we could not score. `) +
       (highest && lowest && highest !== lowest ? `${TITLE[highest]} is its strongest scored dimension at ${scores[highest]}; ${TITLE[lowest]} is its weakest at ${scores[lowest]}. ` : "") +
       (excluded.length ? `Not scored: ${excluded.map((k) => `${TITLE[k]} (${notScoredWhy(dims[k])})`).join("; ")}. That is missing data, not a finding about the token. ` : "") +
       `Every number on this page comes from that scan.`,
@@ -107,7 +109,7 @@ export function reportFromScan(t, scan, old, cache) {
     developmentAnalysis: dimensionSection("development", dims.development),
     howToBuy: Array.isArray(orc.howToBuy) && orc.howToBuy.every((s) => noDigits(`${s.title || ""} ${s.description || ""}`.replace(/^\s*\d+\.?/, ""))) ? orc.howToBuy : null,
     faq: [
-      { question: `What is the ${sym} health score?`, answer: `${overall != null ? `${overall}/100` : "No overall score"} in our scan of ${date}: ${DIMS.map((k) => `${TITLE[k]} ${scores[k] ?? "not scored"}`).join(", ")}.` },
+      { question: `What is the ${sym} health score?`, answer: `${overall != null ? `${overall}/100${partial.length ? " (partial)" : ""}` : "No overall score"} in our scan of ${date}: ${DIMS.map((k) => `${TITLE[k]} ${scores[k] ?? "not scored"}`).join(", ")}.` },
       { question: `How often is ${sym} scanned?`, answer: `We scan it again whenever its latest scan is more than a day old and someone needs it, and this page always shows the latest scan with its date.` },
       { question: `Where does the ${sym} security score come from?`, answer: `From on-chain contract checks read in the scan (GoPlus and chain data): honeypot, pause and blacklist functions, taxes, mint and freeze authorities, and upgradeability. It is not a code audit.` },
     ],
@@ -115,3 +117,22 @@ export function reportFromScan(t, scan, old, cache) {
   };
 }
 
+
+/** The report of a token that moved to another contract: a notice, no scan, no score (Gabriel 2026-12-26). */
+export function movedReport(t, move, old) {
+  const orc = old?.report_content || {};
+  const sym = t.symbol.toUpperCase();
+  const none = Object.fromEntries(DIMS.map((k) => [k, null]));
+  return {
+    metadata: {
+      scores: none, overallScore: null, chainId: t.chain, tokenAddress: t.address.toLowerCase(), tokenName: old?.token_name || sym, tokenSymbol: sym,
+      currentPrice: null, marketCap: null, scannedAt: null, scanId: null, scoringVersion: null, excludedDimensions: DIMS, partial: null,
+      notice: noticeOf(move), generatedBy: "moved", generatedAt: new Date().toISOString(),
+    },
+    whatIsToken: noDigits(orc.whatIsToken) ? orc.whatIsToken : null,
+    riskOverview: move.notice, securityAnalysis: null, liquidityAnalysis: null, tokenomicsAnalysis: null, communityAnalysis: null, developmentAnalysis: null, howToBuy: null,
+    faq: [{ question: `Why does ${sym} have no health score?`, answer: move.notice }],
+    hero_image_url: null,
+  };
+}
+export const noticeOf = (m) => (m ? { status: m.status, text: m.notice, newSymbol: m.new_symbol || null, sourceUrl: m.source_url || null } : null);

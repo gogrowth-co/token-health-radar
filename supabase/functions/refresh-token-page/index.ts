@@ -12,7 +12,7 @@
 import { serviceKey } from '../_shared/keys.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { projectKeyRole } from '../_shared/authGuard.ts';
-import { DIMS, reportFromScan, scanTime } from '../_shared/tokenPage/report.ts';
+import { DIMS, movedReport, noticeOf, reportFromScan, scanTime } from '../_shared/tokenPage/report.ts';
 import { renderTokenPage } from '../_shared/tokenPage/page.ts';
 import { BREAKER_WINDOW_H, PROBE_EVERY_H, RESCAN_TOKENS_PER_HOUR, breakerFrom } from './breaker.ts';
 import { heroBgSvg, ogCardSvg, storySvg, svgToPng, type CardInput } from '../_shared/tokenPage/card.ts';
@@ -131,6 +131,22 @@ async function upload(bucket: string, key: string, body: Uint8Array | string, co
   if (error) throw new Error(`${bucket}/${key} upload failed: ${error.message}`);
 }
 
+// ---------- a token that moved ----------
+/** The notice page: no scan, no score, and the old score cards go (they would keep showing a number for a retired contract). */
+async function writeMoved(t: Token, move: any) {
+  if (!t.report) throw new Error(`${t.symbol.toUpperCase()} moved and has no page`);
+  const rc: any = movedReport(t, move, t.report);
+  const { error } = await supabase.from('token_reports').update({ report_content: rc }).eq('token_symbol', t.report.token_symbol);
+  if (error) throw new Error(`token_reports update failed: ${error.message}`);
+  const base = `${t.chain === '0x1' ? 'ethereum' : t.chain}/${t.address.toLowerCase()}`;
+  await supabase.storage.from('reports').remove(['og_1200x630.png', 'hero_1200x630.png', 'hero_1080x1920.png'].map((f) => `${base}/${f}`));
+  const html = renderTokenPage({ symbol: t.symbol, name: rc.metadata.tokenName, address: t.address.toLowerCase(), chain: t.chain, overall_score: null, notice: rc.metadata.notice, updated_at: new Date().toISOString(), what_is: rc.whatIsToken, risk_overview: rc.riskOverview, faq: rc.faq });
+  await upload('seo-snapshots', `token/${t.symbol}/index.html`, html, 'text/html; charset=utf-8');
+  const live = await livePage(t.symbol);
+  const ok = !!live.scores && Object.values(live.scores).every((v) => v === null);
+  return { ok, moved: true, live, live_matches_scan: ok, ...(ok ? {} : { error: `the live page still shows ${JSON.stringify(live.scores)}` }) };
+}
+
 // ---------- one token ----------
 async function refresh(ref: any, opts: { maxAge: number; noRescan: boolean; force: boolean; rescans?: number; drillFail?: string[] }) {
   const rescans = opts.rescans ?? RESCANS;
@@ -140,6 +156,8 @@ async function refresh(ref: any, opts: { maxAge: number; noRescan: boolean; forc
     out.token = (t.symbol || out.token).toUpperCase();
     Object.assign(out, { chain: t.chain, address: t.address, page: `${SITE}/token/${t.symbol}`, new_page: !t.report });
     let scan = await latestScan(t);
+    const { data: move } = await supabase.from('token_moves').select('*').eq('token_symbol', t.symbol.toLowerCase()).maybeSingle();
+    if (move?.status === 'moved') return Object.assign(out, await writeMoved(t, move));
     out.previous_scan = scan ? scanTime(scan) : null;
     // rescan when there is no scan, it is past the age limit, or it lost inputs to a provider failure; a gap that survives RESCANS
     // fresh scans is reported and nothing is published
@@ -168,6 +186,7 @@ async function refresh(ref: any, opts: { maxAge: number; noRescan: boolean; forc
 
     const { data: cache } = await supabase.from('token_data_cache').select('name, description, logo_url, current_price_usd, market_cap_usd').eq('token_address', t.address.toLowerCase()).limit(1).maybeSingle();
     const rc: any = reportFromScan(t, scan, t.report, cache);
+    if (move) rc.metadata.notice = noticeOf(move);   // a bridged copy: scored, and the page says which copy it is
     const addr = t.address.toLowerCase();
     const base = `${t.chain === '0x1' ? 'ethereum' : t.chain}/${addr}`;
     rc.hero_image_url = `${URL_}/storage/v1/object/public/reports/${base}/og_1200x630.png`;
@@ -175,7 +194,7 @@ async function refresh(ref: any, opts: { maxAge: number; noRescan: boolean; forc
     // the card first: a page never points at a card that failed to upload
     const card: CardInput = {
       name: rc.metadata.tokenName, symbol: t.symbol, chainLabel: CHAIN_LABEL[t.chain] ?? t.chain, logo: await logoData(cache?.logo_url ?? null),
-      overall: rc.metadata.overallScore ?? null, scores: rc.metadata.scores, price: fmtPrice(cache?.current_price_usd ?? rc.metadata.currentPrice ?? null),
+      overall: rc.metadata.overallScore ?? null, scores: rc.metadata.scores, partial: !!rc.metadata.partial, price: fmtPrice(cache?.current_price_usd ?? rc.metadata.currentPrice ?? null),
       mcap: fmtCap(cache?.market_cap_usd ?? rc.metadata.marketCap ?? null), date: at.slice(0, 10),
     };
     // one image per request: an edge worker's CPU budget covers one rasterisation, not three (WORKER_RESOURCE_LIMIT, 2026-10-27)
@@ -206,7 +225,7 @@ async function refresh(ref: any, opts: { maxAge: number; noRescan: boolean; forc
     }
     const { data: row } = await supabase.from('token_reports').select('updated_at').eq('token_symbol', t.report?.token_symbol ?? t.symbol).limit(1).maybeSingle();
     const html = renderTokenPage({
-      symbol: t.symbol, name: rc.metadata.tokenName, address: addr, chain: t.chain, overall_score: rc.metadata.overallScore,
+      symbol: t.symbol, name: rc.metadata.tokenName, address: addr, chain: t.chain, overall_score: rc.metadata.overallScore, partial: rc.metadata.partial, notice: rc.metadata.notice ?? null,
       ...Object.fromEntries(DIMS.map((k) => [`${k}_score`, rc.metadata.scores[k]])), price_usd: rc.metadata.currentPrice, updated_at: row?.updated_at ?? null,
       scanned_at: at, hero_image_url: rc.hero_image_url, what_is: rc.whatIsToken, risk_overview: rc.riskOverview, security_analysis: rc.securityAnalysis,
       liquidity_analysis: rc.liquidityAnalysis, tokenomics_analysis: rc.tokenomicsAnalysis, community_analysis: rc.communityAnalysis,

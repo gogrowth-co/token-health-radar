@@ -123,25 +123,26 @@ export function renderTokenPage(t) {
   const com = t.community_score ?? "—";
   const dev = t.development_score ?? "—";
   const canonical = `${SITE_URL}/token/${encodeURIComponent(t.symbol.toLowerCase())}`;
-  const title = `${sym} Token Risk Analysis ${new Date().getFullYear()} | ${SITE_NAME}`;
+  const moved = t.notice?.status === "moved";
+  const title = moved ? `${sym} Token Has Moved | ${SITE_NAME}` : `${sym} Token Risk Analysis ${new Date().getFullYear()} | ${SITE_NAME}`;
   // An empty score is said in words, never "—/100" (2026-12-26). With an overall the sentence keeps its exact shape: V4's X package check
   // and the refresh read-back parse it ("health score: N/100. Security N, ..."; a category we could not measure is "—").
   const scored = typeof overall === "number";
   const unmeasured = [["Security", sec], ["Liquidity", liq], ["Tokenomics", tok], ["Community", com], ["Development", dev]].filter(([, v]) => typeof v !== "number").map(([k]) => k);
   const inWords = [["Security", sec], ["Liquidity", liq], ["Tokenomics", tok], ["Community", com], ["Development", dev]]
     .map(([k, v]) => `${k} ${typeof v === "number" ? `${v}/100` : "not measured"}`).join(", ");
-  const description = scored
+  const description = moved ? t.notice.text : scored
     ? `${name} (${sym}) health score: ${overall}/100. Security ${sec}, Liquidity ${liq}, ` +
-      `Tokenomics ${tok}, Community ${com}, Development ${dev}. ${unmeasured.length ? `Not measured: ${unmeasured.join(", ")}. ` : ""}Independent risk audit.`
+      `Tokenomics ${tok}, Community ${com}, Development ${dev}. ${t.partial?.length ? "Partial score. " : ""}${unmeasured.length ? `Not measured: ${unmeasured.join(", ")}. ` : ""}Independent risk audit.`
     : `${name} (${sym}) has no overall health score yet: ${inWords}. Missing data is not a finding. Independent risk audit.`;
 
   const faqEntities = [
-    {
+    ...(moved ? [] : [{
       "@type": "Question",
       name: `What is the ${sym} health score?`,
       acceptedAnswer: {
         "@type": "Answer",
-        text: scored ? `${name} has an overall health score of ${overall}/100: ${inWords}.` : `${name} has no overall health score yet: ${inWords}. Missing data is not a finding about the token.`,
+        text: scored ? `${name} has ${t.partial?.length ? "a partial" : "an overall"} health score of ${overall}/100: ${inWords}.${t.partial?.length ? ` No agreed answer for: ${t.partial.join("; ")}.` : ""}` : `${name} has no overall health score yet: ${inWords}. Missing data is not a finding about the token.`,
       },
     },
     {
@@ -151,7 +152,7 @@ export function renderTokenPage(t) {
         "@type": "Answer",
         text: typeof sec === "number" ? `${name} received a security score of ${sec}/100. Always do your own research.` : `We could not measure the security of ${name} in the latest scan, so we give no security score. Always do your own research.`,
       },
-    },
+    }]),
     ...(Array.isArray(t.faq)
       ? t.faq
           .filter((f) => f && (f.question || f.q) && (f.answer || f.a))
@@ -172,7 +173,7 @@ export function renderTokenPage(t) {
       description,
       url: canonical,
       brand: { "@type": "Brand", name: SITE_NAME },
-      ...(typeof overall === "number"
+      ...(typeof overall === "number" && !t.partial?.length
         ? {
             aggregateRating: {
               "@type": "AggregateRating",
@@ -215,11 +216,12 @@ export function renderTokenPage(t) {
   <main>
     <h1>${esc(name)} (${esc(sym)}) Risk Analysis</h1>
     <p>Independent token health audit covering security, liquidity, tokenomics, community and development. ${
-      t.price_usd ? `Current price: <strong>$${Number(t.price_usd).toFixed(6)}</strong>.` : ""
+      t.price_usd && !moved ? `Current price: <strong>$${Number(t.price_usd).toFixed(6)}</strong>.` : ""
     } ${t.scanned_at ? `Scores from our scan of <time datetime="${esc(t.scanned_at)}">${esc(t.scanned_at.slice(0, 16).replace("T", " "))} UTC</time>.` : `Last updated ${(t.updated_at || new Date().toISOString()).split("T")[0]}.`}</p>
 
-    <div class="grid" data-scores="${esc(JSON.stringify({ overall: t.overall_score ?? null, security: t.security_score ?? null, liquidity: t.liquidity_score ?? null, tokenomics: t.tokenomics_score ?? null, community: t.community_score ?? null, development: t.development_score ?? null }))}">
-      <div class="card"><div class="score ${scoreClass(overall)}">${overall}</div><div class="label">Overall${scored ? "" : " (not scored)"}</div></div>
+    ${t.notice ? `<p><strong>${esc(t.notice.text)}</strong>${t.notice.newSymbol ? ` <a href="${SITE_URL}/token/${encodeURIComponent(t.notice.newSymbol.toLowerCase())}">See the ${esc(t.notice.newSymbol.toUpperCase())} report</a>.` : ""}${t.notice.sourceUrl ? ` <a href="${esc(t.notice.sourceUrl)}" rel="nofollow noopener">Official source</a>.` : ""}</p>` : ""}
+    <div class="grid"${moved ? " hidden" : ""} data-scores="${esc(JSON.stringify({ overall: t.overall_score ?? null, security: t.security_score ?? null, liquidity: t.liquidity_score ?? null, tokenomics: t.tokenomics_score ?? null, community: t.community_score ?? null, development: t.development_score ?? null }))}">
+      <div class="card"><div class="score ${scoreClass(overall)}">${overall}</div><div class="label">Overall${!scored ? " (not scored)" : t.partial?.length ? " (partial)" : ""}</div></div>
       <div class="card"><div class="score ${scoreClass(sec)}">${sec}</div><div class="label">Security${typeof sec === "number" ? "" : " (not measured)"}</div></div>
       <div class="card"><div class="score ${scoreClass(liq)}">${liq}</div><div class="label">Liquidity${typeof liq === "number" ? "" : " (not measured)"}</div></div>
       <div class="card"><div class="score ${scoreClass(tok)}">${tok}</div><div class="label">Tokenomics${typeof tok === "number" ? "" : " (not measured)"}</div></div>
@@ -228,7 +230,7 @@ export function renderTokenPage(t) {
     </div>
 
     ${t.what_is ? `<h2>What is ${esc(name)}?</h2><p>${esc(t.what_is)}</p>` : ""}
-    ${t.risk_overview ? `<h2>Risk overview</h2><p>${esc(t.risk_overview)}</p>` : ""}
+    ${t.risk_overview && !moved ? `<h2>Risk overview</h2><p>${esc(t.risk_overview)}</p>` : ""}
     ${sectionHtml("Security analysis", t.security_analysis)}
     ${sectionHtml("Liquidity analysis", t.liquidity_analysis)}
     ${sectionHtml("Tokenomics analysis", t.tokenomics_analysis)}

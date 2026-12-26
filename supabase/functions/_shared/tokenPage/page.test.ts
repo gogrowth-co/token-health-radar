@@ -30,3 +30,18 @@ Deno.test('screen helpers', () => {
   assertEquals(notScoredReason({ summary: 'Security is not scored in this scan (mint authority: sources disagree). We do not score a dimension' }), 'mint authority: sources disagree');
   assertEquals(notScoredReason('Security scores 90/100 from 6 inputs'), null);
 });
+
+const reportMod = await import('./report.ts');
+Deno.test('partial: said next to the score, no rating markup, the parsed sentence unchanged', () => {
+  const html = renderTokenPage({ ...base, overall_score: 53, security_score: 75, tokenomics_score: null, partial: ['mint authority: sources disagree'] });
+  assertMatch(html, /health score: 53\/100\. Security 75, Liquidity 40, Tokenomics —, Community 74, Development 22\. Partial score\. /);
+  assertMatch(html, /Overall \(partial\)/); assert(!html.includes('aggregateRating'));
+});
+Deno.test('moved: the notice, the new token, no score anywhere', () => {
+  const move = { status: 'moved', notice: 'This token has moved.', new_symbol: 'ACN', source_url: 'https://example.org/a' };
+  const rc = reportMod.movedReport({ symbol: 'aitech', chain: '0x38', address: '0xAB' }, move, { token_name: 'AITECH', report_content: { whatIsToken: 'A project.' } });
+  assertEquals([rc.metadata.overallScore, rc.metadata.notice.newSymbol, rc.hero_image_url], [null, 'ACN', null]);
+  const html = renderTokenPage({ symbol: 'aitech', name: 'AITECH', overall_score: null, notice: rc.metadata.notice, risk_overview: rc.riskOverview, faq: rc.faq });
+  assertMatch(html, /<title>AITECH Token Has Moved/); assertMatch(html, /href="[^"]*\/token\/acn">See the ACN report/);
+  assert(!/\d+\/100/.test(html)); assert(!html.includes('What is the AITECH health score'));
+});

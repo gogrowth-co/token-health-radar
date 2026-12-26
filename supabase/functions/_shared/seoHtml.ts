@@ -15,6 +15,7 @@
  *     receive actual prose, not just metadata.
  */
 
+import { renderTokenPage as buildTokenPage } from "./tokenPage/page.ts";
 export const SITE_URL = "https://tokenhealthscan.com";
 export const SITE_NAME = "Token Health Scan";
 export const TWITTER_HANDLE = "@tokenhealthscan";
@@ -154,6 +155,8 @@ export interface TokenSnapshotInput {
   address?: string | null;
   chain?: string | null;
   overall_score?: number | null;
+  partial?: string[] | null; // security checks without an agreed answer
+  notice?: { status: string; text: string; newSymbol?: string | null; sourceUrl?: string | null } | null; // moved or bridged token
   security_score?: number | null;
   liquidity_score?: number | null;
   tokenomics_score?: number | null;
@@ -165,6 +168,7 @@ export interface TokenSnapshotInput {
   market_cap_usd?: number | null;
   hero_image_url?: string | null;
   updated_at?: string | null;
+  scanned_at?: string | null;
   // Full report prose (2026-08-05) — populated from report_content's
   // per-dimension fields so bots/AEO crawlers get real content, not just
   // the score grid + one AI-summary paragraph.
@@ -179,156 +183,11 @@ export interface TokenSnapshotInput {
   faq?: Array<{ question?: string; q?: string; answer?: string; a?: string }> | null;
 }
 
-function sectionHtml(heading: string, section?: TokenAnalysisSection | null): string {
-  if (!section) return "";
-  const summary = section.summary ? `<p>${escHtml(section.summary)}</p>` : "";
-  const points =
-    Array.isArray(section.keyPoints) && section.keyPoints.length
-      ? `<ul>${section.keyPoints.map((p) => `<li>${escHtml(p)}</li>`).join("")}</ul>`
-      : "";
-  if (!summary && !points) return "";
-  return `<h2>${escHtml(heading)}</h2>${summary}${points}`;
-}
 
+// One builder for the token page (2026-12-26): this file kept an older copy, so a fix in tokenPage/page.ts never reached the live
+// fallback (seo-snapshot) and regenerate-seo-snapshot.
 export function renderTokenPage(t: TokenSnapshotInput): string {
-  const sym = (t.symbol || "").toUpperCase();
-  const name = t.name || sym;
-  const overall = t.overall_score ?? "—";
-  const sec = t.security_score ?? "—";
-  const liq = t.liquidity_score ?? "—";
-  const tok = t.tokenomics_score ?? "—";
-  const com = t.community_score ?? "—";
-  const dev = t.development_score ?? "—";
-  const canonical = `${SITE_URL}/token/${encodeURIComponent(t.symbol.toLowerCase())}`;
-  const title = `${sym} Token Risk Analysis ${new Date().getFullYear()} | ${SITE_NAME}`;
-  const description =
-    `${name} (${sym}) health score: ${overall}/100. Security ${sec}, Liquidity ${liq}, ` +
-    `Tokenomics ${tok}, Community ${com}, Development ${dev}. Independent risk audit.`;
-
-  const jsonLd: unknown[] = [
-    {
-      "@context": "https://schema.org",
-      "@type": "FinancialProduct",
-      name: `${name} (${sym})`,
-      description,
-      url: canonical,
-      brand: { "@type": "Brand", name: SITE_NAME },
-      ...(typeof overall === "number"
-        ? {
-            aggregateRating: {
-              "@type": "AggregateRating",
-              ratingValue: overall,
-              bestRating: 100,
-              worstRating: 0,
-              ratingCount: 1,
-            },
-          }
-        : {}),
-    },
-    {
-      "@context": "https://schema.org",
-      "@type": "BreadcrumbList",
-      itemListElement: [
-        { "@type": "ListItem", position: 1, name: "Home", item: SITE_URL },
-        { "@type": "ListItem", position: 2, name: "Tokens", item: `${SITE_URL}/token` },
-        { "@type": "ListItem", position: 3, name: `${sym}`, item: canonical },
-      ],
-    },
-    {
-      "@context": "https://schema.org",
-      "@type": "FAQPage",
-      mainEntity: [
-        {
-          "@type": "Question",
-          name: `What is the ${sym} health score?`,
-          acceptedAnswer: {
-            "@type": "Answer",
-            text: `${name} has an overall health score of ${overall}/100 — Security ${sec}, Liquidity ${liq}, Tokenomics ${tok}, Community ${com}, Development ${dev}.`,
-          },
-        },
-        {
-          "@type": "Question",
-          name: `Is ${sym} safe?`,
-          acceptedAnswer: {
-            "@type": "Answer",
-            text: `${name} received a security score of ${sec}/100. Always do your own research.`,
-          },
-        },
-      ],
-    },
-  ];
-
-  const body = `
-  <nav><a href="${SITE_URL}">${SITE_NAME}</a> › <a href="${SITE_URL}/token">Tokens</a> › ${escHtml(sym)}</nav>
-  <main>
-    <h1>${escHtml(name)} (${escHtml(sym)}) Risk Analysis</h1>
-    <p>Independent token health audit covering security, liquidity, tokenomics, community and development. ${
-      t.price_usd ? `Current price: <strong>$${Number(t.price_usd).toFixed(6)}</strong>.` : ""
-    } Last updated ${(t.updated_at || new Date().toISOString()).split("T")[0]}.</p>
-
-    <div class="grid">
-      <div class="card"><div class="score ${scoreClass(overall)}">${overall}</div><div class="label">Overall</div></div>
-      <div class="card"><div class="score ${scoreClass(sec)}">${sec}</div><div class="label">Security</div></div>
-      <div class="card"><div class="score ${scoreClass(liq)}">${liq}</div><div class="label">Liquidity</div></div>
-      <div class="card"><div class="score ${scoreClass(tok)}">${tok}</div><div class="label">Tokenomics</div></div>
-      <div class="card"><div class="score ${scoreClass(com)}">${com}</div><div class="label">Community</div></div>
-      <div class="card"><div class="score ${scoreClass(dev)}">${dev}</div><div class="label">Development</div></div>
-    </div>
-
-    ${t.what_is ? `<h2>What is ${escHtml(name)}?</h2><p>${escHtml(t.what_is)}</p>` : ""}
-    ${t.risk_overview ? `<h2>Risk overview</h2><p>${escHtml(t.risk_overview)}</p>` : ""}
-    ${!t.what_is && !t.risk_overview && t.ai_analysis ? `<h2>AI Risk Analysis</h2><p>${escHtml(t.ai_analysis).slice(0, 4000)}</p>` : ""}
-    ${!t.what_is && t.description ? `<h2>About ${escHtml(name)}</h2><p>${escHtml(t.description).slice(0, 2000)}</p>` : ""}
-    ${sectionHtml("Security analysis", t.security_analysis)}
-    ${sectionHtml("Liquidity analysis", t.liquidity_analysis)}
-    ${sectionHtml("Tokenomics analysis", t.tokenomics_analysis)}
-    ${sectionHtml("Community analysis", t.community_analysis)}
-    ${sectionHtml("Development analysis", t.development_analysis)}
-    ${
-      Array.isArray(t.how_to_buy) && t.how_to_buy.length
-        ? `<h2>How to buy ${escHtml(sym)}</h2><ol>${t.how_to_buy
-            .map((s) => `<li><strong>${escHtml(s.title || "")}</strong> ${escHtml(s.description || "")}</li>`)
-            .join("")}</ol>`
-        : ""
-    }
-    ${
-      Array.isArray(t.faq) && t.faq.length
-        ? `<h2>Frequently asked questions</h2>${t.faq
-            .filter((f) => (f.question || f.q) && (f.answer || f.a))
-            .slice(0, 6)
-            .map((f) => `<h3>${escHtml(f.question || f.q || "")}</h3><p>${escHtml(f.answer || f.a || "")}</p>`)
-            .join("")}`
-        : ""
-    }
-
-    ${
-      t.address
-        ? `<h2>Contract</h2><p>Chain: ${escHtml(t.chain || "ethereum")} · Address: <code>${escHtml(t.address)}</code></p>`
-        : ""
-    }
-
-    <a class="cta" href="${SITE_URL}/scan/${escHtml(t.chain || "ethereum")}/${escHtml(t.address || sym)}">Run a fresh scan →</a>
-
-    <h2>Related ${relatedTokenLinks(sym, t.chain).label}</h2>
-    <ul>
-      ${relatedTokenLinks(sym, t.chain).items}
-    </ul>
-    <h2>More from Token Health Scan</h2>
-    <ul>
-      <li><a href="${SITE_URL}/token">All token reports</a></li>
-      <li><a href="${SITE_URL}/token-scan-guide">How to read a token health scan</a></li>
-      <li><a href="${SITE_URL}/pricing">Pricing</a></li>
-    </ul>
-  </main>`;
-
-  return renderPage({
-    title,
-    description,
-    canonical,
-    ogImage: t.hero_image_url || DEFAULT_OG_IMAGE,
-    jsonLd,
-    bodyHtml: body,
-  });
+  return buildTokenPage(t);
 }
 
 // ─── Agent scan page ──────────────────────────────────────────────────────

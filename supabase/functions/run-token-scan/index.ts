@@ -90,7 +90,7 @@ Deno.serve(async (req) => {
       if (recent.data) {
         const dims = (recent.data.dimension_scores as any)?.dimensions ?? {};
         return json({ success: true, cached: true, scan_id: recent.data.id, scanned_at: recent.data.scanned_at, token_address: rawAddress.trim().toLowerCase(), chain_id: chainId,
-          overall_score: (recent.data.dimension_scores as any)?.overall ?? recent.data.score_total ?? null,
+          overall_score: (recent.data.dimension_scores as any)?.overall ?? recent.data.score_total ?? null, partial: (recent.data.dimension_scores as any)?.partial ?? null,
           scores: Object.fromEntries(['security', 'liquidity', 'tokenomics', 'community', 'development'].map((k) => [k, dims[k]?.score ?? null])), request_id: requestId });
       }
     }
@@ -253,6 +253,7 @@ Deno.serve(async (req) => {
       chain_id: chainId,
       overall_score: score.overall,
       overall_reason: score.overall_reason,
+      partial: score.partial ?? null,
       excluded_dimensions: score.excluded_dimensions,
       scoring_version: score.scoring_version,
       token_name: usable(rec.market.name) ? rec.market.name.value : null,

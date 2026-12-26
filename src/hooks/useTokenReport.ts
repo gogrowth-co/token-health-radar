@@ -47,6 +47,8 @@ interface ReportData {
     currentPrice: number;
     marketCap: number;
     overallScore: number | null;
+    partial?: string[] | null;
+    notice?: { status: "moved" | "bridged"; text: string; newSymbol?: string | null; sourceUrl?: string | null } | null;
     scores: Record<"security" | "tokenomics" | "liquidity" | "community" | "development", number | null>;
     generatedAt: string;
   };

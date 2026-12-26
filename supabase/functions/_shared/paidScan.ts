@@ -70,6 +70,8 @@ export interface ScanResult {
   chain: string;
   overall_score: number | null;
   overall_reason: string | null;
+  /** Checks that earned no points because no agreed answer exists: the score is real but partial, is never sold and never clears a rule. */
+  partial: Array<{ dimension: string; input: string; why: string }> | null;
   scores: Record<string, number | null>;
   scoring_version: string | null;
   verdict: string;
@@ -109,12 +111,15 @@ async function loadEvidence(scanId: string | null, address: string, chainId: str
   }
 }
 
-function verdictFor(scores: Record<string, number | null>, overall: number | null, reason: string | null): string {
+/** Only a full score is a verdict to pay for (Gabriel 2026-12-26: partial results stay free). */
+export const isFullScore = (r: { overall_score: number | null; partial?: unknown[] | null }): boolean => typeof r.overall_score === "number" && !r.partial?.length;
+
+function verdictFor(scores: Record<string, number | null>, overall: number | null, reason: string | null, partial: ScanResult["partial"] = null): string {
   if (typeof overall !== "number") return `Not scored: ${reason ?? "not enough verified data"}.`;
   const level = overall >= 80 ? "Healthy token" : overall >= 60 ? "Moderate risk token" : overall >= 40 ? "Elevated risk token" : "High risk token";
   const valid = Object.entries(scores).filter(([, v]) => typeof v === "number") as [string, number][];
   const weakest = valid.sort(([, a], [, b]) => a - b)[0];
-  return `${level} (${overall}/100).${weakest ? ` Weakest dimension: ${weakest[0]} at ${weakest[1]}/100.` : ""}`;
+  return `${partial?.length ? "Partial score. " : ""}${level} (${overall}/100).${weakest ? ` Weakest dimension: ${weakest[0]} at ${weakest[1]}/100.` : ""}`;
 }
 
 /** run-token-scan accepts a user JWT or x-internal-secret only (the service-role key is rejected). */
@@ -137,9 +142,10 @@ export async function runScan(address: string, chainName: string, chainId: strin
     chain: chainName,
     overall_score: data.overall_score ?? null,
     overall_reason: data.overall_reason ?? null,
+    partial: Array.isArray(data.partial) && data.partial.length ? data.partial : null,
     scores: data.scores ?? {},
     scoring_version: data.scoring_version ?? null,
-    verdict: verdictFor(data.scores ?? {}, data.overall_score ?? null, data.overall_reason ?? null),
+    verdict: verdictFor(data.scores ?? {}, data.overall_score ?? null, data.overall_reason ?? null, Array.isArray(data.partial) ? data.partial : null),
     scan_duration_ms: Date.now() - start,
     evidence,
   };
@@ -253,9 +259,9 @@ export async function executePaidScan(req: PaidScanRequest): Promise<PaidScanOut
   }
 
   // No overall score means the scanner could not verify enough data to give a verdict. The payer gets the
-  // partial data for free and nothing is settled: you pay for a result you can act on.
-  if (typeof result.overall_score !== "number") {
-    await mark({ status: "void", payer: verified.payer ?? null, error: "not_scored", scoring_version: result.scoring_version });
+  // partial data for free and nothing is settled: you pay for a result you can act on. The same for a partial score.
+  if (!isFullScore(result)) {
+    await mark({ status: "void", payer: verified.payer ?? null, error: typeof result.overall_score === "number" ? "partial_score" : "not_scored", scoring_version: result.scoring_version });
     return { kind: "not_scored", result };
   }
 
