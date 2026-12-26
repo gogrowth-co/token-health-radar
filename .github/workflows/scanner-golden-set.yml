@@ -30,7 +30,9 @@ jobs:
         with:
           deno-version: v2.x
       - name: Unit tests (offline)
-        run: deno test -A supabase/functions/_shared/scanner/scanner.test.ts
+        run: |
+          deno test -A supabase/functions/_shared/scanner/scanner.test.ts
+          deno test -A supabase/functions/_shared/scanner/golden/rules.test.ts
       - name: Golden set (live, read-only)
         env:
           COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
@@ -38,4 +40,4 @@ jobs:
           NANSEN_API_KEY: ${{ secrets.NANSEN_API_KEY }}
           HELIUS_API_KEY: ${{ secrets.HELIUS_API_KEY }}
           CHAINBASE_API_KEY: ${{ secrets.CHAINBASE_API_KEY }}
-        run: deno test -A supabase/functions/_shared/scanner/golden/
+        run: deno test -A supabase/functions/_shared/scanner/golden/golden.test.ts

@@ -1,5 +1,5 @@
 {
-  "description": "Golden test set for the THS scanner. Every expected value was verified by hand on 2026-09-24 from on-chain reads or primary sources, collected with standalone scripts that do not use the scanner code, and never copied from a THS page or report. The scanner must not deploy if any case fails (run: deno test -A golden/). A failure after deploy means drift or a provider problem: re-verify by hand before changing an expected value.",
+  "description": "Golden test set for the THS scanner. Every expected value was verified by hand on 2026-09-24 from on-chain reads or primary sources, collected with standalone scripts that do not use the scanner code, and never copied from a THS page or report. The scanner must not deploy if any case fails (run: deno test -A golden/). Facts must match exactly; moving numbers (circulating supply, holder shares) are checked in a wide band and lost provider answers are counted, not failed (golden.test.ts, 2026-12-26). A failure is a scanner bug, a changed source or a changed contract: re-verify by hand before changing an expected value.",
   "verified_at": "2026-09-24",
   "verified_by": "claude-code session (scanner rebuild, Phases 1/1.5/2)",
   "matchers": {
