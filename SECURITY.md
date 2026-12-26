@@ -84,6 +84,8 @@ curl -X POST https://your-project.supabase.co/functions/v1/debug-api-health \
 
 ### 3. Internal API Functions Secured - FIXED ✅
 
+> Airtable was removed on 2026-12-26 (Gabriel): these functions, their triggers and their cron no longer exist.
+
 **Issue:** Airtable sync functions had no authentication
 **Severity:** 🟠 HIGH
 
@@ -326,7 +328,6 @@ ENVIRONMENT=production  # or development
 MORALIS_API_KEY=your_moralis_key
 COINMARKETCAP_API_KEY=your_cmc_key
 OPENAI_API_KEY=sk-...
-AIRTABLE_ACCESS_TOKEN=your_airtable_token
 WEBACY_API_KEY=your_webacy_key
 GITHUB_API_KEY=your_github_token
 ```
