@@ -7,7 +7,7 @@ import { crossCheckBool, crossCheckNumber, ok, unknown, usable as usable_ } from
 import { resetBreakers, ScanContext } from './http.ts';
 import { solanaAdapter } from './solana.ts';
 import { evmAdapter, honeypotIsVerdict } from './evm.ts';
-import { computeUnlocks, datasetMatches, unlockSlugCandidates } from './market.ts';
+import { computeUnlocks, datasetMatches, fetchMarketData, unlockSlugCandidates } from './market.ts';
 import { applyLabel, buildConcentration, classifyLabel, type Holder } from './holders.ts';
 import { runPlausibility } from './plausibility.ts';
 import { bestCommunity, checkDiscord, checkTelegram, extractLinks, gatherLinks } from './links.ts';
@@ -401,7 +401,9 @@ Deno.test('scoring: a single-source mint/freeze authority earns no points and bl
   const single = crossCheckBool(ok(false, ref), unknown('rate_limited'), 'mint');
   const s = scoreRecord(fakeRecord({ 'chain.mint_authority_active': single, 'chain.freeze_authority_active': ok(false, ref, { corroborated: true }) }));
   assertEquals(s.dimensions.security.score, null);
-  assert(s.dimensions.security.inputs_excluded.mint_authority_active.startsWith('not_corroborated'));
+  assert(s.dimensions.security.inputs_excluded.mint_authority_active.startsWith('rate_limited'));   // the second source was busy: a gap to retry (2026-12-26)
+  const settled = scoreRecord(fakeRecord({ 'chain.mint_authority_active': crossCheckBool(ok(false, ref), unknown('no_data'), 'mint'), 'chain.freeze_authority_active': ok(false, ref, { corroborated: true }) }));
+  assert(settled.dimensions.security.inputs_excluded.mint_authority_active.startsWith('not_corroborated'));   // it answered: a fact
 });
 
 Deno.test('scoring: single-source circulating supply or top-10 share cannot score tokenomics', () => {
@@ -1514,4 +1516,57 @@ Deno.test('member count: a rate-limited read reuses a count from the last 24 h, 
   assertEquals(reuseMemberCount(dead, prior, nowIso).reason, 'link_dead', 'a dead link is an answer, never replaced');
   const fresh = ok(99, { source: 'discord', fetched_at: nowIso });
   assertEquals(reuseMemberCount(fresh, prior, nowIso).value, 99, 'a fresh count always wins');
+});
+
+// ---- 2026-12-26: a source that is down for now is a gap to retry, never "no data" ----
+const down = (reason: any = 'provider_failed') => unknown<any>(reason, 'down', [{ source: 'second', fetched_at: NOW.toISOString() }]);
+const silent = () => unknown<any>('no_data', 'nothing', [{ source: 'first', fetched_at: NOW.toISOString() }]);
+
+Deno.test('lost answer: "no data" from one source never hides that the other is down (SYRUP and COAI, 2026-12-26)', () => {
+  for (const r of ['provider_failed', 'timeout', 'rate_limited']) {
+    assertEquals([crossCheckBool(silent(), down(r), 'honeypot').reason, crossCheckBool(silent(), down(r), 'honeypot').lost], [r, r] as any);
+    assertEquals(crossCheckNumber(down(r), silent(), { label: 'x' }).reason, r as any);
+  }
+  assertEquals(crossCheckBool(silent(), down('circuit_open'), 'honeypot').reason, 'provider_failed');   // paused after failures: also temporary
+  assertEquals([crossCheckBool(silent(), silent(), 'honeypot').reason, crossCheckBool(silent(), silent(), 'honeypot').lost], ['no_data', undefined] as any);   // both answered: a fact
+});
+
+Deno.test('lost answer: the score names it as a provider gap, so the page refresh retries', () => {
+  const gap = /^(provider_failed|timeout|rate_limited)/;   // TRANSIENT in refresh-token-page and scan_has_transient_gaps() in the database
+  const evm = fakeRecord({ 'chain.honeypot': crossCheckBool(silent(), down(), 'honeypot') }); evm.chain_id = '0x1';
+  const hp = scoreRecord(evm).dimensions.security;
+  assert(gap.test(hp.inputs_excluded.honeypot));
+  const one = ok(0.5, { source: 'coingecko', fetched_at: NOW.toISOString() }, { corroborated: false });
+  const tok = (f: any) => scoreRecord(fakeRecord({ 'derived.circulating_ratio': f })).dimensions.tokenomics.inputs_excluded.circulating_ratio;
+  assert(gap.test(tok({ ...one, lost: 'timeout' })));
+  assert(/^not_corroborated/.test(tok(one)));   // the second source answered and has nothing: a fact, never retried
+});
+
+Deno.test('coinmarketcap: 400 by address falls back to the symbol, only with this exact contract', async () => {
+  Deno.env.set('COINMARKETCAP_API_KEY', 'test-key-not-real');
+  const A = '0x912ce59144191c1204e64559fe8253a0e49e6548';
+  const cg = { id: 'x', symbol: 'arb', name: 'X', market_data: { circulating_supply: 100, total_supply: 200 } };
+  const run = async (list: unknown[], mapStatus = 200, address = A, chain = '0xa4b1') => {
+    const ctx = new ScanContext();
+    stubFetch((url) => url.includes('coingecko') ? { json: cg } : url.includes('/info') ? { status: 400, json: {} } : url.includes('/map') ? { status: mapStatus, json: { data: list } }
+      : { json: { data: { [url.match(/id=(\d+)/)![1]]: { circulating_supply: 100, total_supply: 200 } } } });
+    try { return { m: await fetchMarketData(ctx, 'arbitrum-one', address, address, chain), ctx }; } finally { restore(); }
+  };
+  try {
+    const hit = await run([{ id: 1, platform: { token_address: '0xdead' } }, { id: 11841, platform: { token_address: A.toUpperCase().replace('0X', '0x') } }]);
+    assertEquals([hit.m.circulating_supply.corroborated, hit.ctx.cmcIds.get(A), hit.ctx.failures().coinmarketcap], [true, 11841, undefined] as any);
+    const other = await run([{ id: 29270, platform: { token_address: '0x3f5b' } }]);   // AERO: same symbol, another coin
+    assertEquals([other.m.circulating_supply.corroborated, other.m.circulating_supply.lost, other.ctx.cmcIds.size], [false, undefined, 0] as any);
+    assertEquals((await run([], 500)).m.circulating_supply.lost, 'provider_failed');
+    assertEquals((await run([], 200, '0x75231f58b43240c9718dd58b4967c5114342a86c', '0x1')).ctx.cmcIds.size, 1);   // OKB: fixed id
+  } finally { Deno.env.delete('COINMARKETCAP_API_KEY'); }
+});
+
+Deno.test('drill: a switched-off provider answers nothing and is never called', async () => {
+  let called = 0; stubFetch(() => { called++; return { json: {} }; });
+  try {
+    const ctx = new ScanContext(); ctx.failProviders = ['honeypot_is'];
+    const r = await ctx.fetchJson('honeypot_is', 'https://api.honeypot.is/x');
+    assertEquals([r.ok, (r as any).reason, called, ctx.failures().honeypot_is], [false, 'provider_failed', 0, 'provider_failed'] as any);
+  } finally { restore(); }
 });

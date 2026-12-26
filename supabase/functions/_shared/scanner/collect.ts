@@ -1,7 +1,7 @@
 // Scanner orchestrator: collect every field for one token into a ScanRecord.
 // Pure data collection: no DB access, no scoring. Used by run-token-scan and
 // by the golden-set tests, so what the tests check is what production runs.
-import { corroborated, type Field, ok, type SourceRef, unknown, usable } from './field.ts';
+import { corroborated, type Field, ok, type SourceRef, unknown, usable, lostReason } from './field.ts';
 import { ScanContext } from './http.ts';
 import { fetchMarketData, fetchUnlocks } from './market.ts';
 import { runPlausibility } from './plausibility.ts';
@@ -74,7 +74,7 @@ export async function collectToken(
     }
   }
   const address = canonical.value as string;
-  const marketFinal = await fetchMarketData(ctx, platform, address, address);
+  const marketFinal = await fetchMarketData(ctx, platform, address, address, chainId);
 
   // 2. Chain facts, liquidity, unlocks.
   const chain = await adapter.collect(ctx, address, marketFinal, chainId);
@@ -225,9 +225,10 @@ export function inferNoUnlocks(rec: ScanRecord): ScanRecord['unlocks'] {
 function derive(rec: ScanRecord): ScanRecord['derived'] {
   const m = rec.market;
   const ratio = (a: Field<number>, b: Field<number>, label: string, unit: string, mult = 1): Field<number> => {
-    if (!usable(a) || !usable(b) || b.value === 0) return unknown(a.status === 'disputed' || b.status === 'disputed' ? 'sources_disagree' : 'missing_input', `${label}: input missing or disputed`, [], { unit });
+    const lost = lostReason(a, b);
+    if (!usable(a) || !usable(b) || b.value === 0) return unknown(a.status === 'disputed' || b.status === 'disputed' ? 'sources_disagree' : lost ?? 'missing_input', `${label}: input missing or disputed`, [], { unit });
     const both = a.corroborated === true && b.corroborated === true;
-    return ok(Math.round((a.value / b.value) * mult * 1e4) / 1e4, [...a.sources, ...b.sources], { unit, confidence: both ? 'high' : 'medium', corroborated: both, ...(a.bound === 'upper' ? { bound: 'upper' as const, detail: `upper bound: ${label}` } : a.bound === 'lower' ? { bound: 'lower' as const, confidence: 'low' as const, detail: `lower bound: ${label}; ${a.detail ?? ''}`.trim() } : { detail: label }) });
+    return ok(Math.round((a.value / b.value) * mult * 1e4) / 1e4, [...a.sources, ...b.sources], { unit, confidence: both ? 'high' : 'medium', corroborated: both, ...(!both && lost ? { lost } : {}), ...(a.bound === 'upper' ? { bound: 'upper' as const, detail: `upper bound: ${label}` } : a.bound === 'lower' ? { bound: 'lower' as const, confidence: 'low' as const, detail: `lower bound: ${label}; ${a.detail ?? ''}`.trim() } : { detail: label }) });
   };
   // No schedule dataset and not provably fully circulating: the unlock schedule is not published where we read it (Gabriel 2026-10-27:
   // "unlocks: say not published"). A fact about the token, not a scan failure.

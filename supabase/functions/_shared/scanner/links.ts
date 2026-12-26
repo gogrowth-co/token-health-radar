@@ -52,9 +52,10 @@ export async function gatherLinks(ctx: ScanContext, a: {
   const tasks: Array<Promise<void>> = [];
   // CoinMarketCap: the project's own listed chat, source code and website
   if (cmcKey) tasks.push((async () => {
-    const r = await ctx.fetchJson('coinmarketcap_info', `https://pro-api.coinmarketcap.com/v2/cryptocurrency/info?address=${encodeURIComponent(a.address)}`, { headers: { 'X-CMC_PRO_API_KEY': cmcKey }, retries: 2 });
+    const known = ctx.cmcIds?.get(a.address.toLowerCase());   // the id market.ts resolved: some listed coins answer 400 by address
+    const r = await ctx.fetchJson('coinmarketcap_info', `https://pro-api.coinmarketcap.com/v2/cryptocurrency/info?${known ? `id=${known}` : `address=${encodeURIComponent(a.address)}`}`, { headers: { 'X-CMC_PRO_API_KEY': cmcKey }, retries: 2, answers: [400] });
     // CoinMarketCap answers 400 "Invalid value for 'slug'" for a contract it does not list (AITECH on BNB, 2026-10-28): an answer, not a failure
-    if (!r.ok) { if (r.reason !== 'not_found' && r.status !== 400) unread.push({ source: 'coinmarketcap', reason: r.reason }); else read.push('coinmarketcap'); return; }
+    if (!r.ok) { if (r.reason !== 'not_found') unread.push({ source: 'coinmarketcap', reason: r.reason }); else read.push('coinmarketcap'); return; }
     read.push('coinmarketcap');
     for (const coin of Object.values<any>(r.data?.data ?? {})) {
       const urls = coin?.urls ?? {};

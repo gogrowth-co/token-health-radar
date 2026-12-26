@@ -92,10 +92,10 @@ async function breaker() {
   return breakerFrom((data ?? []) as any);
 }
 
-async function runScan(t: Token) {
+async function runScan(t: Token, drillFail: string[] = []) {
   const r = await fetch(`${URL_}/functions/v1/run-token-scan`, {
     method: 'POST', headers: { 'Content-Type': 'application/json', 'x-internal-secret': Deno.env.get('INTERNAL_API_SECRET') ?? '' },
-    body: JSON.stringify({ token_address: t.address, chain_id: t.chain, force_refresh: true }), signal: AbortSignal.timeout(110_000),
+    body: JSON.stringify({ token_address: t.address, chain_id: t.chain, force_refresh: true, ...(drillFail.length ? { drill_fail: drillFail } : {}) }), signal: AbortSignal.timeout(110_000),
   });
   const body = await r.json().catch(() => ({}));
   if (!r.ok || body.success === false) throw new Error(`run-token-scan answered ${r.status}: ${body.error ?? body.error_code ?? 'no detail'}`);
@@ -132,7 +132,7 @@ async function upload(bucket: string, key: string, body: Uint8Array | string, co
 }
 
 // ---------- one token ----------
-async function refresh(ref: any, opts: { maxAge: number; noRescan: boolean; force: boolean; rescans?: number }) {
+async function refresh(ref: any, opts: { maxAge: number; noRescan: boolean; force: boolean; rescans?: number; drillFail?: string[] }) {
   const rescans = opts.rescans ?? RESCANS;
   const out: Record<string, any> = { token: String(ref.symbol ?? ref.address ?? '').toUpperCase(), ok: false };
   try {
@@ -145,7 +145,7 @@ async function refresh(ref: any, opts: { maxAge: number; noRescan: boolean; forc
     // fresh scans is reported and nothing is published
     for (let attempt = 0; !opts.noRescan && (!scan || ageHours(scan) > opts.maxAge || transientGaps(scan).length) && attempt < rescans; attempt++) {
       out.scan_attempts = (out.scan_attempts ?? 0) + 1;
-      await runScan(t);
+      await runScan(t, opts.drillFail);
       scan = await latestScan(t);
       if (!scan || ageHours(scan) > 1) throw new Error('the scan ran but no new scan was stored');
       out.rescanned = (out.rescanned ?? 0) + 1;
@@ -253,7 +253,9 @@ Deno.serve(async (req) => {
     if (run?.id) await supabase.from('token_page_refresh_runs').update({ finished_at: new Date().toISOString(), ok, results }).eq('id', run.id);
   };
   const maxAge = Number(body.max_age_hours ?? (body.due ? 20 : 24));
-  const opts = { maxAge, noRescan: !!body.no_rescan, force: !!body.force };
+  // drill_fail: replay a provider outage on ONE named token (never the cron): its page must keep the last complete scan and name the gap
+  const drillFail = !body.due && Array.isArray(body.tokens) && body.tokens.length === 1 && Array.isArray(body.drill_fail) ? body.drill_fail.map(String).slice(0, 5) : [];
+  const opts = { maxAge, noRescan: !!body.no_rescan, force: !!body.force, ...(drillFail.length ? { drillFail, rescans: 1 } : {}) };
   let refs: any[] = Array.isArray(body.tokens) ? body.tokens.map((t: any) => ({ ...t, probe: false })) : [];
   let breakerNote: any = null;
   if (body.due) {

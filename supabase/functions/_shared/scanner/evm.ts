@@ -5,7 +5,7 @@
 // and honeypot from GoPlus and honeypot.is's buy/sell simulation. GoPlus
 // answers "" (blank) for fields it could not determine (seen on proxies:
 // AAVE, USDC, PAXG) — blank becomes `unknown`, never `false`.
-import { crossCheckBool, crossCheckNumber, type Field, ok, type SourceRef, unknown, usable } from './field.ts';
+import { crossCheckBool, crossCheckNumber, type Field, lostReason, ok, type SourceRef, unknown, usable } from './field.ts';
 import type { ScanContext } from './http.ts';
 import { applyLabel, buildConcentration, fetchNansenLabels, type Holder, round } from './holders.ts';
 import { sellImpact } from './solana.ts';
@@ -79,7 +79,11 @@ const capability = (f: Field<boolean>): Field<boolean> =>
  * reading agrees; without it, the weak-negative rule applies.
  */
 export function withSourcify(sel: Field<boolean>, gp: Field<boolean>, sf: Field<boolean>, label: string): Field<boolean> {
-  if (!usable(sf)) return capability(crossCheckBool(sel, gp, label));
+  if (!usable(sf)) {
+    const c = capability(crossCheckBool(sel, gp, label));
+    const lost = c.lost ?? lostReason(sf);   // verified source that did not answer could still have settled it
+    return lost && c.corroborated !== true ? { ...c, lost } : c;
+  }
   const votes = [sel, gp].filter((v) => usable(v));
   const sources = [...sel.sources, ...gp.sources, ...sf.sources].map((x) => x);
   const others = (v: boolean) => votes.filter((x) => x.value === v);
@@ -99,7 +103,8 @@ export function withSourcify(sel: Field<boolean>, gp: Field<boolean>, sf: Field<
   if (usable(gp) && gp.value === true) {
     return { value: false, status: 'disputed', reason: 'sources_disagree', confidence: 'low', corroborated: false, unit: 'bool', detail: `${label}: verified source lists no such function but GoPlus reports it present`, sources };
   }
-  return { value: false, status: 'ok', confidence: 'medium', corroborated: false, unit: 'bool', detail: `${sf.detail}; no second reading available`, sources };
+  const lost = lostReason(sel, gp);
+  return { value: false, status: 'ok', confidence: 'medium', corroborated: false, unit: 'bool', detail: `${sf.detail}; no second reading available`, sources, ...(lost ? { lost } : {}) };
 }
 
 const zeroAddr = (hex: string | null | undefined) => !hex || /^0x0*$/.test(hex);

@@ -67,7 +67,7 @@ Deno.serve(async (req) => {
   try {
     const bodyText = await req.text();
     if (!bodyText.trim()) return json({ success: false, error: 'Empty body' }, 400);
-    const { token_address: rawAddress, chain_id, force_refresh, regenerate_snapshot, dry_run } = JSON.parse(bodyText);
+    const { token_address: rawAddress, chain_id, force_refresh, regenerate_snapshot, dry_run, drill_fail } = JSON.parse(bodyText);
     const chainId = normalizeChain(chain_id || '0x1');
     if (!chainId) return json({ success: false, error: 'Unsupported chain' }, 400);
     if (!rawAddress || typeof rawAddress !== 'string') return json({ success: false, error: 'Invalid token address' }, 400);
@@ -122,6 +122,8 @@ Deno.serve(async (req) => {
     const canonicalHint: string | null = canon?.data?.canonical_address ?? null;
 
     const ctx = new ScanContext();
+    // drill (internal callers only): these providers answer nothing, to replay an outage on one token
+    if (allowInternalOptions && Array.isArray(drill_fail)) ctx.failProviders = drill_fail.filter((p: unknown) => typeof p === 'string').slice(0, 5);
     let rec;
     try {
       rec = await collectToken(rawAddress, chainId, { ctx, previous, canonicalHint });

@@ -52,7 +52,27 @@ export interface Field<T = unknown> {
   // (kept as an observation) but it may not drive a score that requires corroboration.
   corroborated?: boolean;
   sources: SourceRef[];
+  // the temporary reason (provider_failed, timeout, rate_limited) one of the sources did not answer, when the value is missing or
+  // uncorroborated because of it. A retry can bring it back, so the scan is incomplete and never a fact about the token.
+  lost?: ReasonCode;
 }
+
+const TEMPORARY = new Set<ReasonCode>(['provider_failed', 'timeout', 'rate_limited', 'circuit_open']);
+/**
+ * Why an answer was lost for now, or undefined when every source answered (2026-12-26). Merging two sources used to keep the first
+ * source's reason: GoPlus "no_data" hid "honeypot.is is down", nothing retried, and SYRUP and COAI lost their score. A source whose
+ * circuit is open failed moments ago: the same thing.
+ */
+export function lostReason(...fields: Array<Field<any> | undefined | null>): ReasonCode | undefined {
+  for (const f of fields) {
+    if (!f) continue;
+    const answered = f.status === 'ok' && f.value !== null && f.value !== undefined;
+    const r = f.lost ?? (!answered && f.reason && TEMPORARY.has(f.reason) ? f.reason : undefined);
+    if (r) return r === 'circuit_open' ? 'provider_failed' : r;
+  }
+  return undefined;
+}
+const withLost = <T>(f: Field<T>, lost: ReasonCode | undefined): Field<T> => (lost ? { ...f, lost } : f);
 
 export function ok<T>(value: T, src: SourceRef | SourceRef[], opts: Partial<Field<T>> = {}): Field<T> {
   return { value, status: 'ok', confidence: 'medium', ...opts, sources: Array.isArray(src) ? src : [src] };
@@ -112,10 +132,11 @@ export function crossCheckNumber(
       sources,
     };
   }
-  if (usable(primary)) return { ...base, ...primary, confidence: 'medium', corroborated: false, detail: `single source; second source ${secondary.reason ?? 'unavailable'}`, sources };
-  if (usable(secondary)) return { ...base, ...secondary, confidence: 'medium', corroborated: false, detail: `single source; first source ${primary.reason ?? 'unavailable'}`, sources };
+  if (usable(primary)) return withLost({ ...base, ...primary, confidence: 'medium', corroborated: false, detail: `single source; second source ${secondary.reason ?? 'unavailable'}`, sources }, lostReason(secondary));
+  if (usable(secondary)) return withLost({ ...base, ...secondary, confidence: 'medium', corroborated: false, detail: `single source; first source ${primary.reason ?? 'unavailable'}`, sources }, lostReason(primary));
   if (primary.status === 'disputed') return primary;
-  return unknown(primary.reason ?? secondary.reason ?? 'no_data', `${opts.label}: no source returned a value`, sources, base);
+  const lost = lostReason(primary, secondary);
+  return withLost(unknown(lost ?? primary.reason ?? secondary.reason ?? 'no_data', `${opts.label}: no source returned a value`, sources, base), lost);
 }
 
 /** Same idea for booleans (authorities, proxy, pausable...): agree -> high, disagree -> disputed. */
@@ -129,9 +150,10 @@ export function crossCheckBool(primary: Field<boolean>, secondary: Field<boolean
     if (primary.value === secondary.value) return { value: primary.value, status: 'ok', confidence: 'high', corroborated: true, unit: 'bool', sources };
     return { value: primary.value, status: 'disputed', reason: 'sources_disagree', confidence: 'low', corroborated: false, unit: 'bool', detail: `${label}: sources disagree (${primary.value} vs ${secondary.value})`, sources };
   }
-  if (usable(primary)) return { ...primary, confidence: 'medium', corroborated: false, detail: `single source; second source ${secondary.reason ?? 'unavailable'}`, sources };
-  if (usable(secondary)) return { ...secondary, confidence: 'medium', corroborated: false, detail: `single source; first source ${primary.reason ?? 'unavailable'}`, sources };
-  return unknown(primary.reason ?? secondary.reason ?? 'no_data', `${label}: no source returned a value`, sources, { unit: 'bool' });
+  if (usable(primary)) return withLost({ ...primary, confidence: 'medium', corroborated: false, detail: `single source; second source ${secondary.reason ?? 'unavailable'}`, sources }, lostReason(secondary));
+  if (usable(secondary)) return withLost({ ...secondary, confidence: 'medium', corroborated: false, detail: `single source; first source ${primary.reason ?? 'unavailable'}`, sources }, lostReason(primary));
+  const lost = lostReason(primary, secondary);
+  return withLost(unknown(lost ?? primary.reason ?? secondary.reason ?? 'no_data', `${label}: no source returned a value`, sources, { unit: 'bool' }), lost);
 }
 
 // Two readings only corroborate each other when no source identity appears in both.
