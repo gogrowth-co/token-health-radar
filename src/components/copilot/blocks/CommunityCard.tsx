@@ -68,7 +68,7 @@ export function CommunityCard({ community }: CommunityCardProps) {
                   <TooltipTrigger asChild>
                     <Info className="h-3 w-3 ml-auto cursor-help text-muted-foreground/60" />
                   </TooltipTrigger>
-                  <TooltipContent side="top"><p className="text-xs">Powered by LunarCrush®</p></TooltipContent>
+                  <TooltipContent side="top"><p className="text-xs">CoinGecko community sentiment votes (share positive)</p></TooltipContent>
                 </Tooltip>
               </div>
               <div className="font-semibold">
@@ -85,7 +85,7 @@ export function CommunityCard({ community }: CommunityCardProps) {
                   <TooltipTrigger asChild>
                     <Info className="h-3 w-3 ml-auto cursor-help text-muted-foreground/60" />
                   </TooltipTrigger>
-                  <TooltipContent side="top"><p className="text-xs">Powered by LunarCrush®</p></TooltipContent>
+                  <TooltipContent side="top"><p className="text-xs">Not available: no social data source right now</p></TooltipContent>
                 </Tooltip>
               </div>
               <div className="font-semibold">
@@ -102,7 +102,7 @@ export function CommunityCard({ community }: CommunityCardProps) {
                   <TooltipTrigger asChild>
                     <Info className="h-3 w-3 ml-auto cursor-help text-muted-foreground/60" />
                   </TooltipTrigger>
-                  <TooltipContent side="top"><p className="text-xs">Powered by LunarCrush®</p></TooltipContent>
+                  <TooltipContent side="top"><p className="text-xs">Not available: no social data source right now</p></TooltipContent>
                 </Tooltip>
               </div>
               <div className="font-semibold">

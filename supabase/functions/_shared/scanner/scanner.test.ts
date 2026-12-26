@@ -30,7 +30,7 @@ function stubFetch(handler: (url: string, body: any) => { status?: number; json?
     return Promise.resolve(new Response(r.status === 204 ? null : r.text ?? JSON.stringify(r.json ?? {}), { status: r.status ?? 200 }));
   }) as typeof fetch;
 }
-const noCommunity = { lunar: null, watchlist: unknown('no_data'), discord: unknown('not_found'), telegram: unknown('not_found') } as any;
+const noCommunity = { sentimentVotes: unknown('no_data'), watchlist: unknown('no_data'), discord: unknown('not_found'), telegram: unknown('not_found') } as any;
 const restore = () => {
   globalThis.fetch = realFetch;
   resetBreakers();
@@ -126,7 +126,7 @@ Deno.test('labels: conservative classification', () => {
 function fakeRecord(over: Partial<Record<string, any>> = {}): ScanRecord {
   const u = unknown<any>('no_data');
   const chainKeys = ['decimals', 'total_supply_onchain', 'token_standard', 'mint_authority_active', 'freeze_authority_active', 'permanent_delegate', 'transfer_hook', 'transfer_tax_pct', 'buy_tax_pct', 'sell_tax_pct', 'honeypot', 'upgradeable_proxy', 'owner_address', 'pausable', 'blacklist', 'liquidity_locked_pct', 'creator_holding_pct', 'burned_supply', 'metadata_update_authority_active', 'holder_count', 'top1_pct', 'top5_pct', 'top10_pct', 'top20_pct', 'top10_excl_noncirculating_pct', 'noncirculating_labeled_pct', 'gini_coefficient', 'top_holders'];
-  const marketKeys = ['coingecko_id', 'name', 'symbol', 'logo_url', 'links', 'categories', 'platform_count', 'canonical_address', 'price_usd', 'market_cap_usd', 'fdv_usd', 'volume_24h_usd', 'circulating_supply', 'total_supply_market', 'max_supply', 'watchlist_users'];
+  const marketKeys = ['coingecko_id', 'name', 'symbol', 'logo_url', 'links', 'categories', 'platform_count', 'canonical_address', 'price_usd', 'market_cap_usd', 'fdv_usd', 'volume_24h_usd', 'circulating_supply', 'total_supply_market', 'max_supply', 'watchlist_users', 'sentiment_votes_up_pct'];
   const rec: any = {
     schema_version: 1,
     scanned_at: '2026-09-24T00:00:00Z',
@@ -155,7 +155,7 @@ Deno.test('scoring: missing required inputs -> dimension not scored, overall nul
   assertEquals(s.dimensions.community.score, null);
   assertEquals(s.dimensions.development.score, null);
   assertEquals(s.overall, null);
-  assertEquals(s.scoring_version, '2.3.0');
+  assertEquals(s.scoring_version, '2.4.0');
 });
 
 Deno.test('scoring: disputed input is excluded and blocks a required slot', () => {
@@ -746,29 +746,24 @@ Deno.test('github: no link and no key are unknown with a reason', async () => {
   assertEquals((await collectGithub(new ScanContext(), 'https://github.com/a/b', NOW)).commits_30d.reason, 'provider_failed');
 });
 
-Deno.test('community 2.3.0: structured LunarCrush + CoinGecko watchlist; Discord/Telegram count only when found; a single input is not enough', () => {
+Deno.test('community 2.4.0: CoinGecko sentiment votes + watchlist; LunarCrush inputs are no_source (never a provider gap); a single input is not enough', () => {
   const rec = fakeRecord();
-  const lunar = (o: Record<string, unknown>) => ({ sentiment: null, social_dominance: null, interactions_24h: null, trend: null, lookup: 'ok', ...o }) as any;
   const mk = (over: Record<string, unknown>) => ({ ...noCommunity, ...over }) as any;
   rec.social = { github: undefined as any, community: communityFields(mk({ telegram: ok(50_000, ref, { unit: 'members' }) }), NOW.toISOString()) };
   const one = scoreRecord(rec).dimensions.community;
   assertEquals(one.score, null);
   assert(one.reason!.includes('at least 2'));
-  rec.social.community = communityFields(mk({ lunar: lunar({ sentiment: 80, social_dominance: 1, interactions_24h: 200_000, trend: 'up' }), watchlist: ok(150_000, ref) }), NOW.toISOString());
-  const five = scoreRecord(rec).dimensions.community;
-  assertEquals(five.score, Math.round(((25 + 10 + 12 + 10 + 12) / (25 + 15 + 15 + 10 + 15)) * 100));
-  assert(!('discord_members' in five.inputs_used) && !('telegram_members' in five.inputs_used));   // missing = out of the denominator
-  // A measured zero is a reading and scores 0 points; it must not be dropped.
-  rec.social.community = communityFields(mk({ lunar: lunar({ sentiment: 0, social_dominance: 0, interactions_24h: 0, trend: 'up' }), discord: ok(100_000, ref, { unit: 'members' }) }), NOW.toISOString());
+  rec.social.community = communityFields(mk({ sentimentVotes: ok(90, ref, { unit: 'percent' }), watchlist: ok(150_000, ref) }), NOW.toISOString());
+  const two = scoreRecord(rec).dimensions.community;
+  assertEquals(two.score, Math.round(((15 + 12) / (15 + 15)) * 100));
+  assert(!('discord_members' in two.inputs_used) && !('telegram_members' in two.inputs_used));   // missing = out of the denominator
+  // the three inputs LunarCrush gave have no source now: excluded as no_source, which the page refresh never treats as a provider gap
+  for (const k of ['social_dominance', 'interactions_24h', 'trend']) assertEquals(two.inputs_excluded[k], 'no_source');
+  assert(!Object.values(two.inputs_excluded).some((r) => /^(provider_failed|timeout|rate_limited)/.test(String(r))));
+  // a measured zero is a reading and scores 0 points
+  rec.social.community = communityFields(mk({ sentimentVotes: ok(0, ref, { unit: 'percent' }), discord: ok(100_000, ref, { unit: 'members' }) }), NOW.toISOString());
   assertEquals(rec.social.community.sentiment.value, 0);
-  assertEquals(scoreRecord(rec).dimensions.community.score, Math.round(((0 + 0 + 0 + 10 + 10) / (25 + 15 + 15 + 10 + 10)) * 100));
-  // LunarCrush not tracking the token is a fact (not_listed); LunarCrush not answering is a provider failure.
-  assertEquals(communityFields(mk({ lunar: lunar({ lookup: 'not_listed' }) }), NOW.toISOString()).sentiment.reason, 'not_listed');
-  assertEquals(communityFields(mk({ lunar: lunar({ lookup: 'failed', detail: 'page 0 did not answer' }) }), NOW.toISOString()).sentiment.reason, 'provider_failed');
-  assertEquals(communityFields(mk({ lunar: null }), NOW.toISOString()).trend.reason, 'provider_failed');
-  // A future provider timestamp is invalid provenance: the reading is dropped, not reused as fresh.
-  const future = communityFields(mk({ lunar: lunar({ sentiment: 60, fetched_at: '2030-01-01T00:00:00Z' }) }), NOW.toISOString());
-  assertEquals(future.sentiment.status, 'unknown');
+  assertEquals(scoreRecord(rec).dimensions.community.score, Math.round(((0 + 10) / (15 + 10)) * 100));
 });
 
 // 2026-10-27: CoinGecko's links are often dead (PENDLE/IQ/FRAX expired invites; WLD a person, BGB a bot). A dead link is 'link_dead',

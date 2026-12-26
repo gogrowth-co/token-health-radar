@@ -23,7 +23,8 @@ export type ReasonCode =
   | 'missing_input' // a derived field could not be computed because an input is null
   | 'link_dead' // the listed link points to nothing usable: an expired invite, a person or bot instead of a group (2026-10-27)
   | 'blocked' // the site refuses automated reads (403, bot wall): not an outage, retrying does not help
-  | 'not_published'; // the project does not publish this data (e.g. an unlock schedule) in any source we read
+  | 'not_published' // the project does not publish this data (e.g. an unlock schedule) in any source we read
+  | 'no_source'; // we read no live source for this input (LunarCrush dropped 2026-12-14): shown as not available, never a provider failure
 
 export type Confidence = 'high' | 'medium' | 'low';
 

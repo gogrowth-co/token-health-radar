@@ -22,6 +22,10 @@ const supabase = createClient(URL_, serviceKey()!);
 const SITE = 'https://tokenhealthscan.com';
 const RESCANS = 2;
 const GAP_RETRY_HOURS = 1;
+// Degrade, never halt (Gabriel 2026-12-14): a provider gap holds a page for at most DEGRADE_AFTER_H. After that the scan is published
+// with the failed inputs shown as "not counted (data provider failed)", out of the score's denominator. LunarCrush's lapse held all 54
+// pages from 21 Nov to 14 Dec under the old rule.
+const DEGRADE_AFTER_H = 48;
 const BUDGET_MS = 120_000;
 const TRANSIENT = /^(provider_failed|timeout|rate_limited)/;
 const CHAIN_LABEL: Record<string, string> = { '0x1': 'Ethereum', '0x38': 'BNB Chain', '0x89': 'Polygon', '0xa4b1': 'Arbitrum', '0x2105': 'Base', solana: 'Solana' };
@@ -42,11 +46,11 @@ type Token = { symbol: string; address: string; chain: string; report: any | nul
 async function findToken(ref: { symbol?: string; address?: string; chain?: string }): Promise<Token> {
   const s = String(ref.symbol ?? '').toLowerCase();
   if (s) {
-    const { data } = await supabase.from('token_reports').select('token_symbol, token_name, token_address, chain_id, report_content').ilike('token_symbol', s).order('updated_at', { ascending: false }).limit(1).maybeSingle();
+    const { data } = await supabase.from('token_reports').select('token_symbol, token_name, token_address, chain_id, report_content, updated_at').ilike('token_symbol', s).order('updated_at', { ascending: false }).limit(1).maybeSingle();
     if (data) return { symbol: s, address: data.token_address, chain: data.chain_id, report: data };
   }
   if (ref.address && ref.chain) {
-    const { data } = await supabase.from('token_reports').select('token_symbol, token_name, token_address, chain_id, report_content').eq('token_address', ref.address.toLowerCase()).eq('chain_id', ref.chain).limit(1).maybeSingle();
+    const { data } = await supabase.from('token_reports').select('token_symbol, token_name, token_address, chain_id, report_content, updated_at').eq('token_address', ref.address.toLowerCase()).eq('chain_id', ref.chain).limit(1).maybeSingle();
     return { symbol: s || String(data?.token_symbol ?? ''), address: ref.address, chain: ref.chain, report: data ?? null };
   }
   if (!s) throw new Error('give a symbol, or an address and a chain');
@@ -146,7 +150,12 @@ async function refresh(ref: any, opts: { maxAge: number; noRescan: boolean; forc
     }
     if (!scan) throw new Error('no scan on record');
     const gaps = transientGaps(scan);
-    if (gaps.length) { out.gaps = gaps; throw new Error(`scan incomplete after ${out.rescanned ?? 0} fresh scan(s) (data provider failed: ${gaps.join('; ')}): the current page stays`); }
+    if (gaps.length) {
+      // held at most DEGRADE_AFTER_H since the page was last written; a new page (no report yet) publishes at once
+      const heldH = t.report?.updated_at ? (Date.now() - Date.parse(t.report.updated_at)) / 3600000 : Infinity;
+      if (heldH < DEGRADE_AFTER_H) { out.gaps = gaps; throw new Error(`scan incomplete after ${out.rescanned ?? 0} fresh scan(s) (data provider failed: ${gaps.join('; ')}): the current page stays (published anyway after ${DEGRADE_AFTER_H} h)`); }
+      out.degraded = gaps;   // published with these inputs not counted; never reported as gaps, so the breaker does not stay open on them
+    }
     const at = scanTime(scan);
     out.scan = { id: scan.id, scanned_at: at, overall: scan.dimension_scores?.overall ?? scan.score_total ?? null, scores: Object.fromEntries(DIMS.map((k) => [k, scan.dimension_scores?.dimensions?.[k]?.score ?? null])) };
 
@@ -247,20 +256,28 @@ Deno.serve(async (req) => {
   let breakerNote: any = null;
   if (body.due) {
     // the cron: tokens whose latest scan is oldest and past the limit (or lost inputs to a provider failure), a few per call
-    const { data: reports } = await supabase.from('token_reports').select('token_symbol, token_address, chain_id, report_content->metadata->>scanId');
+    // one database call returning a few bytes per token (2026-12-14): reading every token's latest scan here (54 REST calls, about
+    // 2.7 MB) on every cron run used up the free organization's 5 GB egress and got the project restricted
+    const { data: rows, error: dueError } = await supabase.rpc('token_refresh_due');
+    if (dueError) {   // the run still leaves its row, so monitoring sees the failure
+      const failed = [{ token: 'DUE', ok: false, rescanned: 0, error: `token_refresh_due failed: ${dueError.message}` }];
+      await finish(false, failed);
+      return json({ ok: false, results: failed }, 500);
+    }
     const due: Array<{ symbol: string; age: number; rank: number }> = [];
-    for (const r of reports ?? []) {
-      const scan = await latestScan({ symbol: r.token_symbol, address: r.token_address, chain: r.chain_id, report: null });
-      const age = scan ? ageHours(scan) : Infinity;
+    for (const r of (rows ?? []) as Array<{ token_symbol: string; scan_id: string | null; age_hours: number | null; has_gaps: boolean | null; page_scan_id: string | null }>) {
+      const scan = r.scan_id ? { id: r.scan_id } : null;
+      const age = scan && r.age_hours != null ? Number(r.age_hours) : Infinity;
       // rank 0: the page does not show the latest scan and that scan is complete (a visitor's scan on the site): a rebuild, no rescan
       // rank 1: past the age limit, missing, or the latest scan lost inputs to a provider failure: a rescan
       // a provider gap is retried once the incomplete scan is an hour old (each refresh already tries RESCANS times): a provider that
       // keeps failing must not trigger a paid rescan every 2 minutes
-      const gaps = scan ? transientGaps(scan).length : 0;
-      if (age > maxAge || (gaps && age > GAP_RETRY_HOURS)) due.push({ symbol: r.token_symbol, age, rank: 1 });
+      const gaps = scan && r.has_gaps ? 1 : 0;
+      // a gap already published degraded (the page shows this scan) waits for the age limit, not the hourly retry
+      if (age > maxAge || (gaps && age > GAP_RETRY_HOURS && r.page_scan_id !== scan!.id)) due.push({ symbol: r.token_symbol, age, rank: 1 });
       // only a COMPLETE newer scan makes a page due for a rebuild: an incomplete one waits for its hourly retry above (2026-10-27: PENDLE
       // and WLD were rescanned every 2 minutes through this branch, two paid scans each time)
-      else if (scan && !gaps && (r as any).scanId !== scan.id) due.push({ symbol: r.token_symbol, age, rank: 0 });
+      else if (scan && !gaps && r.page_scan_id !== scan.id) due.push({ symbol: r.token_symbol, age, rank: 0 });
     }
     due.sort((a, b) => a.rank - b.rank || b.age - a.age);
     const limit = Math.max(1, Math.min(5, Number(body.limit ?? 2)));
@@ -290,6 +307,6 @@ Deno.serve(async (req) => {
   }
   const ok = results.every((r) => r.ok);
   await finish(ok, results.map((r) => ({ token: r.token, ok: r.ok, rescanned: r.rescanned ?? 0, scan_attempts: r.scan_attempts ?? 0, probe: !!r.probe,
-    unchanged: !!r.unchanged, error: r.error ?? null, gaps: r.gaps ?? null })));
+    unchanged: !!r.unchanged, error: r.error ?? null, gaps: r.gaps ?? null, degraded: r.degraded ?? null })));
   return json({ ok, results, ms: Date.now() - started, breaker: breakerNote });
 });

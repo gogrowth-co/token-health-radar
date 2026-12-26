@@ -23,6 +23,7 @@ export interface MarketData {
   total_supply_market: Field<number>;
   max_supply: Field<number>;
   watchlist_users: Field<number>; // CoinGecko watchlist + portfolio users
+  sentiment_votes_up_pct: Field<number>; // CoinGecko community sentiment votes, share voting up (0-100)
 }
 
 const CG_BASE = 'https://api.coingecko.com/api/v3';
@@ -71,10 +72,14 @@ export async function fetchMarketData(ctx: ScanContext, cgPlatform: string, addr
       // how many CoinGecko users follow the coin (watchlists and portfolios): a community size every listed token has (2026-10-27)
       watchlist_users: typeof d.watchlist_portfolio_users === 'number' && d.watchlist_portfolio_users > 0
         ? ok(d.watchlist_portfolio_users, cg.ref, { unit: 'users', confidence: 'medium' }) : unknown('no_data', 'CoinGecko has no watchlist count', [cg.ref], { unit: 'users' }),
+      // CoinGecko's community sentiment vote (share of users voting up), free in the same response; replaces LunarCrush sentiment
+      // (2026-12-14, LunarCrush needs a paid plan). A vote, not social listening: low confidence.
+      sentiment_votes_up_pct: typeof d.sentiment_votes_up_percentage === 'number' && Number.isFinite(d.sentiment_votes_up_percentage) && d.sentiment_votes_up_percentage >= 0 && d.sentiment_votes_up_percentage <= 100
+        ? ok(d.sentiment_votes_up_percentage, cg.ref, { unit: 'percent', confidence: 'low' }) : unknown('no_data', 'CoinGecko has no sentiment votes for this token', [cg.ref], { unit: 'percent' }),
     };
   } else {
     const f = miss<any>(cg);
-    cgF = Object.fromEntries(['coingecko_id', 'name', 'symbol', 'logo_url', 'links', 'categories', 'platform_count', 'canonical_address', 'price_usd', 'market_cap_usd', 'fdv_usd', 'volume_24h_usd', 'circulating_supply', 'total_supply_market', 'max_supply', 'watchlist_users'].map((k) => [k, f]));
+    cgF = Object.fromEntries(['coingecko_id', 'name', 'symbol', 'logo_url', 'links', 'categories', 'platform_count', 'canonical_address', 'price_usd', 'market_cap_usd', 'fdv_usd', 'volume_24h_usd', 'circulating_supply', 'total_supply_market', 'max_supply', 'watchlist_users', 'sentiment_votes_up_pct'].map((k) => [k, f]));
   }
 
   return {
