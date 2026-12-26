@@ -22,6 +22,8 @@ interface TokenReport {
   symbol: string;
   logo: string;
   score: number | null; // null = not scored
+  partial: boolean;
+  note: string | null; // "Moved" for a token whose contract was replaced
   categories: string[];
   color: string;
   description?: string;
@@ -162,6 +164,8 @@ export default function TokenDirectory() {
             symbol: report.token_symbol,
             logo: tokenData?.logo_url || '/placeholder.svg',
             score,
+            partial: !!(report.report_content as any)?.metadata?.partial?.length,
+            note: (report.report_content as any)?.metadata?.notice?.status === "moved" ? "Moved" : null,
             categories,
             color: getTokenColor(report.token_symbol),
             description: tokenData?.description,
@@ -317,9 +321,9 @@ export default function TokenDirectory() {
                     {/* Score Display */}
                     <div className="text-center">
                       <div className="text-2xl font-bold text-foreground">
-                        {scoreLabel(token.score, "Not scored")}
+                        {scoreLabel(token.score, token.note ?? "Not scored")}
                       </div>
-                      <div className="text-xs text-muted-foreground">Health Score</div>
+                      <div className="text-xs text-muted-foreground">{token.partial ? "Health Score (partial)" : "Health Score"}</div>
                     </div>
                     
                     {/* Category Tags */}

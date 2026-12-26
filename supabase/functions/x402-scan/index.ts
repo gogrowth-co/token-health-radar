@@ -64,7 +64,7 @@ Deno.serve(async (req: Request) => {
     case "payment_required":
       return json(outcome.required, 402, { "PAYMENT-REQUIRED": encodeHeader(outcome.required) });
     case "not_scored":
-      return json({ error: "Not scored: not enough verified data for a verdict. You were not charged.", partial: outcome.result }, 422);
+      return json({ error: outcome.result.partial ? "Partial score only: a security check has no agreed answer. You were not charged." : "Not scored: not enough verified data for a verdict. You were not charged.", partial: outcome.result }, 422);
     case "scan_failed":
       return json({ error: "Scan failed. You were not charged.", detail: outcome.message }, 502);
     case "ok":

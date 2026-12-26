@@ -260,6 +260,7 @@ export const evmAdapter: ChainAdapter = {
 
     // ---- honeypot.is (buy/sell simulation)
     let hpBuy: Field<number>, hpSell: Field<number>, hpTransfer: Field<number>, hpFlag: Field<boolean>;
+    let hpSold: boolean | null = null;
     if (chain.honeypot) {
       const hp = await ctx.fetchJson('honeypot_is', `https://api.honeypot.is/v2/IsHoneypot?address=${a}&chainID=${chain.goplus}`, { retries: 1, timeoutMs: 15_000, excerpt: (d) => ({ simulationSuccess: d.simulationSuccess, isHoneypot: d.honeypotResult?.isHoneypot, honeypotReason: d.honeypotResult?.honeypotReason, simulationResult: d.simulationResult, flags: d.summary?.flags, holderAnalysis: d.holderAnalysis ? { holders: d.holderAnalysis.holders, failed: d.holderAnalysis.failed } : undefined }) });
       const sim = hp.ok && hp.data?.simulationSuccess ? hp.data.simulationResult : null;
@@ -267,6 +268,7 @@ export const evmAdapter: ChainAdapter = {
       hpBuy = hpN(sim?.buyTax, 'buy tax');
       hpSell = hpN(sim?.sellTax, 'sell tax');
       hpTransfer = hpN(sim?.transferTax, 'transfer tax');
+      hpSold = hp.ok ? testSaleWorked(hp.data) : null;
       hpFlag = hp.ok ? honeypotIsVerdict(hp.data, hp.ref) : unknown(hp.reason, 'honeypot.is gave no verdict', [hp.ref], { unit: 'bool' });
     } else {
       hpBuy = hpSell = hpTransfer = unknown('not_supported_on_chain', `honeypot.is does not cover ${chain.name}`, [], { unit: 'pct' });
@@ -409,7 +411,7 @@ export const evmAdapter: ChainAdapter = {
       buy_tax_pct: crossCheckNumber(gpPct(g?.buy_tax, 'buy tax'), hpBuy, { absTolerance: 0.5, unit: 'pct', label: 'buy tax (GoPlus vs honeypot.is)' }),
       sell_tax_pct: crossCheckNumber(gpPct(g?.sell_tax, 'sell tax'), hpSell, { absTolerance: 0.5, unit: 'pct', label: 'sell tax (GoPlus vs honeypot.is)' }),
       transfer_tax_pct: crossCheckNumber(gpPct(g?.transfer_tax, 'transfer tax'), hpTransfer, { absTolerance: 0.5, unit: 'pct', label: 'transfer tax (GoPlus vs honeypot.is)' }),
-      honeypot: crossCheckBool(gpBool(g?.is_honeypot, 'is_honeypot'), hpFlag, 'honeypot'),
+      honeypot: honeypotAnswer(gpBool(g?.is_honeypot, 'is_honeypot'), hpFlag, hpSold),
       upgradeable_proxy: crossCheckBool(proxyOnchain, gpBool(g?.is_proxy, 'is_proxy'), 'upgradeable proxy'),
       owner_address: crossCheckOwner(ownerOnchain, g?.owner_address, gpRef),
       pausable: withSourcify(selField(SEL.pause, 'pause'), gpBool(g?.transfer_pausable, 'transfer_pausable'), sfCaps.pause, 'pause'),
@@ -449,7 +451,28 @@ function crossCheckOwner(onchain: Field<string>, gpOwner: unknown, gpRef: Source
 export function isRenounced(owner: Field<string>): boolean | null {
   if (!usable(owner)) return null;
   return DEAD.has(owner.value);
-}/**
+}/** Did honeypot.is's simulated sell go through? null: it could not simulate one. */
+export function testSaleWorked(d: any): boolean | null {
+  const sim = d?.simulationSuccess ? d.simulationResult : null;
+  if (!sim) return null;
+  return typeof sim.sellTax === 'number' && sim.sellTax < 100 && sim.sellGas != null;
+}
+
+/**
+ * Is it a honeypot? (Gabriel 2026-12-26) "Yes" needs two sources, or one source plus a test sale that fails. One source alone, while
+ * its own test sale worked (AITECH, COAI: a "medium_fail_rate" flag on holder history), stays disputed: the check earns no points and
+ * the score is partial, but we do not call the token a scam.
+ */
+export function honeypotAnswer(gp: Field<boolean>, hp: Field<boolean>, sold: boolean | null): Field<boolean> {
+  const merged = crossCheckBool(gp, hp, 'honeypot');
+  const yes = [gp, hp].filter((f) => usable(f) && f.value === true).length;
+  if (yes !== 1) return merged;
+  if (sold === false) return { ...merged, value: true, status: 'ok', reason: undefined, confidence: 'medium', corroborated: false, unit: 'bool', detail: 'one source says honeypot and the test sale fails' };
+  return { value: true, status: 'disputed', reason: 'sources_disagree', confidence: 'low', corroborated: false, unit: 'bool', sources: merged.sources, ...(merged.lost ? { lost: merged.lost } : {}),
+    detail: sold ? 'one source flags it as a honeypot, but a simulated sale went through' : 'one source flags it as a honeypot; no test sale confirms or denies it' };
+}
+
+/**
  * honeypot.is's verdict, read from its own buy/sell simulation (2026-10-28). Its isHoneypot is also raised by a holder-history heuristic:
  * FXS, USDe, SKL, ASTER and AITECH came back isHoneypot=true with a successful simulation that sold at 0% tax, flagged only
  * "low_fail_rate" (FXS: 8 of 444 recent sellers failed, on a $15k Uniswap pool). That disagreed with GoPlus and left Security unscored.
@@ -461,7 +484,7 @@ export function honeypotIsVerdict(d: any, ref: SourceRef): Field<boolean> {
   if (typeof verdict !== 'boolean') return unknown('no_data', 'honeypot.is gave no verdict', [ref], { unit: 'bool' });
   if (!verdict) return ok(false, ref, { unit: 'bool' });
   const sim = d?.simulationSuccess ? d.simulationResult : null;
-  const sold = sim && typeof sim.sellTax === 'number' && sim.sellTax < 100 && sim.sellGas != null;
+  const sold = testSaleWorked(d) === true;
   const flags: any[] = Array.isArray(d?.summary?.flags) ? d.summary.flags : [];
   const severe = flags.some((f) => !/^(low|medium)$/i.test(String(f?.severity ?? '')));
   if (!sold || severe) return ok(true, ref, { unit: 'bool', detail: String(d?.honeypotResult?.honeypotReason ?? 'honeypot.is: honeypot') });

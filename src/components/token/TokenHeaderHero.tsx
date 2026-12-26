@@ -78,10 +78,10 @@ export default function TokenHeaderHero({ symbol, name, heroUrl, logoUrl, overal
               <p className="text-white/60 text-xs md:text-sm">Score not available</p>
             )}
             <div className="flex flex-wrap items-center gap-3 text-xs md:text-sm text-white/70">
-              {currentPrice && (
+              {!!currentPrice && (
                 <span>${currentPrice.toFixed(4)}</span>
               )}
-              {marketCap && (
+              {!!marketCap && (
                 <span>Market cap: ${marketCap >= 1e9 ? `${(marketCap/1e9).toFixed(1)}B` : marketCap >= 1e6 ? `${(marketCap/1e6).toFixed(0)}M` : `${(marketCap/1e3).toFixed(0)}K`}</span>
               )}
             </div>

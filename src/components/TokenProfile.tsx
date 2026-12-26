@@ -15,7 +15,7 @@ import DataFreshnessIndicator from "@/components/DataFreshnessIndicator";
 import ShareScanResult from "@/components/ShareScanResult";
 
 // Mini health score widget with better visibility for dark and light themes
-function MiniHealthScore({ score = null }: { score: number | null }) {
+function MiniHealthScore({ score = null, partial = false }: { score: number | null; partial?: boolean }) {
   const isMobile = useIsMobile();
   const size = isMobile ? 43 : 58; // 20% bigger: 36*1.2=43, 48*1.2=58
   const radius = isMobile ? 19 : 26; // 20% bigger: 16*1.2=19, 22*1.2=26
@@ -62,7 +62,7 @@ function MiniHealthScore({ score = null }: { score: number | null }) {
         </text>
       </svg>
       <span className={`${isMobile ? 'text-[12px]' : 'text-[14.4px]'} font-medium mt-1 text-[#9CA3AF] dark:text-[#A3A3B3]`}>
-        {score === null ? 'Not scored' : 'Health Score'}
+        {score === null ? 'Not scored' : partial ? 'Partial score' : 'Health Score'}
       </span>
     </div>
   );
@@ -80,6 +80,7 @@ interface TokenProfileProps {
   priceChange: number;
   marketCap: string;
   overallScore?: number | null; // null = not scored
+  partial?: boolean; // a security check without an agreed answer earned no points
   description?: string;
   network?: string;
   chainId?: string;
@@ -98,6 +99,7 @@ export default function TokenProfile({
   priceChange,
   marketCap,
   overallScore = null,
+  partial = false,
   description,
   network = "ETH",
   chainId = "0x1",
@@ -265,7 +267,7 @@ export default function TokenProfile({
 
             {/* Health Score and Socials */}
             <div className="flex flex-col items-center gap-3">
-              <MiniHealthScore score={overallScore} />
+              <MiniHealthScore score={overallScore} partial={partial} />
               
               {/* Socials */}
               {(website || twitter || github) && (
@@ -487,7 +489,7 @@ export default function TokenProfile({
           {/* Health Score and Socials Section - moved to far right */}
           <div className="flex flex-col items-center gap-4 ml-16">
             {/* Health Score */}
-            <MiniHealthScore score={overallScore} />
+            <MiniHealthScore score={overallScore} partial={partial} />
             
             {/* Socials */}
             {(website || twitter || github) && (

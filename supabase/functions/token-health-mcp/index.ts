@@ -64,7 +64,7 @@ function normalizeChain(chain: string): string {
   return map[chain.toLowerCase()] ?? "0x1";
 }
 
-function generateVerdict(scores: Record<string, number | null>, overall: number): string {
+function generateVerdict(scores: Record<string, number | null>, overall: number, partial = false): string {
   const level =
     overall >= 80 ? "Healthy token"
     : overall >= 60 ? "Moderate risk token"
@@ -75,7 +75,7 @@ function generateVerdict(scores: Record<string, number | null>, overall: number)
   const weakest = valid.sort(([, a], [, b]) => a - b)[0];
   const weakStr = weakest ? ` Weakest dimension: ${weakest[0]} at ${weakest[1]}/100.` : "";
 
-  return `${level} (${overall}/100).${weakStr}`;
+  return `${partial ? "Partial score. " : ""}${level} (${overall}/100).${weakStr}`;
 }
 
 async function handleGetCachedScores(args: { address: string; chain: string }) {
@@ -89,13 +89,15 @@ async function handleGetCachedScores(args: { address: string; chain: string }) {
     serviceKey()!,
   );
 
-  const [dataCache, secCache, liqCache, tokCache, comCache, devCache] = await Promise.all([
+  const [dataCache, secCache, liqCache, tokCache, comCache, devCache, lastScan, moved] = await Promise.all([
     supabase.from("token_data_cache").select("name, symbol, created_at").eq("token_address", addr).eq("chain_id", chain_id).maybeSingle(),
     supabase.from("token_security_cache").select("score, updated_at").eq("token_address", addr).eq("chain_id", chain_id).maybeSingle(),
     supabase.from("token_liquidity_cache").select("score, updated_at").eq("token_address", addr).eq("chain_id", chain_id).maybeSingle(),
     supabase.from("token_tokenomics_cache").select("score, updated_at").eq("token_address", addr).eq("chain_id", chain_id).maybeSingle(),
     supabase.from("token_community_cache").select("score, updated_at").eq("token_address", addr).eq("chain_id", chain_id).maybeSingle(),
     supabase.from("token_development_cache").select("score, updated_at").eq("token_address", addr).eq("chain_id", chain_id).maybeSingle(),
+    supabase.from("token_scans").select("partial:dimension_scores->partial").eq("token_address", addr).eq("chain_id", chain_id).not("dimension_scores", "is", null).order("scanned_at", { ascending: false }).limit(1).maybeSingle(),
+    supabase.from("token_moves").select("status, notice, new_symbol, new_chain, new_address, source_url").eq("token_address", addr).eq("chain_id", chain_id).eq("status", "moved").maybeSingle(),
   ]);
 
   if (!dataCache.data) {
@@ -116,6 +118,10 @@ async function handleGetCachedScores(args: { address: string; chain: string }) {
     ? Math.round(validScores.reduce((a, b) => a + b, 0) / validScores.length)
     : null;
 
+  // the token moved to another contract: its old scores say nothing about it (Gabriel 2026-12-26)
+  if (moved.data) return { cached: false, moved: true, message: moved.data.notice, new_symbol: moved.data.new_symbol, new_chain: moved.data.new_chain, new_address: moved.data.new_address, source: moved.data.source_url };
+  const partial = Array.isArray(lastScan.data?.partial) && lastScan.data.partial.length ? lastScan.data.partial : null;
+
   const timestamps = [secCache, liqCache, tokCache, comCache, devCache]
     .map((c) => c.data?.updated_at)
     .filter(Boolean) as string[];
@@ -131,10 +137,11 @@ async function handleGetCachedScores(args: { address: string; chain: string }) {
     address: args.address,
     chain: args.chain,
     overall_score,
+    partial,
     scores,
     last_scanned_at,
     cache_age_hours,
-    verdict: overall_score !== null ? generateVerdict(scores, overall_score) : 'Not scored: not enough verified data.',
+    verdict: overall_score !== null ? generateVerdict(scores, overall_score, !!partial) : 'Not scored: not enough verified data.',
   };
 }
 
@@ -169,7 +176,7 @@ async function handlePaidScan(
     case "not_scored":
       return ok({
         isError: true,
-        content: [{ type: "text", text: JSON.stringify({ error: "Not scored: not enough verified data for a verdict. You were not charged.", partial: outcome.result }, null, 2) }],
+        content: [{ type: "text", text: JSON.stringify({ error: outcome.result.partial ? "Partial score only: a security check has no agreed answer. You were not charged." : "Not scored: not enough verified data for a verdict. You were not charged.", partial: outcome.result }, null, 2) }],
       });
     case "scan_failed":
       return err(-32603, `Scan failed. You were not charged. ${outcome.message}`);

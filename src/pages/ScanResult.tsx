@@ -276,6 +276,7 @@ export default function ScanResult() {
             token_address: tokenAddress,
             chain_id: chainId,
             overall_score: overallScore,
+            partial: !!scan?.dimension_scores?.partial?.length,
             token_info: tokenData,
             lastUpdated: scan?.scanned_at ?? tokenData.created_at,
             scoringVersion: scan?.scoring_version ?? null,
@@ -549,6 +550,7 @@ export default function ScanResult() {
             priceChange={properPriceChange}
             marketCap={properMarketCap}
             overallScore={overallScore}
+            partial={!!scanData.partial}
             description={displayDescription}
             network={networkName}
             chainId={chainId}

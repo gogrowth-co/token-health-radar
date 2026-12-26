@@ -6,7 +6,7 @@ import { assert, assertEquals } from 'jsr:@std/assert@1';
 import { crossCheckBool, crossCheckNumber, ok, unknown, usable as usable_ } from './field.ts';
 import { resetBreakers, ScanContext } from './http.ts';
 import { solanaAdapter } from './solana.ts';
-import { evmAdapter, honeypotIsVerdict } from './evm.ts';
+import { evmAdapter, honeypotAnswer, honeypotIsVerdict, testSaleWorked } from './evm.ts';
 import { computeUnlocks, datasetMatches, fetchMarketData, unlockSlugCandidates } from './market.ts';
 import { applyLabel, buildConcentration, classifyLabel, type Holder } from './holders.ts';
 import { runPlausibility } from './plausibility.ts';
@@ -155,7 +155,7 @@ Deno.test('scoring: missing required inputs -> dimension not scored, overall nul
   assertEquals(s.dimensions.community.score, null);
   assertEquals(s.dimensions.development.score, null);
   assertEquals(s.overall, null);
-  assertEquals(s.scoring_version, '2.4.0');
+  assertEquals(s.scoring_version, '2.5.0');
 });
 
 Deno.test('scoring: disputed input is excluded and blocks a required slot', () => {
@@ -1569,4 +1569,37 @@ Deno.test('drill: a switched-off provider answers nothing and is never called', 
     const r = await ctx.fetchJson('honeypot_is', 'https://api.honeypot.is/x');
     assertEquals([r.ok, (r as any).reason, called, ctx.failures().honeypot_is], [false, 'provider_failed', 0, 'provider_failed'] as any);
   } finally { restore(); }
+});
+
+// ---- 2.5.0 (2026-12-26): partial Security ----
+const evmRec = (over: Record<string, any>) => { const r = fakeRecord(over); r.chain_id = '0x1'; return r; };
+const both = (v: boolean) => ok(v, ref, { corroborated: true });
+const solid = { 'chain.honeypot': both(false), 'chain.mint_authority_active': both(false), 'chain.upgradeable_proxy': both(true), 'chain.pausable': both(false), 'chain.blacklist': both(false) };
+const A1 = (v: boolean) => ok(v, { source: 'goplus', fetched_at: NOW.toISOString() }), B1 = (v: boolean) => ok(v, { source: 'honeypot_is', fetched_at: NOW.toISOString() });
+
+Deno.test('partial: a missing or disputed required check earns nothing, still counts, and is named', () => {
+  const full = scoreRecord(evmRec(solid)).dimensions.security;
+  assertEquals([full.score, full.partial], [Math.round((75 / 85) * 100), undefined] as any);
+  const s = scoreRecord(evmRec({ ...solid, 'chain.mint_authority_active': unknown('no_data') })).dimensions.security;
+  assertEquals([s.score, s.status, s.partial], [Math.round((55 / 85) * 100), 'scored', { mint_authority_active: { why: 'no_data', max: 20 } }] as any);
+  assertEquals(scoreRecord(evmRec({ 'chain.honeypot': unknown('no_data'), 'chain.pausable': both(false) })).dimensions.security.score, null);   // one answer is not a score
+});
+Deno.test('partial: the overall carries it; without three categories there is still no overall', () => {
+  const rec = evmRec({ ...solid, 'chain.mint_authority_active': unknown('no_data'), 'liquidity.dex_liquidity_usd': ok(2e6, ref) });
+  assertEquals([scoreRecord(rec).overall, scoreRecord(rec).partial], [null, undefined] as any);
+  const two = { corroborated: true };
+  const more = evmRec({ ...solid, 'chain.mint_authority_active': unknown('no_data'), 'liquidity.dex_liquidity_usd': ok(2e6, ref), 'derived.circulating_ratio': ok(0.5, ref, two), 'chain.top10_pct': ok(30, ref, two), 'chain.total_supply_onchain': ok(1e9, ref, two) });
+  const s = scoreRecord(more);
+  assert(s.overall !== null); assertEquals(s.partial, [{ dimension: 'security', input: 'mint_authority_active', why: 'no_data' }]);
+});
+Deno.test('honeypot: a claim zeroes Security only with two sources, or one and a failed test sale', () => {
+  const sec = (f: any) => scoreRecord(evmRec({ ...solid, 'chain.honeypot': f })).dimensions.security;
+  assertEquals(sec(honeypotAnswer(A1(true), B1(true), true)).score, 0);
+  assertEquals(sec(honeypotAnswer(A1(false), B1(true), false)).score, 0);
+  const soft = sec(honeypotAnswer(A1(false), B1(true), true));   // AITECH: flagged by one source, its own sale worked
+  assertEquals([soft.score, soft.partial?.honeypot.why], [Math.round((45 / 85) * 100), 'disputed (sources_disagree)'] as any);
+  const alone = sec(honeypotAnswer(unknown('no_data'), B1(true), true));   // COAI
+  assert(alone.score! > 0 && !!alone.partial?.honeypot);
+  assertEquals(sec(honeypotAnswer(A1(false), B1(false), true)).partial, undefined);
+  assertEquals([testSaleWorked({ simulationSuccess: true, simulationResult: { sellTax: 0, sellGas: '1' } }), testSaleWorked({ simulationSuccess: true, simulationResult: { sellTax: 100, sellGas: '1' } }), testSaleWorked({ simulationSuccess: false })], [true, false, null]);
 });
