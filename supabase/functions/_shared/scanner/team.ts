@@ -25,14 +25,34 @@ export function githubOwner(url: string | null | undefined): string | null {
   return url?.match(/github\.com\/([A-Za-z0-9-]{1,39})/i)?.[1] ?? null;
 }
 
-/** @param urls GitHub links in trust order; the first account that exists is read, a later one only when it shows more people at work. */
-export async function collectTeam(ctx: ScanContext, urls: string[], now: Date = new Date()): Promise<TeamFacts> {
+/**
+ * @param unread a source that could have listed the code but did not answer this time. Then "none found" is not a fact (LEO, 2026-12-27:
+ *        its website timed out and it read as "no public code").
+ * @param urls GitHub links in trust order; the first account that exists is read, a later one only when it shows more people at work. */
+export async function collectTeam(ctx: ScanContext, urls: string[], now: Date = new Date(), unread: string | null = null): Promise<TeamFacts> {
   const owners = [...new Set(urls.map(githubOwner).filter((o): o is string => !!o).map((o) => o.toLowerCase()))].slice(0, 2);
-  if (!owners.length) return emptyTeam('not_found', NO_CODE);
-  const reads = [];
-  for (const o of owners) reads.push(await readOwner(ctx, o, now));
+  const nothing = (detail: string) => (unread ? emptyTeam('provider_failed', `no code found yet, but ${unread} could not be read this time`) : emptyTeam('not_found', detail));
+  if (!owners.length) return nothing(NO_CODE);
+  const reads: TeamFacts[] = [];
+  for (const o of owners) {
+    let t = await readOwner(ctx, o, now);
+    // A renamed account is gone under its old name, but GitHub still redirects its repositories (IQ: EveripediaNetwork).
+    if (t.people_90d.reason === 'not_found') {
+      const moved = await movedTo(ctx, urls.find((u) => githubOwner(u)?.toLowerCase() === o && /github\.com\/[^/]+\/[^/]+/i.test(u)));
+      if (moved && moved.toLowerCase() !== o) t = await readOwner(ctx, moved, now);
+    }
+    reads.push(t);
+  }
   const good = reads.filter((r) => r.people_90d.status === 'ok').sort((a, b) => (b.people_90d.value as number) - (a.people_90d.value as number));
-  return good[0] ?? reads.find((r) => r.people_90d.reason !== 'not_found') ?? reads[0];
+  return good[0] ?? reads.find((r) => r.people_90d.reason !== 'not_found') ?? nothing(reads[0].people_90d.detail ?? NO_CODE);
+}
+
+async function movedTo(ctx: ScanContext, repoUrl: string | undefined): Promise<string | null> {
+  const m = repoUrl?.match(/github\.com\/([^/]+)\/([^/?#]+)/i);
+  const key = Deno.env.get('GITHUB_API_KEY');
+  if (!m || !key) return null;
+  const r = await ctx.fetchJson('github', `https://api.github.com/repos/${m[1]}/${m[2].replace(/\.git$/, '')}`, { headers: { Authorization: `token ${key}`, Accept: 'application/vnd.github.v3+json', 'User-Agent': 'TokenHealthScan/1.0' }, retries: 0, excerpt: (d) => ({ full_name: d?.full_name }) });
+  return r.ok ? r.data?.owner?.login ?? null : null;
 }
 
 async function readOwner(ctx: ScanContext, owner: string, now: Date): Promise<TeamFacts> {

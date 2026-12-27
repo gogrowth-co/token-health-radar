@@ -38,7 +38,7 @@ export async function xPeoplePerDay(ctx: ScanContext, symbol: string | null, pri
   if (!keys.length) return no('no Apify key configured');
   const start = Math.floor(now.getTime() / 1000) % keys.length;
   let r: any = null;
-  for (let i = 0; i < Math.min(3, keys.length); i++) {
+  for (let i = 0; i < Math.min(5, keys.length); i++) {
     const n = (start + i) % keys.length;
     r = await ctx.fetchJson(`x_apify_${n + 1}`, 'https://api.apify.com/v2/acts/danek~twitter-scraper/run-sync-get-dataset-items?timeout=40&maxTotalChargeUsd=0.02', {
       method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${keys[n]}` }, retries: 0, timeoutMs: 45_000,

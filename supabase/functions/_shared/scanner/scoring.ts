@@ -12,7 +12,7 @@
 // reason. `partial` names what a score had to do without.
 import { type Field, usable } from './field.ts';
 import { isRenounced } from './evm.ts';
-import { FAILED_ISSUERS } from './issuers.ts';
+import { failedIssuer } from './issuers.ts';
 import type { TokenClass } from './token-class.ts';
 import type { ScanRecord } from './types.ts';
 
@@ -140,6 +140,7 @@ function tokenomics(rec: ScanRecord): DimensionScore {
   if (held !== null) {
     s.add('top10_tradable_pct', held, under(held, [[20, 40], [35, 32], [50, 22], [70, 12], [90, 4]], 0), 40);
     if (rec.chain.top10_pct && !usable(rec.chain.top10_pct)) s.note('top10_tradable_pct', 'holder sources disagree; the list we could read in full was used');
+    else if (rec.chain.top10_pct?.corroborated !== true) s.note('top10_tradable_pct', 'only one source lists the holders');
   } else s.skip('top10_tradable_pct', why(k?.top10_tradable_pct));
   const supply = cautiousSupply(rec);
   if (supply) {
@@ -235,8 +236,7 @@ function community(rec: ScanRecord): DimensionScore {
 export function overallLimits(rec: ScanRecord): Limit[] {
   const out: Limit[] = [];
   if (val(rec.chain.honeypot) === true) out.push({ code: 'cannot_sell', max: 5, text: 'The contract does not let you sell' });
-  const id = val(rec.market.coingecko_id);
-  const failed = id ? FAILED_ISSUERS[id] : undefined;
+  const failed = failedIssuer(val(rec.market.coingecko_id), rec.chain_id, rec.address_key ?? '');
   if (failed) out.push({ code: 'issuer_failed', max: 20, text: failed.what });
   if (barelyTrades(rec)) out.push({ code: 'barely_trades', max: 20, text: 'It barely trades' });
   const cost = val(rec.liquidity.slippage_10k_pct);
@@ -248,12 +248,15 @@ export function overallLimits(rec: ScanRecord): Limit[] {
   return out.sort((a, b) => a.max - b.max);
 }
 
+// A labelled token (stablecoin, wrapped...) has no scores, but these are true of any token and must be shown.
+const LABEL_LIMITS = new Set(['cannot_sell', 'issuer_failed', 'barely_trades']);
+
 export function scoreRecord(rec: ScanRecord): ScoreResult {
   const cls = rec.token_class;
   const token_class = cls ? { class: cls.class, label: cls.label, note: cls.note } : undefined;
   if (cls && cls.class !== 'ordinary') {
     const none = (): DimensionScore => ({ score: null, status: 'not_scored', reason: `${cls.label.toLowerCase()}: the scores for ordinary tokens do not apply`, inputs_used: {}, inputs_excluded: {} });
-    return { scoring_version: SCORING_VERSION, overall: null, overall_reason: `${cls.label}: ${cls.note}`, average: null, limits: [], token_class, excluded_dimensions: Object.keys(WEIGHTS), dimensions: { security: none(), tokenomics: none(), liquidity: none(), community: none(), development: none() } };
+    return { scoring_version: SCORING_VERSION, overall: null, overall_reason: `${cls.label}: ${cls.note}`, average: null, limits: overallLimits(rec).filter((l) => LABEL_LIMITS.has(l.code)), token_class, excluded_dimensions: Object.keys(WEIGHTS), dimensions: { security: none(), tokenomics: none(), liquidity: none(), community: none(), development: none() } };
   }
   const dimensions: ScoreResult['dimensions'] = { security: security(rec), tokenomics: tokenomics(rec), liquidity: liquidity(rec), community: community(rec), development: development(rec) };
   const names = Object.keys(WEIGHTS) as DimensionName[];

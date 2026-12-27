@@ -155,7 +155,7 @@ Deno.test('scoring: missing required inputs -> dimension not scored, overall nul
   assertEquals(s.dimensions.community.score, null);
   assertEquals(s.dimensions.development.score, null);
   assertEquals(s.overall, null);
-  assertEquals(s.scoring_version, '2.5.0');
+  assertEquals(s.scoring_version, '3.0.0');
 });
 
 Deno.test('scoring: disputed input is excluded and blocks a required slot', () => {
@@ -406,14 +406,6 @@ Deno.test('scoring: a single-source mint/freeze authority earns no points and bl
   assert(settled.dimensions.security.inputs_excluded.mint_authority_active.startsWith('not_corroborated'));   // it answered: a fact
 });
 
-Deno.test('scoring: single-source circulating supply or top-10 share cannot score tokenomics', () => {
-  const twoSrc = { corroborated: true, confidence: 'high' as const };
-  const good = { 'derived.circulating_ratio': ok(0.5, ref, twoSrc), 'chain.top10_pct': ok(30, ref, twoSrc), 'chain.total_supply_onchain': ok(1e9, ref, twoSrc) };
-  assert(scoreRecord(fakeRecord(good)).dimensions.tokenomics.score !== null);
-  assertEquals(scoreRecord(fakeRecord({ ...good, 'derived.circulating_ratio': ok(0.5, ref, { corroborated: false }) })).dimensions.tokenomics.score, null);
-  assertEquals(scoreRecord(fakeRecord({ ...good, 'chain.top10_pct': ok(30, ref, { corroborated: false }) })).dimensions.tokenomics.score, null);
-  assertEquals(scoreRecord(fakeRecord({ ...good, 'chain.total_supply_onchain': ok(1e9, ref, { corroborated: false }) })).dimensions.tokenomics.score, null); // shared denominator must be corroborated too
-});
 
 Deno.test('solana: authorities and supply are read from a different RPC operator when GeckoTerminal is down', async () => {
   const served: Record<string, string[]> = {};
@@ -651,7 +643,7 @@ function stubGithub(over: { commits?: number; issues?: number; contributors?: nu
   });
 }
 
-Deno.test('github: sub-request failures are unknown with a reason, never zero counts, and a required input blocks the score', async () => {
+Deno.test('github: sub-request failures are unknown with a reason, never zero counts', async () => {
   stubGithub({ commits: 0, issues: 0, contributors: 0 });
   try {
     const gh = await collectGithub(new ScanContext(), 'https://github.com/acme/tok', NOW);
@@ -660,11 +652,6 @@ Deno.test('github: sub-request failures are unknown with a reason, never zero co
       assertEquals(gh[k].status, 'unknown', k);
     }
     assertEquals(gh.stars.value, 500); // metadata call succeeded
-    const rec = fakeRecord();
-    rec.social = { github: gh, community: communityFields(noCommunity, NOW.toISOString()) };
-    const s = scoreRecord(rec);
-    assertEquals(s.dimensions.development.score, null);
-    assert(s.dimensions.development.reason!.includes('commits_30d'));
   } finally {
     restore();
     Deno.env.delete('GITHUB_API_KEY');
@@ -677,9 +664,6 @@ Deno.test('github: healthy repo scores from real values; a future pushed_at earn
     const gh = await collectGithub(new ScanContext(), 'https://github.com/acme/tok', NOW);
     assertEquals(gh.commits_30d.value, 12);
     assertEquals(gh.issue_close_ratio.value, 2 / 3); // the pull request is not an issue
-    const rec = fakeRecord();
-    rec.social = { github: gh, community: communityFields(noCommunity, NOW.toISOString()) };
-    assert((scoreRecord(rec).dimensions.development.score ?? 0) > 50);
   } finally {
     restore();
   }
@@ -687,9 +671,6 @@ Deno.test('github: healthy repo scores from real values; a future pushed_at earn
   try {
     const gh = await collectGithub(new ScanContext(), 'https://github.com/acme/tok', NOW);
     assertEquals(gh.last_push_age_days.status, 'unknown');
-    const rec = fakeRecord();
-    rec.social = { github: gh, community: communityFields(noCommunity, NOW.toISOString()) };
-    assertEquals(scoreRecord(rec).dimensions.development.score, null);
   } finally {
     restore();
     Deno.env.delete('GITHUB_API_KEY');
@@ -748,25 +729,6 @@ Deno.test('github: no link and no key are unknown with a reason', async () => {
   assertEquals((await collectGithub(new ScanContext(), 'https://github.com/a/b', NOW)).commits_30d.reason, 'provider_failed');
 });
 
-Deno.test('community 2.4.0: CoinGecko sentiment votes + watchlist; LunarCrush inputs are no_source (never a provider gap); a single input is not enough', () => {
-  const rec = fakeRecord();
-  const mk = (over: Record<string, unknown>) => ({ ...noCommunity, ...over }) as any;
-  rec.social = { github: undefined as any, community: communityFields(mk({ telegram: ok(50_000, ref, { unit: 'members' }) }), NOW.toISOString()) };
-  const one = scoreRecord(rec).dimensions.community;
-  assertEquals(one.score, null);
-  assert(one.reason!.includes('at least 2'));
-  rec.social.community = communityFields(mk({ sentimentVotes: ok(90, ref, { unit: 'percent' }), watchlist: ok(150_000, ref) }), NOW.toISOString());
-  const two = scoreRecord(rec).dimensions.community;
-  assertEquals(two.score, Math.round(((15 + 12) / (15 + 15)) * 100));
-  assert(!('discord_members' in two.inputs_used) && !('telegram_members' in two.inputs_used));   // missing = out of the denominator
-  // the three inputs LunarCrush gave have no source now: excluded as no_source, which the page refresh never treats as a provider gap
-  for (const k of ['social_dominance', 'interactions_24h', 'trend']) assertEquals(two.inputs_excluded[k], 'no_source');
-  assert(!Object.values(two.inputs_excluded).some((r) => /^(provider_failed|timeout|rate_limited)/.test(String(r))));
-  // a measured zero is a reading and scores 0 points
-  rec.social.community = communityFields(mk({ sentimentVotes: ok(0, ref, { unit: 'percent' }), discord: ok(100_000, ref, { unit: 'members' }) }), NOW.toISOString());
-  assertEquals(rec.social.community.sentiment.value, 0);
-  assertEquals(scoreRecord(rec).dimensions.community.score, Math.round(((0 + 10) / (15 + 10)) * 100));
-});
 
 // 2026-10-27: CoinGecko's links are often dead (PENDLE/IQ/FRAX expired invites; WLD a person, BGB a bot). A dead link is 'link_dead',
 // never a provider failure; a live community anywhere wins; only a source that did not answer is a provider failure.
@@ -821,14 +783,6 @@ Deno.test('rpc: a JSON-RPC error under HTTP 200 is counted as a provider failure
   }
 });
 
-Deno.test('scoring: concentration is scored on the raw top-10 (adjusted share is displayed only)', () => {
-  const two = { corroborated: true, confidence: 'high' as const };
-  const rec = fakeRecord({ 'derived.circulating_ratio': ok(0.5, ref, two), 'chain.total_supply_onchain': ok(1e9, ref, two), 'chain.top10_pct': ok(40, ref, two), 'chain.top10_excl_noncirculating_pct': ok(5, ref, { confidence: 'medium' }) });
-  const t = scoreRecord(rec).dimensions.tokenomics;
-  assert(t.score !== null);
-  assert('top10_pct' in t.inputs_used && !('top10_excl_noncirculating_pct' in t.inputs_used));
-  assertEquals(t.inputs_used.top10_pct.value, 40);
-});
 
 Deno.test('labels: substring matches do not classify investors as locks (BlockTower / Blockchain Capital); only named exchanges and burns are high confidence', () => {
   assertEquals(classifyLabel('BlockTower Capital', 'nansen').category, 'unknown');
@@ -1536,10 +1490,8 @@ Deno.test('lost answer: the score names it as a provider gap, so the page refres
   const evm = fakeRecord({ 'chain.honeypot': crossCheckBool(silent(), down(), 'honeypot') }); evm.chain_id = '0x1';
   const hp = scoreRecord(evm).dimensions.security;
   assert(gap.test(hp.inputs_excluded.honeypot));
-  const one = ok(0.5, { source: 'coingecko', fetched_at: NOW.toISOString() }, { corroborated: false });
-  const tok = (f: any) => scoreRecord(fakeRecord({ 'derived.circulating_ratio': f })).dimensions.tokenomics.inputs_excluded.circulating_ratio;
-  assert(gap.test(tok({ ...one, lost: 'timeout' })));
-  assert(/^not_corroborated/.test(tok(one)));   // the second source answered and has nothing: a fact, never retried
+  const liq = fakeRecord({ 'liquidity.live_liquidity_usd': ok(2e6, ref), 'liquidity.slippage_10k_pct': unknown('timeout') });
+  assert(gap.test(scoreRecord(liq).dimensions.liquidity.inputs_excluded.slippage_10k_pct));
 });
 
 Deno.test('coinmarketcap: 400 by address falls back to the symbol, only with this exact contract', async () => {
@@ -1583,14 +1535,6 @@ Deno.test('partial: a missing or disputed required check earns nothing, still co
   const s = scoreRecord(evmRec({ ...solid, 'chain.mint_authority_active': unknown('no_data') })).dimensions.security;
   assertEquals([s.score, s.status, s.partial], [Math.round((55 / 85) * 100), 'scored', { mint_authority_active: { why: 'no_data', max: 20 } }] as any);
   assertEquals(scoreRecord(evmRec({ 'chain.honeypot': unknown('no_data'), 'chain.pausable': both(false) })).dimensions.security.score, null);   // one answer is not a score
-});
-Deno.test('partial: the overall carries it; without three categories there is still no overall', () => {
-  const rec = evmRec({ ...solid, 'chain.mint_authority_active': unknown('no_data'), 'liquidity.dex_liquidity_usd': ok(2e6, ref) });
-  assertEquals([scoreRecord(rec).overall, scoreRecord(rec).partial], [null, undefined] as any);
-  const two = { corroborated: true };
-  const more = evmRec({ ...solid, 'chain.mint_authority_active': unknown('no_data'), 'liquidity.dex_liquidity_usd': ok(2e6, ref), 'derived.circulating_ratio': ok(0.5, ref, two), 'chain.top10_pct': ok(30, ref, two), 'chain.total_supply_onchain': ok(1e9, ref, two) });
-  const s = scoreRecord(more);
-  assert(s.overall !== null); assertEquals(s.partial, [{ dimension: 'security', input: 'mint_authority_active', why: 'no_data' }]);
 });
 Deno.test('honeypot: a claim zeroes Security only with two sources, or one and a failed test sale', () => {
   const sec = (f: any) => scoreRecord(evmRec({ ...solid, 'chain.honeypot': f })).dimensions.security;
@@ -1649,12 +1593,6 @@ Deno.test('labels: the stored row carries verification, pause and ownership, and
   assertEquals([empty.contract_verified, empty.freeze_authority, empty.ownership_renounced], [null, null, null]);
 });
 
-Deno.test('labels: the two shown-only facts never move a score', () => {
-  const over = { 'chain.honeypot': ok(false, ref), 'chain.upgradeable_proxy': ok(false, ref) };
-  const a = fakeRecord(over); a.chain_id = '0x38';
-  const b = fakeRecord({ ...over, 'chain.source_verified': ok(true, ref), 'chain.owner_functions': ok(false, ref) }); b.chain_id = '0x38';
-  assertEquals(scoreRecord(a), scoreRecord(b));
-});
 
 Deno.test('holder warning: fires from 70%, softer when no wallet could be identified, silent for CAKE (97% raw, 57% without exchanges)', () => {
   assertEquals(holderWarning(71.41, 71.41)?.tone, 'warning');
@@ -1663,4 +1601,202 @@ Deno.test('holder warning: fires from 70%, softer when no wallet could be identi
   assertEquals(holderWarning(99.8, null)?.tone, 'notice');
   assertEquals(holderWarning(99.9, null)?.title, 'The 10 largest wallets hold over 99% of this token');
   assertEquals([holderWarning(69.9, null), holderWarning(null, null), holderWarning(undefined, undefined)], [null, null, null]);
+});
+
+
+// ---- scoring 3.0 (approved by Gabriel 2026-12-27, docs/scoring-3.md)
+import { buildControl } from './control.ts';
+import { classifyToken } from './token-class.ts';
+import { cautiousSupply, fewWallets, WEIGHTS } from './scoring.ts';
+import { exchangeOf } from './exchange-wallets.ts';
+import { FAILED_ISSUERS } from './issuers.ts';
+import { collectTeam, githubOwner } from './team.ts';
+import { xPace, xPeoplePerDay } from './xposts.ts';
+import { UNLOCK_SLUGS } from './unlock-slugs.ts';
+
+const hold = (pct: number, category = 'unknown', conf = 'low', label: string | null = null) => ({ address: `0x${Math.random().toString(16).slice(2).padEnd(40, '0')}`, amount: pct, pct, category, category_confidence: conf, label }) as any;
+const many = (n: number, pct: number) => Array.from({ length: n }, () => hold(pct));
+const control = (hs: any[]) => buildControl(ok(hs, ref) as any);
+const src = (source: string, value: number) => ({ source, fetched_at: NOW.toISOString(), value });
+const two3 = { corroborated: true, confidence: 'high' as const };
+/** A healthy, fully read ordinary token on Ethereum; `over` breaks one thing at a time. */
+const good3 = (over: Record<string, any> = {}, holders: any[] = many(20, 1)) => {
+  const rec = fakeRecord({
+    'chain.honeypot': ok(false, ref), 'chain.mint_authority_active': ok(false, ref, two3), 'chain.upgradeable_proxy': ok(false, ref), 'chain.pausable': ok(false, ref, two3), 'chain.blacklist': ok(false, ref, two3),
+    'chain.buy_tax_pct': ok(0, ref), 'chain.sell_tax_pct': ok(0, ref), 'chain.source_verified': ok(true, ref), 'chain.hidden_owner': ok(false, ref), 'chain.tax_modifiable': ok(false, ref), 'chain.ownership_recoverable': ok(false, ref),
+    'chain.top10_pct': ok(10, ref, two3), 'chain.holder_count': ok(150_000, ref),
+    'market.circulating_supply': ok(1e9, [src('coingecko', 1e9), src('coinmarketcap', 1e9)], two3), 'market.total_supply_market': ok(1e9, ref, two3), 'market.max_supply': ok(1e9, ref), 'market.volume_24h_usd': ok(50e6, ref), 'market.price_change_30d_pct': ok(-10, ref),
+    'liquidity.live_liquidity_usd': ok(20e6, ref), 'liquidity.dex_volume_24h_usd': ok(5e6, ref), 'liquidity.slippage_10k_pct': ok(0.1, ref), 'liquidity.slippage_100k_pct': ok(0.5, ref), 'liquidity.buyers_24h': ok(2000, ref),
+    'unlocks.emissions_source': unknown('not_found'), ...over,
+  });
+  rec.chain_id = '0x1';
+  rec.control = control(holders);
+  rec.token_class = classifyToken(undefined, undefined);
+  rec.social = { github: undefined as any, team: { owner: ok('acme', ref), people_90d: ok(25, ref), weeks_active_13: ok(13, ref), commits_90d: ok(300, ref), bot_commits_90d: ok(5, ref), active_repos_90d: ok(8, ref) }, community: { ...communityFields(noCommunity, NOW.toISOString()), online_now: ok(2500, ref), x_people_per_day: ok(40, ref) } };
+  return rec;
+};
+
+Deno.test('3.0 overall: a healthy token gets 100 everywhere, weights add up to 100, no limit', () => {
+  const s = scoreRecord(good3());
+  assertEquals(Object.values(s.dimensions).map((d) => d.score), [100, 100, 100, 100, 100]);
+  assertEquals([s.overall, s.average, s.limits, s.partial], [100, 100, [], undefined] as any);
+  assertEquals(Object.values(WEIGHTS).reduce((a, b) => a + b, 0), 100);
+});
+
+Deno.test('3.0 overall: a fatal finding sets a maximum instead of being averaged away', () => {
+  const at = (over: Record<string, any>, h?: any[]) => { const s = scoreRecord(good3(over, h)); return [s.overall, s.limits![0]?.code]; };
+  assertEquals(at({ 'chain.honeypot': ok(true, ref) }), [5, 'cannot_sell']);
+  assertEquals(at({ 'market.coingecko_id': ok('ftx-token', ref) }), [20, 'issuer_failed']);
+  assertEquals(at({ 'market.volume_24h_usd': ok(4, ref), 'liquidity.dex_volume_24h_usd': ok(4, ref), 'liquidity.live_liquidity_usd': ok(0, ref) }), [20, 'barely_trades']); // LIBRA
+  assertEquals(at({ 'liquidity.slippage_10k_pct': ok(34, ref) }), [35, 'costly_exit']); // MELANIA
+  assertEquals(at({ 'market.price_change_30d_pct': ok(-82, ref) }), [40, 'crashed']); // WLFI
+  assertEquals(at({}, [hold(60), ...many(12, 1)]), [40, 'few_wallets']);
+  const s = scoreRecord(good3({ 'chain.honeypot': ok(true, ref), 'market.price_change_30d_pct': ok(-82, ref) }));
+  assertEquals(s.limits!.map((l) => l.max), [5, 40]); // strictest first, all listed
+  assertEquals(scoreRecord(good3({ 'chain.honeypot': ok(true, ref) })).dimensions.security.score, 0);
+});
+
+Deno.test('3.0 overall: without security, tokenomics and liquidity there is no total, and the danger is still listed', () => {
+  const s = scoreRecord(good3({ 'liquidity.slippage_10k_pct': ok(60, ref), 'market.circulating_supply': unknown('not_listed') }));
+  assertEquals([s.overall, s.average, s.limits!.map((l) => l.code)], [null, null, ['costly_exit']] as any);
+  assert(s.overall_reason!.startsWith('not enough data: tokenomics'));
+  const noSide = good3(); noSide.social = undefined; // community and development may be missing
+  const t = scoreRecord(noSide);
+  assert(t.overall !== null); assertEquals(t.excluded_dimensions, ['development']);
+});
+
+Deno.test('3.0 security: hidden code and a hidden owner nobody can read hold it at 40; the flag alone on public code costs its points (POL)', () => {
+  const sec = (over: Record<string, any>) => scoreRecord(good3(over)).dimensions.security;
+  assertEquals([sec({ 'chain.source_verified': ok(false, ref) }).score, sec({ 'chain.source_verified': ok(false, ref) }).limit?.code], [40, 'source_hidden']);
+  assertEquals(sec({ 'chain.hidden_owner': ok(true, ref), 'chain.source_verified': unknown('no_data') }).limit?.code, 'hidden_owner');
+  const pol = sec({ 'chain.hidden_owner': ok(true, ref) });
+  assertEquals([pol.limit, pol.score], [undefined, Math.round((100 * 125) / 135)]);
+  // a check nobody answered still counts in the maximum when it is one we cannot do without
+  assertEquals(sec({ 'chain.mint_authority_active': unknown('no_data') }).partial, { mint_authority_active: { why: 'no_data', max: 20 } });
+});
+
+Deno.test('3.0 tokenomics: disputed supply uses the figure that scores lower, and says so only when the choice matters', () => {
+  const circ = (a: number, b: number) => ({ value: a, status: 'disputed', reason: 'sources_disagree', sources: [src('coingecko', a), src('coinmarketcap', b)] });
+  const far = good3({ 'market.circulating_supply': circ(1e9, 0.6e9) });
+  assertEquals(cautiousSupply(far)!.ratio, 0.6);
+  const t = scoreRecord(far).dimensions.tokenomics;
+  assertEquals([t.inputs_used.circulating_ratio.points, !!t.partial?.circulating_ratio], [18, true]);
+  const near = scoreRecord(good3({ 'market.circulating_supply': circ(0.423e9, 0.368e9) })).dimensions.tokenomics; // AWARE: 12 points either way
+  assertEquals([near.inputs_used.circulating_ratio.points, near.partial?.circulating_ratio], [12, undefined] as any);
+  assertEquals(scoreRecord(good3({ 'market.circulating_supply': unknown('not_listed') })).dimensions.tokenomics.score, null); // silence is not rewarded
+  assertEquals(cautiousSupply(good3({ 'market.circulating_supply': ok(5e9, [src('coingecko', 5e9)]) })), null); // above total: a broken reading
+});
+
+Deno.test('3.0 tokenomics: no unlock schedule costs points and is named; a fully circulating token has nothing left to unlock', () => {
+  const half = { 'market.circulating_supply': ok(0.5e9, [src('coingecko', 0.5e9)], two3) };
+  const t = scoreRecord(good3(half)).dimensions.tokenomics;
+  assertEquals([t.inputs_used.unlock_90d_pct_of_circ.points, t.partial!.unlock_90d_pct_of_circ.why], [6, 'unlock schedule not found']);
+  assertEquals(scoreRecord(good3()).dimensions.tokenomics.inputs_used.unlock_90d_pct_of_circ.points, 25);
+  assertEquals(scoreRecord(good3({ ...half, 'unlocks.unlock_90d_amount': ok(0.03e9, ref) })).dimensions.tokenomics.inputs_used.unlock_90d_pct_of_circ.points, 6); // 6% in 90 days
+  assert(!('unlock_90d_pct_of_circ' in scoreRecord(good3({ ...half, 'unlocks.emissions_source': unknown('timeout') })).dimensions.tokenomics.inputs_used)); // the provider failed: not a fact
+  assertEquals([UNLOCK_SLUGS['pump-fun'], UNLOCK_SLUGS['starknet']], ['pump', 'starknet-bridge']);
+});
+
+Deno.test('3.0 control: locks and pools leave the tradable supply (LIBRA), contracts are not people (POL), a multisig is (parking supply in a Safe hides nothing)', () => {
+  const libra = control([hold(50, 'lock_or_vesting', 'high'), hold(20, 'dex_pool', 'high'), hold(20), hold(5), hold(2), ...many(8, 0.1)]);
+  assertEquals(libra.excluded_pct.value, 70);
+  assert((libra.wallets_top10_tradable_pct.value as number) > 90 && (libra.wallet_top1_tradable_pct.value as number) > 60);
+  const pol = control([hold(36, 'contract', 'medium'), hold(28, 'contract', 'medium'), ...many(12, 1)]);
+  const rec = good3(); rec.control = pol; assertEquals(fewWallets(rec), null);
+  const safe = control([hold(60, 'project_controlled', 'medium', 'multisig wallet (3 signatures needed)'), ...many(12, 1)]);
+  rec.control = safe; assert(fewWallets(rec)!.startsWith('One wallet holds 60%'));
+  assertEquals(control(many(5, 1)).top10_tradable_pct.status, 'unknown'); // too short a list understates
+  assertEquals(control([hold(80), hold(60), ...many(10, 1)]).top10_tradable_pct.reason, 'failed_plausibility');
+  assertEquals(buildControl(unknown('timeout') as any).top10_tradable_pct.reason, 'timeout');
+});
+
+Deno.test('3.0 exchange wallets: published ones are recognised, never on the exchange\'s own token', async () => {
+  const text = await Deno.readTextFile(new URL('./exchange-wallets.ts', import.meta.url));
+  const okx = text.match(/"okx": \{ own: \["OKB"\], wallets: `\s*(0x[0-9a-f]{40})/)![1];
+  assertEquals([exchangeOf(okx.toUpperCase().replace('0X', '0x'), 'LINK'), exchangeOf(okx, 'OKB'), exchangeOf('0x1111111111111111111111111111111111111111', 'LINK')], ['okx', null, null]);
+});
+
+Deno.test('3.0 liquidity: no sell quote for an unlisted token still counts against it; a quote service that is down does not', () => {
+  const liq = (over: Record<string, any>) => scoreRecord(good3(over)).dimensions.liquidity;
+  const both = (reason: any) => ({ 'liquidity.slippage_10k_pct': unknown(reason), 'liquidity.slippage_100k_pct': unknown(reason) });
+  assertEquals(liq(both('missing_input')).score, 50);
+  assertEquals(liq(both('provider_failed')).score, 100);
+  assertEquals([liq({ 'liquidity.slippage_10k_pct': ok(20, ref) }).score, liq({ 'liquidity.slippage_10k_pct': ok(19.9, ref) }).limit], [20, undefined]);
+  assertEquals(liq({ 'liquidity.live_liquidity_usd': unknown('provider_failed') }).score, null);
+});
+
+Deno.test('3.0 development and community: no public code is 0, GitHub down is not scored; X down is named and never a provider gap', () => {
+  const rec = good3();
+  const none = unknown<any>('not_found', 'no public code found');
+  rec.social!.team = { owner: none, people_90d: none, weeks_active_13: none, commits_90d: none, bot_commits_90d: none, active_repos_90d: none };
+  assertEquals([scoreRecord(rec).dimensions.development.score, scoreRecord(rec).dimensions.development.reason], [0, 'no public code found']);
+  const down = unknown<any>('rate_limited');
+  rec.social!.team = { owner: down, people_90d: down, weeks_active_13: down, commits_90d: down, bot_commits_90d: down, active_repos_90d: down };
+  assertEquals(scoreRecord(rec).dimensions.development.score, null);
+  rec.social!.community.x_people_per_day = unknown('x_unavailable' as any);
+  const c = scoreRecord(rec).dimensions.community;
+  assertEquals([c.score, c.inputs_excluded.x_people_per_day, c.partial?.x_people_per_day.why], [100, 'x_unavailable', 'X was not read']);
+});
+
+Deno.test('3.0 token class: stablecoins, wrapped and bridged tokens get a label and no scores; the name must agree with the category (SPX6900)', () => {
+  const c = (cats: string[], name: string, price = 1) => classifyToken(ok(cats, ref), ok(price, ref), name).class;
+  assertEquals(c(['Stablecoins', 'USD Stablecoin'], 'Tether'), 'stablecoin');
+  assertEquals(c(['Yield-Bearing Stablecoin'], 'Ondo US Dollar Yield', 1.15), 'yield_dollar');
+  assertEquals(c(['Bridged-Tokens'], 'SPX6900', 0.45), 'ordinary');
+  assertEquals(c(['Bridged-Tokens'], 'LayerZero Bridged Sei', 0.03), 'bridged');
+  assertEquals(c(['Wrapped-Tokens'], 'Wrapped Bitcoin', 50_000), 'wrapped');
+  for (const x of ['Stablecoin Issuer', 'Liquid Staking Governance Tokens', 'Liquid Staking']) assertEquals(c([x], 'Protocol token', 3), 'ordinary', x);
+  assertEquals(c(['Stablecoins', 'USD Stablecoin'], 'TerraClassicUSD', 0.01), 'ordinary'); // a dollar coin that failed is scored like any token
+  const rec = good3(); rec.token_class = classifyToken(ok(['Stablecoins'], ref), ok(1, ref), 'USDC');
+  const s = scoreRecord(rec);
+  assertEquals([s.overall, s.token_class?.label, Object.values(s.dimensions).every((d) => d.score === null && !Object.keys(d.inputs_excluded).length)], [null, 'Stablecoin', true]);
+});
+
+Deno.test('3.0 failed issuers: every entry names a court, regulator or bankruptcy source', () => {
+  for (const [id, f] of Object.entries(FAILED_ISSUERS)) assert(/^https:\/\/(www\.)?(justice\.gov|sec\.gov|cftc\.gov|cases\.stretto\.com|restructuring\.ra\.kroll\.com)\//.test(f.source) && f.who && f.what, id);
+});
+
+Deno.test('3.0 team: people and weeks across the whole account; bots, forks and archived repositories left out; mostly silent GitHub is unknown', async () => {
+  Deno.env.set('GITHUB_API_KEY', 'x');
+  const day = (n: number) => new Date(NOW.getTime() - n * 86_400_000).toISOString();
+  const commit = (login: string, n: number, type = 'User') => ({ author: { login, type }, commit: { author: { name: login, email: `${login}@x`, date: day(900) }, committer: { date: day(n) } } });
+  const repo = (name: string, over = {}) => ({ name, fork: false, archived: false, pushed_at: day(2), ...over });
+  let fail = false;
+  stubFetch((url) => {
+    if (url.includes('/users/acme/repos')) return { json: [repo('a'), repo('b'), repo('f', { fork: true }), repo('old', { archived: true }), repo('stale', { pushed_at: day(200) })] };
+    if (fail) return { status: 503, text: 'down' };
+    if (url.endsWith('/repos/oldname/repo')) return { json: { owner: { login: 'acme' } } };
+    if (url.includes('/repos/acme/a/')) return { json: [commit('ann', 1), commit('bob', 9), commit('renovate[bot]', 1, 'Bot'), commit('acme-bot', 2)] };
+    if (url.includes('/repos/acme/b/')) return { json: [commit('ann', 30)] };
+    return { status: 404, text: '{}' };
+  });
+  try {
+    const t = await collectTeam(new ScanContext(), ['https://github.com/acme/a', 'https://github.com/Acme'], NOW);
+    assertEquals([t.people_90d.value, t.weeks_active_13.value, t.commits_90d.value, t.bot_commits_90d.value, t.active_repos_90d.value], [2, 3, 3, 2, 2]); // the author date (900 days) is ignored
+    assertEquals((await collectTeam(new ScanContext(), [], NOW)).people_90d.reason, 'not_found');
+    assertEquals(githubOwner('https://github.com/Uniswap/v3-core'), 'Uniswap');
+    assertEquals((await collectTeam(new ScanContext(), [], NOW, 'website')).people_90d.reason, 'provider_failed'); // could not check is not "none" (LEO)
+    assertEquals((await collectTeam(new ScanContext(), ['https://github.com/oldname/repo'], NOW)).owner.value, 'acme'); // renamed account (IQ)
+    fail = true;
+    assertEquals((await collectTeam(new ScanContext(), ['https://github.com/acme'], NOW)).people_90d.status, 'unknown');
+  } finally {
+    restore();
+    Deno.env.delete('GITHUB_API_KEY');
+  }
+});
+
+Deno.test('3.0 X: different people a day, spam lists out, a paid reading is reused for 24 h and never renews itself', async () => {
+  const post = (who: string, h: number, tickers = 1) => ({ type: 'tweet', screen_name: who, created_at: new Date(NOW.getTime() - h * 3_600_000).toString(), entities: { symbols: Array(tickers).fill({}) } });
+  assertEquals(xPace([post('a', 1), post('a', 5), post('b', 48), post('spam', 1, 9)], NOW), { people: 2, posts: 3, dropped: 1, days: 2, perDay: 1 });
+  assertEquals(xPace([], NOW), null); // silence is not a measured zero
+  const prior = { field: ok(7, { source: 'x_apify_1', fetched_at: new Date(NOW.getTime() - 20 * 3_600_000).toISOString() }), scanned_at: NOW.toISOString() };
+  stubFetch(() => { throw new Error('must not pay again'); });
+  try {
+    assertEquals((await xPeoplePerDay(new ScanContext(), 'LINK', prior, NOW)).value, 7);
+    prior.field.sources[0].fetched_at = new Date(NOW.getTime() - 30 * 3_600_000).toISOString(); // read 30 h ago, carried by a scan of today
+    assertEquals((await xPeoplePerDay(new ScanContext(), 'LINK', prior, NOW)).reason as string, 'x_unavailable');
+    assertEquals((await xPeoplePerDay(new ScanContext(), 'a b OR c', null, NOW)).reason as string, 'x_unavailable'); // never an injected search
+  } finally {
+    restore();
+  }
 });

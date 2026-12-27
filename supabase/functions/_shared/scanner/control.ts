@@ -31,7 +31,8 @@ export function buildControl(holders: Field<Holder[]> | undefined): ControlFacts
   const sum = (hs: Holder[]) => hs.reduce((a, h) => a + h.pct, 0);
   const excluded = sum(list.filter(isExcluded));
   const contracts = sum(list.filter((h) => !isExcluded(h) && !isWallet(h)));
-  if (excluded > 100.5 || excluded + contracts > 100.5) return none('failed_plausibility', `listed balances add up to ${r1(excluded + contracts)}% of supply`, holders.sources);
+  const listed = sum(list);
+  if (listed > 100.5) return none('failed_plausibility', `listed balances add up to ${r1(listed)}% of supply`, holders.sources);
   const src = holders.sources;
   const opt = (detail: string) => ({ unit: 'pct', confidence: 'medium' as const, detail });
   const tradable = 100 - excluded;

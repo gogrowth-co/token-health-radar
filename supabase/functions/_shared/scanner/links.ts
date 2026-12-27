@@ -83,11 +83,11 @@ export async function gatherLinks(ctx: ScanContext, a: {
   if (website) tasks.push((async () => {
     let origin: string;
     try { origin = new URL(website).origin; } catch { unread.push({ source: 'website', reason: 'missing_input' }); return; }
-    const page = await ctx.fetchJson<{ text: string; url: string }>('website', website, { asText: true, retries: 1, timeoutMs: 12_000, headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36' } });
+    const page = await ctx.fetchJson<{ text: string; url: string }>(`website:${new URL(origin).hostname}`, website, { asText: true, retries: 1, timeoutMs: 12_000, headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36' } });
     if (page.ok) { read.push('website'); candidates.push(...extractLinks(page.data.text, 'website')); }
     else unread.push({ source: 'website', reason: page.reason });
     for (const path of ['discord', 'telegram']) {
-      const r = await ctx.fetchJson<{ text: string; url: string }>('website', `${origin}/${path}`, { asText: true, retries: 0, timeoutMs: 8_000, redirect: 'follow', headers: { 'User-Agent': 'Mozilla/5.0' } });
+      const r = await ctx.fetchJson<{ text: string; url: string }>(`website:${new URL(origin).hostname}`, `${origin}/${path}`, { asText: true, retries: 0, timeoutMs: 8_000, redirect: 'follow', headers: { 'User-Agent': 'Mozilla/5.0' } });
       if (r.ok && !r.data.url.startsWith(origin)) candidates.push(...extractLinks(r.data.url, 'website_redirect'));
     }
   })());
