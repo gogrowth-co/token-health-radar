@@ -6,6 +6,7 @@
 import { type Field, ok, type SourceRef, unknown, usable } from './field.ts';
 import type { ScanContext } from './http.ts';
 import { findMainRepository } from '../githubAPI.ts';
+import type { TeamFacts } from './team.ts';
 
 export const EMPTY_REPO = 'the repository is empty (no commits)';
 
@@ -33,9 +34,12 @@ export interface CommunityFacts {
   watchlist_users: Field<number>;
   discord_members: Field<number>;
   telegram_members: Field<number>;
+  online_now?: Field<number>; // one reading of the busiest group
+  x_people_per_day?: Field<number>;
 }
 
 export interface SocialFacts {
+  team?: TeamFacts; // the project's whole GitHub, 90 days (scoring 3.0)
   github: GithubFacts;
   community: CommunityFacts;
 }

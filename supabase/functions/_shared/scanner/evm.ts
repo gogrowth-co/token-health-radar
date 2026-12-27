@@ -9,6 +9,7 @@ import { crossCheckBool, crossCheckNumber, type Field, lostReason, ok, type Sour
 import type { ScanContext } from './http.ts';
 import { applyLabel, buildConcentration, fetchNansenLabels, type Holder, round } from './holders.ts';
 import { sellImpact } from './solana.ts';
+import { exchangeOf } from './exchange-wallets.ts';
 import { sourcifyCapabilities } from './sourcify.ts';
 import type { ChainAdapter, ChainFacts } from './types.ts';
 
@@ -131,7 +132,7 @@ export const evmAdapter: ChainAdapter = {
   cgPlatform: (c) => EVM_CHAINS[c]?.cg ?? null,
   nansenChain: (c) => EVM_CHAINS[c]?.nansen ?? null,
 
-  async collect(ctx, address, _market, chainId): Promise<ChainFacts> {
+  async collect(ctx, address, market, chainId): Promise<ChainFacts> {
     const chain = EVM_CHAINS[chainId];
     const a = address.toLowerCase();
     const rpc = (method: string, params: unknown[]) => ctx.rpc<string>(`evm_rpc_${chain.goplus}`, chain.rpcs, method, params);
@@ -250,7 +251,7 @@ export const evmAdapter: ChainAdapter = {
     // ---- GoPlus
     const gp = await ctx.fetchJson('goplus', `https://api.gopluslabs.io/api/v1/token_security/${chain.goplus}?contract_addresses=${a}`, { headers: await goplusAuth(ctx), retries: 2 });
     const g = gp.ok && gp.data?.code === 1 ? gp.data.result?.[a] : null;
-    const gpRef: SourceRef = { ...gp.ref, raw_excerpt: g ? { is_proxy: g.is_proxy, is_mintable: g.is_mintable, transfer_pausable: g.transfer_pausable, is_blacklisted: g.is_blacklisted, owner_address: g.owner_address, is_open_source: g.is_open_source, hidden_owner: g.hidden_owner, can_take_back_ownership: g.can_take_back_ownership, buy_tax: g.buy_tax, sell_tax: g.sell_tax, transfer_tax: g.transfer_tax, is_honeypot: g.is_honeypot, holder_count: g.holder_count } : { code: gp.ok ? gp.data?.code : undefined } };
+    const gpRef: SourceRef = { ...gp.ref, raw_excerpt: g ? { is_proxy: g.is_proxy, is_mintable: g.is_mintable, transfer_pausable: g.transfer_pausable, is_blacklisted: g.is_blacklisted, owner_address: g.owner_address, is_open_source: g.is_open_source, hidden_owner: g.hidden_owner, can_take_back_ownership: g.can_take_back_ownership, slippage_modifiable: g.slippage_modifiable, buy_tax: g.buy_tax, sell_tax: g.sell_tax, transfer_tax: g.transfer_tax, is_honeypot: g.is_honeypot, holder_count: g.holder_count } : { code: gp.ok ? gp.data?.code : undefined } };
     const gpMiss = (label: string, unit = 'bool') => unknown<any>(gp.ok ? (g ? 'no_data' : 'not_found') : gp.reason, `GoPlus: no ${label}`, [gpRef], { unit });
     const gpBool = (v: unknown, label: string): Field<boolean> => (v === '1' ? ok(true, gpRef, { unit: 'bool' }) : v === '0' ? ok(false, gpRef, { unit: 'bool' }) : gpMiss(label));
     const gpPct = (v: unknown, label: string): Field<number> => (typeof v === 'string' && v !== '' && Number.isFinite(Number(v)) ? ok(round(Number(v) * 100, 3), gpRef, { unit: 'pct' }) : gpMiss(label, 'pct'));
@@ -348,6 +349,14 @@ export const evmAdapter: ChainAdapter = {
           h.label_source = 'onchain';
           continue;
         }
+        const ex = exchangeOf(h.address, market?.symbol && usable(market.symbol) ? String(market.symbol.value) : null);
+        if (ex) {
+          h.category = 'cex';
+          h.category_confidence = 'high';
+          h.label = `${ex} (published wallet)`;
+          h.label_source = 'exchange_list';
+          continue;
+        }
         const gh: any = gpBy.get(h.address);
         if (gh?._locked) {
           h.category = 'lock_or_vesting';
@@ -361,6 +370,28 @@ export const evmAdapter: ChainAdapter = {
           h.category_confidence = 'low';
         }
       }
+      // Wallet or contract? GoPlus says so only for its own top ten. A Safe is a contract a few people sign for, so it stays a wallet:
+      // otherwise parking the supply in a multisig would hide who controls it.
+      const open = [...primary].sort((x, y) => y.pct - x.pct).slice(0, 20).filter((h) => h.pct >= 0.5 && (h.category === 'unknown' || (h.category === 'contract' && h.category_confidence === 'low')));
+      await Promise.all(open.map(async (h) => {
+        const code = await rpc('eth_getCode', [h.address, 'latest']);
+        if (!code.ok || typeof code.data !== 'string') return;
+        const hex = code.data.toLowerCase();
+        if (hex === '0x' || hex.startsWith('0xef0100')) { h.category = 'unknown'; return; } // a plain wallet, or one with a delegate (EIP-7702)
+        if (hex.length < 700) {
+          const t = await rpc('eth_call', [{ to: h.address, data: '0xe75235b8' }, 'latest']); // Safe: getThreshold()
+          const n = t.ok && typeof t.data === 'string' && t.data.length === 66 ? parseInt(t.data, 16) : 0;
+          if (n >= 1 && n <= 100) {
+            h.category = 'project_controlled';
+            h.category_confidence = 'medium';
+            h.label = `multisig wallet (${n} signature${n > 1 ? 's' : ''} needed)`;
+            h.label_source = 'onchain';
+            return;
+          }
+        }
+        h.category = 'contract';
+        h.category_confidence = 'medium';
+      }));
       for (const h of primary as any[]) {
         delete h._contract;
         delete h._locked;
@@ -418,6 +449,9 @@ export const evmAdapter: ChainAdapter = {
       owner_functions: g?.hidden_owner === '1' || g?.can_take_back_ownership === '1'
         ? unknown('sources_disagree', 'GoPlus reports a hidden owner or a way to take ownership back', [gpRef, ...sfCaps.owner_functions.sources], { unit: 'bool' })
         : sfCaps.owner_functions,
+      hidden_owner: gpBool(g?.hidden_owner, 'hidden_owner'),
+      ownership_recoverable: gpBool(g?.can_take_back_ownership, 'can_take_back_ownership'),
+      tax_modifiable: gpBool(g?.slippage_modifiable, 'slippage_modifiable'),
       pausable: withSourcify(selField(SEL.pause, 'pause'), gpBool(g?.transfer_pausable, 'transfer_pausable'), sfCaps.pause, 'pause'),
       blacklist: withSourcify(selField(SEL.blacklist, 'blacklist'), gpBool(g?.is_blacklisted, 'is_blacklisted'), sfCaps.blacklist, 'blacklist'),
       ...conc,

@@ -4,6 +4,7 @@
 // chains), which is why they are never compared 1:1 against one chain's
 // on-chain totalSupply (USDC: 75.2B global vs 50.2B on Ethereum).
 import { type ReasonCode, crossCheckNumber, type Field, ok, type SourceRef, unknown } from './field.ts';
+import { UNLOCK_SLUGS } from './unlock-slugs.ts';
 import type { ScanContext } from './http.ts';
 
 export interface MarketData {
@@ -22,6 +23,7 @@ export interface MarketData {
   circulating_supply: Field<number>;
   total_supply_market: Field<number>;
   max_supply: Field<number>;
+  price_change_30d_pct: Field<number>; // CoinGecko, percent
   watchlist_users: Field<number>; // CoinGecko watchlist + portfolio users
   sentiment_votes_up_pct: Field<number>; // CoinGecko community sentiment votes, share voting up (0-100)
 }
@@ -69,6 +71,7 @@ export async function fetchMarketData(ctx: ScanContext, cgPlatform: string, addr
       circulating_supply: num(m.circulating_supply, 'tokens', 'circulating supply'),
       total_supply_market: num(m.total_supply, 'tokens', 'total supply'),
       max_supply: num(m.max_supply, 'tokens', 'max supply'),
+      price_change_30d_pct: num(m.price_change_percentage_30d, 'pct', '30-day price change'),
       // how many CoinGecko users follow the coin (watchlists and portfolios): a community size every listed token has (2026-10-27)
       watchlist_users: typeof d.watchlist_portfolio_users === 'number' && d.watchlist_portfolio_users > 0
         ? ok(d.watchlist_portfolio_users, cg.ref, { unit: 'users', confidence: 'medium' }) : unknown('no_data', 'CoinGecko has no watchlist count', [cg.ref], { unit: 'users' }),
@@ -79,7 +82,7 @@ export async function fetchMarketData(ctx: ScanContext, cgPlatform: string, addr
     };
   } else {
     const f = miss<any>(cg);
-    cgF = Object.fromEntries(['coingecko_id', 'name', 'symbol', 'logo_url', 'links', 'categories', 'platform_count', 'canonical_address', 'price_usd', 'market_cap_usd', 'fdv_usd', 'volume_24h_usd', 'circulating_supply', 'total_supply_market', 'max_supply', 'watchlist_users', 'sentiment_votes_up_pct'].map((k) => [k, f]));
+    cgF = Object.fromEntries(['coingecko_id', 'name', 'symbol', 'logo_url', 'links', 'categories', 'platform_count', 'canonical_address', 'price_usd', 'market_cap_usd', 'fdv_usd', 'volume_24h_usd', 'circulating_supply', 'total_supply_market', 'max_supply', 'price_change_30d_pct', 'watchlist_users', 'sentiment_votes_up_pct'].map((k) => [k, f]));
   }
 
   return {
@@ -191,6 +194,7 @@ export function datasetMatches(data: any, coingeckoId: string | null, chainId: s
 export function unlockSlugCandidates(coingeckoId: string | null, name: string | null): string[] {
   const slug = (x: string) => x.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const out: string[] = [];
+  if (coingeckoId && UNLOCK_SLUGS[coingeckoId]) out.push(UNLOCK_SLUGS[coingeckoId]); // the schedule's real name, from DefiLlama's index
   if (coingeckoId) out.push(coingeckoId, coingeckoId.replace(/-(finance|network|protocol|token|exchange-solana|exchange|dao|labs)$/, ''));
   if (name) out.push(slug(name), slug(name.split(/\s+/)[0]));
   return [...new Set(out.filter(Boolean))].slice(0, 4);
@@ -234,7 +238,7 @@ export async function fetchUnlocks(ctx: ScanContext, coingeckoId: string | null,
     }
     // Guard against slug collisions: the dataset must identify this exact token
     // (CoinGecko id, or chain:contract address — ARB's dataset has no gecko_id).
-    const matchedBy = datasetMatches(data, coingeckoId, chainId, address);
+    const matchedBy = datasetMatches(data, coingeckoId, chainId, address) ?? (coingeckoId && UNLOCK_SLUGS[coingeckoId] === slug ? 'unlock_index' : null);
     if (!matchedBy) {
       refs.push({ ...ref, raw_excerpt: { slug, gecko_id: data?.gecko_id, token: data?.metadata?.token } });
       continue;

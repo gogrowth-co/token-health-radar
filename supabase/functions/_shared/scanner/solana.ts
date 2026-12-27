@@ -18,6 +18,15 @@ const TOKEN_2022 = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb';
 // provider. Only ids verified against live data go here.
 const KNOWN_PROGRAM_OWNERS: Record<string, { name: string; category: Holder['category'] }> = {
   '6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P': { name: 'pump.fun bonding curve', category: 'bonding_curve' }, // verified 2026-09-24 (TBR top holder)
+  // Lock and pool programs, each read from the maker's own docs or repository on 2026-12-27.
+  LocpQgucEQHbqNABEYvBvwoxCPsSbG91A1QaQhQQqjn: { name: 'Jupiter Lock', category: 'lock_or_vesting' }, // developers.jup.ag/docs/lock (LIBRA: 50% of supply)
+  LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo: { name: 'Meteora DLMM pool', category: 'dex_pool' }, // docs.meteora.ag
+  cpamdpZCGKUy5JxQXB4dcpGPiikHawvSWAd6mEn1sGG: { name: 'Meteora DAMM v2 pool', category: 'dex_pool' }, // github.com/MeteoraAg/damm-v2
+  whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc: { name: 'Orca Whirlpool', category: 'dex_pool' }, // github.com/orca-so/whirlpools
+  '675kPX9MHTjS2zt1qfr1NYHuzeLXfQM9H24wFSUt1Mp8': { name: 'Raydium pool', category: 'dex_pool' }, // github.com/raydium-io/raydium-sdk-V2
+  CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK: { name: 'Raydium pool', category: 'dex_pool' },
+  CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C: { name: 'Raydium pool', category: 'dex_pool' },
+  pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA: { name: 'PumpSwap pool', category: 'dex_pool' }, // github.com/pump-fun/pump-public-docs
 };
 const USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
 
@@ -259,6 +268,9 @@ export const solanaAdapter: ChainAdapter = {
       upgradeable_proxy: unknown('not_applicable', 'SPL mints have no per-token contract code to upgrade', [], { unit: 'bool' }),
       owner_address: unknown('not_applicable', 'SPL mints have no owner; see mint/freeze authority', []),
       source_verified: unknown('not_applicable', 'Solana tokens share one audited token program; there is no contract source per token', [], { unit: 'bool' }),
+      hidden_owner: unknown('not_applicable', 'EVM-only concept', [], { unit: 'bool' }),
+      ownership_recoverable: unknown('not_applicable', 'EVM-only concept', [], { unit: 'bool' }),
+      tax_modifiable: unknown('not_applicable', 'EVM-only concept; see transfer tax', [], { unit: 'bool' }),
       owner_functions: unknown('not_applicable', 'EVM-only concept; see mint and freeze authority', [], { unit: 'bool' }),
       pausable: extField('pausable', () => ok(!!ext('pausableConfig'), acctRef, { unit: 'bool', confidence: 'high', detail: 'Token-2022 pausable extension (the pause authority can halt all transfers)' }), 'pausableConfig'),
       blacklist: unknown('not_applicable', 'SPL has no blacklist; a freeze authority is the equivalent control', [], { unit: 'bool' }),

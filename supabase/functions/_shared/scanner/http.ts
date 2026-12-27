@@ -33,7 +33,7 @@ export interface ScanBudget {
   maxPaidCredits: number; // provider credits (Nansen 5/call, CMC 1/call...) in one scan
 }
 
-export const DEFAULT_BUDGET: ScanBudget = { maxCalls: 80, maxPaidCredits: 15 };
+export const DEFAULT_BUDGET: ScanBudget = { maxCalls: 150, maxPaidCredits: 15 };
 
 export class ScanContext {
   stats: Record<string, ProviderStat> = {};

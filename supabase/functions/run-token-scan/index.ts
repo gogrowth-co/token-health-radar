@@ -21,8 +21,8 @@ import { scoreRecord } from '../_shared/scanner/scoring.ts';
 import { buildRows } from '../_shared/scanner/persist.ts';
 import { ok, usable } from '../_shared/scanner/field.ts';
 import { ScanContext } from '../_shared/scanner/http.ts';
-import { collectGithub, communityFields, EMPTY_REPO, MEMBER_REUSE_HOURS, reuseMemberCount, TRANSIENT_MEMBER_REASONS } from '../_shared/scanner/social.ts';
-import { bestCommunity, gatherLinks, githubCandidates, type LinkSearch } from '../_shared/scanner/links.ts';
+import { MEMBER_REUSE_HOURS } from '../_shared/scanner/social.ts';
+import { collectSocial } from '../_shared/scanner/collect-social.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -32,24 +32,6 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 
 const supabase = createClient(Deno.env.get('SUPABASE_URL')!, serviceKey()!);
 
-// The repository Development reads: the first candidate, in trust order, whose repository exists, is not empty and was pushed in the last year;
-// if none was, the first one that exists (a stale repository is a reading too); none found names every place checked.
-async function bestGithub(ctx: ScanContext, urls: string[], search: LinkSearch) {
-  let first: { facts: Awaited<ReturnType<typeof collectGithub>>; url: string } | null = null;
-  for (const url of urls.slice(0, 3)) {
-    const facts = await collectGithub(ctx, url);
-    if (!usable(facts.repo)) continue;
-    first ??= { facts, url };
-    if (usable(facts.last_push_age_days) && facts.last_push_age_days.value < 365 && facts.commits_30d.detail !== EMPTY_REPO) return { facts, url };
-  }
-  if (first) return first;
-  const facts = await collectGithub(ctx, undefined);
-  if (!urls.length) {
-    const where = `checked: ${search.read.join(', ')}${search.unread.length ? `; could not read ${search.unread.map((u) => `${u.source} (${u.reason})`).join(', ')}` : ''}`;
-    for (const k of Object.keys(facts) as Array<keyof typeof facts>) if (!usable(facts[k] as any)) (facts[k] as any) = { ...(facts[k] as any), detail: `no GitHub repository listed anywhere (${where})` };
-  }
-  return { facts, url: null as string | null };
-}
 const ANON_REUSE_MS = 60 * 60 * 1000;
 const ANON_PER_IP_HOUR = Number(Deno.env.get('ANON_SCANS_PER_IP_HOUR') ?? 10);
 const ANON_DAILY_CAP = Number(Deno.env.get('ANON_SCANS_DAILY_CAP') ?? 300);
@@ -139,30 +121,10 @@ Deno.serve(async (req) => {
       }, unresolved ? 422 : 400);
     }
 
-    // Social + GitHub inputs (2026-10-27): links are gathered from the verified overrides, CoinGecko, CoinMarketCap, DefiLlama and the
-    // project's website and checked live on every scan (links.ts). LunarCrush is no longer called (2026-12-14: its API needs a paid plan).
-    const links = usable(rec.market.links) ? rec.market.links.value : {};
+    // Social, team and X inputs: one shared collector, so a test run reads exactly what a live scan reads (scoring 3.0).
     // Verified corrections for tokens whose listed links point at the wrong channels: the first candidate of their kind.
     const { data: ov } = await supabase.from('token_social_overrides').select('telegram, discord, twitter, github, website, source_url').eq('token_address', rec.address_key).eq('chain_id', chainId).maybeSingle();
-    const symbol = usable(rec.market.symbol) ? rec.market.symbol.value : null;
-    const addressForLookup = usable(rec.address_canonical) ? rec.address_canonical.value : rec.address_key;
-    const search = await gatherLinks(ctx, {
-      address: addressForLookup, coingeckoId: usable(rec.market.coingecko_id) ? rec.market.coingecko_id.value : null, website: links.website ?? null,
-      base: { github: links.github, discord: links.discord, telegram: links.telegram }, overrides: ov ?? undefined,
-    });
-    const [telegram, discord, githubPick] = await Promise.all([
-      bestCommunity(ctx, search, 'telegram'),
-      bestCommunity(ctx, search, 'discord'),
-      bestGithub(ctx, githubCandidates(search), search),
-    ]);
-    const github = githubPick.facts;
-    // the links the scan actually used, with every source it read
-    rec.market.links = ok({ ...links, telegram: telegram.url ?? undefined, discord: discord.url ?? undefined, github: githubPick.url ?? undefined },   // only live links; dead ones are named in the community fields
-      [...(usable(rec.market.links) ? rec.market.links.sources ?? [] : []), { source: 'link_search', fetched_at: rec.scanned_at, raw_excerpt: { read: search.read, unread: search.unread, candidates: search.candidates.length, override: ov?.source_url ?? null } }]);
-    // Community and development are Fields like everything else: a failed call is unknown with a reason, not 0 (Codex finding 8).
-    // a Discord or Telegram count that this scan could not read (rate limit, provider failure) is taken from a scan in the last 24 h
-    const priorCount = async (kind: 'discord_members' | 'telegram_members') => {
-      if (!TRANSIENT_MEMBER_REASONS.has(String((kind === 'discord_members' ? discord.field : telegram.field)?.reason))) return null;
+    const prior = async (kind: 'discord_members' | 'telegram_members' | 'x_people_per_day') => {
       const { data } = await scopeScanRead(
         supabase.from('token_scans').select(`scanned_at, field_data->social->community->${kind}`).eq('token_address', rec.address_key).eq('chain_id', chainId)
       )
@@ -170,12 +132,9 @@ Deno.serve(async (req) => {
         .order('scanned_at', { ascending: false }).limit(1).maybeSingle();
       return data ? { field: (data as any)[kind] ?? null, scanned_at: (data as any).scanned_at } : null;
     };
-    const [priorDiscord, priorTelegram] = await Promise.all([priorCount('discord_members'), priorCount('telegram_members')]).catch(() => [null, null]);
-    rec.social = {
-      github,
-      community: communityFields({ sentimentVotes: rec.market.sentiment_votes_up_pct, watchlist: rec.market.watchlist_users,
-        discord: reuseMemberCount(discord.field, priorDiscord, rec.scanned_at), telegram: reuseMemberCount(telegram.field, priorTelegram, rec.scanned_at) }, rec.scanned_at),
-    };
+    const symbol = usable(rec.market.symbol) ? rec.market.symbol.value : null;
+    const { github } = await collectSocial(ctx, rec, { overrides: ov ?? undefined, prior });
+    if (!rec.social) throw new Error('social inputs missing');
     rec.quality = quality(rec, ctx, rec.quality.flags);
     const score = scoreRecord(rec);
     const rows = buildRows(rec, score, verifiedUserId);
@@ -253,6 +212,9 @@ Deno.serve(async (req) => {
       chain_id: chainId,
       overall_score: score.overall,
       overall_reason: score.overall_reason,
+      average: score.average ?? null,
+      limits: score.limits ?? [],
+      token_class: score.token_class ?? null,
       partial: score.partial ?? null,
       excluded_dimensions: score.excluded_dimensions,
       scoring_version: score.scoring_version,

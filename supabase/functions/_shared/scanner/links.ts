@@ -98,7 +98,7 @@ export async function gatherLinks(ctx: ScanContext, a: {
   return { candidates: candidates.filter((c) => { const k = `${c.kind}|${c.url.toLowerCase().replace(/\/$/, '')}`; if (seen.has(k)) return false; seen.add(k); return true; }), read, unread };
 }
 
-type Check = { status: 'ok'; members: number; ref: SourceRef } | { status: 'dead' | 'failed'; reason: ReasonCode | string; detail: string; ref: SourceRef };
+type Check = { status: 'ok'; members: number; online: number | null; ref: SourceRef } | { status: 'dead' | 'failed'; reason: ReasonCode | string; detail: string; ref: SourceRef };
 
 /** A Discord invite: alive with a member count, dead (expired, unknown), or not answered this run. */
 export async function checkDiscord(ctx: ScanContext, url: string): Promise<Check> {
@@ -106,7 +106,7 @@ export async function checkDiscord(ctx: ScanContext, url: string): Promise<Check
   const ref: SourceRef = { source: 'discord', fetched_at: ctx.now().toISOString() };
   if (!code) return { status: 'dead', reason: 'link_dead', detail: `${url} is not an invite link`, ref };
   const r = await ctx.fetchJson('discord', `https://discord.com/api/v10/invites/${code}?with_counts=true`, { retries: 3, excerpt: (d) => ({ code, guild: d?.guild?.name, members: d?.approximate_member_count }) });
-  if (r.ok && typeof r.data?.approximate_member_count === 'number' && r.data.approximate_member_count > 0) return { status: 'ok', members: r.data.approximate_member_count, ref: r.ref };
+  if (r.ok && typeof r.data?.approximate_member_count === 'number' && r.data.approximate_member_count > 0) return { status: 'ok', members: r.data.approximate_member_count, online: typeof r.data.approximate_presence_count === 'number' ? r.data.approximate_presence_count : null, ref: r.ref };
   if (r.ok || r.reason === 'not_found') return { status: 'dead', reason: 'link_dead', detail: `discord.gg/${code}: invite expired or unknown`, ref: r.ref };
   return { status: 'failed', reason: r.reason, detail: `discord.gg/${code}: ${r.detail ?? r.reason}`, ref: r.ref };
 }
@@ -122,28 +122,36 @@ export async function checkTelegram(ctx: ScanContext, url: string): Promise<Chec
   const n = extra.match(/([\d\s  ,.]+)\s*(members|subscribers)/i);
   if (n) {
     const members = parseInt(n[1].replace(/[^\d]/g, ''), 10);
-    if (members > 0) return { status: 'ok', members, ref: { ...r.ref, raw_excerpt: { handle, extra: extra.trim().slice(0, 80) } } };
+    const on = extra.match(/([\d\s\u00a0\u202f,.]+)\s*online/i); // groups show it, announcement channels do not
+    if (members > 0) return { status: 'ok', members, online: on ? parseInt(on[1].replace(/[^\d]/g, ''), 10) : null, ref: { ...r.ref, raw_excerpt: { handle, extra: extra.trim().slice(0, 80) } } };
   }
   return { status: 'dead', reason: 'link_dead', detail: `t.me/${handle}: not a public group or channel (no member count; a person, a bot, or no such name)`, ref: r.ref };
 }
 
+/** People online in the busiest live group, read once: it changes through the day, so the page says when (scoring 3.0). */
+function onlineOf(live: Array<{ c: Candidate; r: Check }>): Field<number> {
+  const on = live.filter((x) => typeof (x.r as any).online === 'number').sort((a, b) => (b.r as any).online - (a.r as any).online)[0];
+  if (!on) return unknown('no_data', 'announcement channel only: it does not show who is online', live.map((x) => x.r.ref), { unit: 'online' });
+  return ok((on.r as any).online, on.r.ref, { unit: 'online', confidence: 'low', detail: `${on.c.url}: one reading at ${on.r.ref.fetched_at.slice(11, 16)} UTC` });
+}
+
 /** The member count of the largest live community among the candidates, with what was checked when there is none. */
-export async function bestCommunity(ctx: ScanContext, search: LinkSearch, kind: 'discord' | 'telegram'): Promise<{ field: Field<number>; url: string | null }> {
+export async function bestCommunity(ctx: ScanContext, search: LinkSearch, kind: 'discord' | 'telegram'): Promise<{ field: Field<number>; online: Field<number>; url: string | null }> {
   const cands = search.candidates.filter((c) => c.kind === kind).slice(0, 6);
   const checks = await Promise.all(cands.map((c) => (kind === 'discord' ? checkDiscord(ctx, c.url) : checkTelegram(ctx, c.url)).then((r) => ({ c, r }))));
   const live = checks.filter((x) => x.r.status === 'ok').sort((a, b) => (b.r as any).members - (a.r as any).members);
   const refs = checks.map((x) => ({ ...x.r.ref, raw_excerpt: { ...(x.r.ref.raw_excerpt ?? {}), url: x.c.url, listed_by: x.c.source, status: x.r.status } }));
   if (live.length) {
     const best = live[0];
-    return { field: ok((best.r as any).members, refs.find((r) => r.raw_excerpt.url === best.c.url)!, { unit: 'members', confidence: live.length > 1 ? 'high' : 'medium', detail: `${best.c.url} (listed by ${best.c.source}); ${checks.length} link(s) checked` }), url: best.c.url };
+    return { field: ok((best.r as any).members, refs.find((r) => r.raw_excerpt.url === best.c.url)!, { unit: 'members', confidence: live.length > 1 ? 'high' : 'medium', detail: `${best.c.url} (listed by ${best.c.source}); ${checks.length} link(s) checked` }), online: onlineOf(live), url: best.c.url };
   }
   const failed = checks.filter((x) => x.r.status === 'failed');
   const unreadTransient = search.unread.filter((u) => ['provider_failed', 'timeout', 'rate_limited', 'circuit_open'].includes(String(u.reason)));
   const checkedIn = `checked: ${search.read.join(', ')}${search.unread.length ? `; could not read ${search.unread.map((u) => `${u.source} (${u.reason})`).join(', ')}` : ''}`;
-  if (failed.length) return { field: unknown((failed[0].r as any).reason, `${kind}: ${failed.map((x) => (x.r as any).detail).join('; ')}`, refs, { unit: 'members' }), url: null };
-  if (checks.length) return { field: unknown('link_dead', `${kind}: every listed link is dead (${checks.map((x) => (x.r as any).detail).join('; ')}); ${checkedIn}`, refs, { unit: 'members' }), url: null };
-  if (unreadTransient.length) return { field: unknown(unreadTransient[0].reason as ReasonCode, `${kind}: no link found yet, but ${unreadTransient.map((u) => u.source).join(', ')} could not be read this run; ${checkedIn}`, refs, { unit: 'members' }), url: null };
-  return { field: unknown('not_found', `no ${kind} listed anywhere (${checkedIn})`, refs, { unit: 'members' }), url: null };
+  if (failed.length) return { field: unknown((failed[0].r as any).reason, `${kind}: ${failed.map((x) => (x.r as any).detail).join('; ')}`, refs, { unit: 'members' }), online: unknown('no_data', `no live ${kind} group`, refs, { unit: 'online' }), url: null };
+  if (checks.length) return { field: unknown('link_dead', `${kind}: every listed link is dead (${checks.map((x) => (x.r as any).detail).join('; ')}); ${checkedIn}`, refs, { unit: 'members' }), online: unknown('no_data', `no live ${kind} group`, refs, { unit: 'online' }), url: null };
+  if (unreadTransient.length) return { field: unknown(unreadTransient[0].reason as ReasonCode, `${kind}: no link found yet, but ${unreadTransient.map((u) => u.source).join(', ')} could not be read this run; ${checkedIn}`, refs, { unit: 'members' }), online: unknown('no_data', `no live ${kind} group`, refs, { unit: 'online' }), url: null };
+  return { field: unknown('not_found', `no ${kind} listed anywhere (${checkedIn})`, refs, { unit: 'members' }), online: unknown('no_data', `no live ${kind} group`, refs, { unit: 'online' }), url: null };
 }
 
 /** GitHub candidates in trust order: verified override, CoinGecko, CoinMarketCap, DefiLlama, the website. */

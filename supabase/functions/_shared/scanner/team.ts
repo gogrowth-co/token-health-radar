@@ -1,0 +1,73 @@
+// Is a real team still building this? (scoring 3.0, Development.) The project's whole public GitHub over 90 days, people only: one
+// repository was often the wrong one (PancakeSwap's token list, Arbitrum's docs) and bots wrote most of Pendle's commits.
+import { type Field, ok, type SourceRef, unknown } from './field.ts';
+import type { ScanContext } from './http.ts';
+
+export interface TeamFacts {
+  owner: Field<string>;
+  people_90d: Field<number>;
+  weeks_active_13: Field<number>;
+  commits_90d: Field<number>; // by people; at most 100 read per repository
+  bot_commits_90d: Field<number>;
+  active_repos_90d: Field<number>;
+}
+const REPOS = 8;
+const DAY = 86_400_000;
+const BOT = /\bbots?\b|\[bot\]|^(github-)?actions(-user)?$|renovate|dependabot|semantic-release|-bot$|^bot-/i;
+export const NO_CODE = 'no public code found';
+
+export function emptyTeam(reason: any, detail: string, refs: SourceRef[] = []): TeamFacts {
+  const u = <T>(unit?: string) => unknown<T>(reason, detail, refs, unit ? { unit } : {});
+  return { owner: u(), people_90d: u('people'), weeks_active_13: u('weeks'), commits_90d: u('commits'), bot_commits_90d: u('commits'), active_repos_90d: u('repositories') };
+}
+
+export function githubOwner(url: string | null | undefined): string | null {
+  return url?.match(/github\.com\/([A-Za-z0-9-]{1,39})/i)?.[1] ?? null;
+}
+
+/** @param urls GitHub links in trust order; the first account that exists is read, a later one only when it shows more people at work. */
+export async function collectTeam(ctx: ScanContext, urls: string[], now: Date = new Date()): Promise<TeamFacts> {
+  const owners = [...new Set(urls.map(githubOwner).filter((o): o is string => !!o).map((o) => o.toLowerCase()))].slice(0, 2);
+  if (!owners.length) return emptyTeam('not_found', NO_CODE);
+  const reads = [];
+  for (const o of owners) reads.push(await readOwner(ctx, o, now));
+  const good = reads.filter((r) => r.people_90d.status === 'ok').sort((a, b) => (b.people_90d.value as number) - (a.people_90d.value as number));
+  return good[0] ?? reads.find((r) => r.people_90d.reason !== 'not_found') ?? reads[0];
+}
+
+async function readOwner(ctx: ScanContext, owner: string, now: Date): Promise<TeamFacts> {
+  const key = Deno.env.get('GITHUB_API_KEY');
+  if (!key) return emptyTeam('provider_failed', 'GITHUB_API_KEY not configured');
+  const headers = { Authorization: `token ${key}`, Accept: 'application/vnd.github.v3+json', 'User-Agent': 'TokenHealthScan/1.0' };
+  const since = new Date(now.getTime() - 90 * DAY).toISOString();
+  const list = await ctx.fetchJson('github', `https://api.github.com/users/${owner}/repos?sort=pushed&per_page=100`, { headers, retries: 1, excerpt: (d) => ({ owner, repos: Array.isArray(d) ? d.length : null }) });
+  if (!list.ok) return emptyTeam(list.reason, list.reason === 'not_found' ? `GitHub account ${owner} does not exist` : `github.com/${owner}: ${list.detail ?? list.reason}`, [list.ref]);
+  if (!Array.isArray(list.data)) return emptyTeam('provider_failed', `github.com/${owner}: unexpected answer`, [list.ref]);
+  const active = list.data.filter((r: any) => r && !r.fork && !r.archived && Date.parse(r.pushed_at) >= Date.parse(since));
+  const read = active.slice(0, REPOS);
+  const got = await Promise.all(read.map((r: any) => ctx.fetchJson('github', `https://api.github.com/repos/${owner}/${encodeURIComponent(r.name)}/commits?since=${since}&per_page=100`, { headers, retries: 1, excerpt: (d) => ({ repo: r.name, commits: Array.isArray(d) ? d.length : null }) })));
+  // an empty repository answers 409: nothing written there, not a failure
+  const failed = got.filter((g) => !g.ok && g.status !== 409 && g.status !== 204);
+  if (failed.length && failed.length * 2 > got.length) return emptyTeam(failed[0].ok ? 'provider_failed' : failed[0].reason, `github.com/${owner}: ${failed.length} of ${got.length} repositories did not answer`, [list.ref, failed[0].ref]);
+  const people = new Set<string>();
+  const weeks = new Set<number>();
+  let commits = 0, bots = 0;
+  for (const g of got) {
+    if (!g.ok || !Array.isArray(g.data)) continue;
+    for (const c of g.data) {
+      const who = String(c?.author?.login ?? c?.commit?.author?.email ?? c?.commit?.author?.name ?? '').toLowerCase();
+      // the committer date is when it landed; an author date can be years old after a rebase
+      const at = Date.parse(c?.commit?.committer?.date ?? c?.commit?.author?.date ?? '');
+      if (!who || !Number.isFinite(at)) continue;
+      if (c?.author?.type === 'Bot' || BOT.test(who) || BOT.test(String(c?.commit?.author?.name ?? ''))) { bots++; continue; }
+      commits++;
+      people.add(who);
+      const w = Math.floor((now.getTime() - at) / (7 * DAY));
+      if (w >= 0 && w < 13) weeks.add(w);
+    }
+  }
+  const refs = [list.ref, ...got.map((g) => g.ref)];
+  const detail = `github.com/${owner}: the ${read.length} most recently updated of ${active.length} active repositories, 90 days, bots left out${failed.length ? `; ${failed.length} did not answer` : ''}`;
+  const n = (v: number, unit: string) => ok(v, refs, { unit, confidence: failed.length ? 'low' as const : 'medium' as const, detail });
+  return { owner: ok(owner, list.ref), people_90d: n(people.size, 'people'), weeks_active_13: n(weeks.size, 'weeks'), commits_90d: n(commits, 'commits'), bot_commits_90d: n(bots, 'commits'), active_repos_90d: n(active.length, 'repositories') };
+}
