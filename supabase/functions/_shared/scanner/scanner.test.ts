@@ -1706,6 +1706,8 @@ Deno.test('3.0 control: locks and pools leave the tradable supply (LIBRA), contr
   const rec = good3(); rec.control = pol; assertEquals(fewWallets(rec), null);
   const safe = control([hold(60, 'project_controlled', 'medium', 'multisig wallet (3 signatures needed)'), ...many(12, 1)]);
   rec.control = safe; assert(fewWallets(rec)!.startsWith('One wallet holds 60%'));
+  rec.control = control([hold(60), ...many(12, 1)]); assert(fewWallets(rec)!.startsWith('One wallet we could not identify holds 60%'));
+  rec.control = control([hold(40), hold(35), ...many(12, 1)]); assert(fewWallets(rec)!.startsWith('Ten wallets, some we could not identify, hold 83%'));
   const gno = control([hold(38, 'contract', 'medium'), hold(31, 'burn', 'high'), hold(14, 'contract', 'medium'), hold(4), hold(2), ...many(12, 0.3)]);
   assertEquals([gno.wallets_top10_tradable_pct.value, gno.wallet_top1_tradable_pct.value], [12.2, 5.8]); // same base as the sentence shown: supply that can trade
   assertEquals(control(many(5, 1)).top10_tradable_pct.status, 'unknown'); // too short a list understates
@@ -1716,7 +1718,7 @@ Deno.test('3.0 control: locks and pools leave the tradable supply (LIBRA), contr
 Deno.test('3.0 exchange wallets: published ones are recognised, never on the exchange\'s own token', async () => {
   const text = await Deno.readTextFile(new URL('./exchange-wallets.ts', import.meta.url));
   const okx = text.match(/"okx": \{ own: \["OKB"\], wallets: `\s*(0x[0-9a-f]{40})/)![1];
-  assertEquals([exchangeOf(okx.toUpperCase().replace('0X', '0x'), 'LINK'), exchangeOf(okx, 'OKB'), exchangeOf('0x1111111111111111111111111111111111111111', 'LINK')], ['okx', null, null]);
+  assertEquals([exchangeOf(okx.toUpperCase().replace('0X', '0x'), 'LINK'), exchangeOf(okx, 'OKB'), exchangeOf('0x1111111111111111111111111111111111111111', 'LINK'), exchangeOf('0x1d48963dd8fada6ab5c2c7b92eba81ecc5030270', 'LINK')], ['okx', null, null, 'robinhood']);
 });
 
 Deno.test('3.0 liquidity: no sell quote for an unlisted token still counts against it; a quote service that is down does not', () => {

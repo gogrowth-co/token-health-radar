@@ -13,6 +13,7 @@ export interface ControlFacts {
   top10_tradable_pct: Field<number>; // ten largest remaining holders, share of tradable supply
   wallets_top10_tradable_pct: Field<number>; // ordinary wallets among them, share of the same tradable supply
   wallet_top1_tradable_pct: Field<number>;
+  unidentified?: { top1: boolean; top10: boolean }; // nobody says whose wallet it is: it may be an exchange missing from our lists
 }
 
 const OUT = new Set(['burn', 'dex_pool', 'lock_or_vesting', 'cex', 'bridge', 'bonding_curve']);
@@ -43,5 +44,5 @@ export function buildControl(holders: Field<Holder[]> | undefined): ControlFacts
   const top10 = tradable >= 1 ? ok(Math.min(100, r1((100 * sum(rest.slice(0, 10))) / tradable)), src, opt(`of the ${r1(tradable)}% of supply not in burn addresses, known pools, locks or exchanges`)) : unknown<number>('no_data', 'almost all supply is burned, locked or in pools', src, { unit: 'pct' });
   const w10 = tradable >= 1 ? ok(Math.min(100, r1((100 * sum(wallets.slice(0, 10))) / tradable)), src, opt(`${wallets.slice(0, 10).length} ordinary wallets, of the ${r1(tradable)}% of supply that can trade`)) : unknown<number>('no_data', 'almost all supply is burned, locked or in pools', src, { unit: 'pct' });
   const w1 = tradable >= 1 ? ok(Math.min(100, r1((100 * (wallets[0]?.pct ?? 0)) / tradable)), src, opt('the largest ordinary wallet')) : w10;
-  return { excluded_pct: ok(r1(excluded), src, opt('burn addresses, known pools, locks, bridges and named exchanges among the listed holders')), top10_tradable_pct: top10, wallets_top10_tradable_pct: w10, wallet_top1_tradable_pct: w1 };
+  return { excluded_pct: ok(r1(excluded), src, opt('burn addresses, known pools, locks, bridges and named exchanges among the listed holders')), top10_tradable_pct: top10, wallets_top10_tradable_pct: w10, wallet_top1_tradable_pct: w1, unidentified: { top1: wallets[0]?.category === 'unknown', top10: wallets.slice(0, 10).some((h) => h.category === 'unknown') } };
 }

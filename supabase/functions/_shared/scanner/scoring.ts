@@ -168,8 +168,10 @@ function tokenomics(rec: ScanRecord): DimensionScore {
 /** A few ordinary wallets control the float. Contracts never count here: POL's biggest holders are staking and bridge contracts. */
 export function fewWallets(rec: ScanRecord): string | null {
   const one = val(rec.control?.wallet_top1_tradable_pct), ten = val(rec.control?.wallets_top10_tradable_pct);
-  if (one !== null && one >= 50) return `One wallet holds ${Math.round(one)}% of the supply that can trade`;
-  if (ten !== null && ten >= 70) return `Ten wallets hold ${Math.round(ten)}% of the supply that can trade`;
+  // IQ (2026-12-27): the wallet with 61% was an exchange no public list names. Say what is not known instead of implying an insider.
+  const who = rec.control?.unidentified;
+  if (one !== null && one >= 50) return `One wallet${who?.top1 ? ' we could not identify' : ''} holds ${Math.round(one)}% of the supply that can trade`;
+  if (ten !== null && ten >= 70) return `Ten wallets${who?.top10 ? ', some we could not identify,' : ''} hold ${Math.round(ten)}% of the supply that can trade`;
   return null;
 }
 
