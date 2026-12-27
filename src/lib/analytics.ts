@@ -25,6 +25,34 @@ export function scoreBucket(score: number | null | undefined): string {
   return "0-39";
 }
 
+// Crawlers that run JavaScript open /scan-loading directly and leave at once: the 200 scan_started of 8 to 27 Dec 2026 had about
+// 1 second of engagement in all, and 191 came from an 800x600 screen (headless Chrome's default; no real desktop or phone has it). They are counted under
+// their own name, never dropped, so "scans started" means people.
+const BOT_UA = /headless|bot\b|crawler|spider|externalagent|externalhit|googleother|inspectiontool|lighthouse/i;
+
+export function isAutomatedVisit(): boolean {
+  try {
+    if (navigator.webdriver) return true;
+    if (BOT_UA.test(navigator.userAgent)) return true;
+    return window.screen.width === 800 && window.screen.height === 600;
+  } catch {
+    return false;
+  }
+}
+
+/** scan_started, scan_completed or scan_failed; the same with _auto for a crawler. Every started scan ends as completed, failed or left. */
+export function trackScan(stage: "started" | "completed" | "failed", params: Params = {}): void {
+  track(`scan_${stage}${isAutomatedVisit() ? "_auto" : ""}`, params);
+}
+
+/** Why a scan failed, as a short code: http_402, http_429, network, rejected. Never the message (it can name the token). */
+export function scanFailReason(error: unknown): string {
+  const e = error as { context?: { status?: unknown }; name?: string; message?: string } | null;
+  if (typeof e?.context?.status === "number") return `http_${e.context.status}`;
+  if (e?.name === "FunctionsFetchError" || /failed to (fetch|send)|network|timeout/i.test(e?.message ?? "")) return "network";
+  return "rejected";
+}
+
 const PENDING_CHECKOUT = "ths_pending_checkout";
 
 /** begin_checkout, and remember the plan so the return page can send purchase once. */

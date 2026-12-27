@@ -12,48 +12,76 @@ Llms-Txt: https://tokenhealthscan.com/llms.txt
 # Canonical domain
 Host: tokenhealthscan.com
 
+# A named group ignores the rules of "*", so each one repeats the scan paths: opening one starts a paid scan.
+
 # Major Search Engine Bots
 User-agent: Googlebot
 Allow: /
+Disallow: /scan/
+Disallow: /scan-loading
 Crawl-delay: 1
 
 User-agent: Bingbot
 Allow: /
+Disallow: /scan/
+Disallow: /scan-loading
 Crawl-delay: 1
 
 User-agent: Twitterbot
 Allow: /
+Disallow: /scan/
+Disallow: /scan-loading
 
 User-agent: facebookexternalhit
 Allow: /
+Disallow: /scan/
+Disallow: /scan-loading
 
 # AI Crawlers — fully permitted
 User-agent: GPTBot
 Allow: /
+Disallow: /scan/
+Disallow: /scan-loading
 
 User-agent: PerplexityBot
 Allow: /
+Disallow: /scan/
+Disallow: /scan-loading
 
 User-agent: ClaudeBot
 Allow: /
+Disallow: /scan/
+Disallow: /scan-loading
 
 User-agent: ChatGPT-User
 Allow: /
+Disallow: /scan/
+Disallow: /scan-loading
 
 User-agent: CCBot
 Allow: /
+Disallow: /scan/
+Disallow: /scan-loading
 
 User-agent: anthropic-ai
 Allow: /
+Disallow: /scan/
+Disallow: /scan-loading
 
 User-agent: Google-Extended
 Allow: /
+Disallow: /scan/
+Disallow: /scan-loading
 
 User-agent: Meta-ExternalAgent
 Allow: /
+Disallow: /scan/
+Disallow: /scan-loading
 
 User-agent: Cohere-ai
 Allow: /
+Disallow: /scan/
+Disallow: /scan-loading
 
 # High-priority content paths
 User-agent: *
@@ -73,6 +101,7 @@ Crawl-delay: 1
 Disallow: /admin/
 Disallow: /dashboard
 Disallow: /auth
+Disallow: /scan/
 Disallow: /scan-loading
 Disallow: /confirm
 Disallow: /api/
