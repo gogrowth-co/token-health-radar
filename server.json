@@ -1,0 +1,18 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.gogrowth-co/token-health-scan",
+  "title": "Token Health Scan",
+  "description": "0-100 token health score: security, liquidity, tokenomics, community, development. Paid with x402.",
+  "version": "1.0.0",
+  "websiteUrl": "https://tokenhealthscan.com/agent-payments",
+  "repository": {
+    "url": "https://github.com/gogrowth-co/token-health-radar",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://qaqebpcqespvzbfwawlp.supabase.co/functions/v1/token-health-mcp"
+    }
+  ]
+}
