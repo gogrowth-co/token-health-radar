@@ -203,8 +203,8 @@
           "evidence": "RPC freezeAuthority null; GeckoTerminal no"
         },
         "unlocks.next_unlock_date": {
-          "eq": "2027-05-21",
-          "evidence": "DeFiLlama emissions/pyth-network: next cliff 2027-05-21, 2,125,000,000 PYTH"
+          "eq": "2027-05-19",
+          "evidence": "DeFiLlama emissions/pyth (named by its index, updated 2026-11-12): next cliff 2027-05-19. emissions/pyth-network said 2027-05-21 and stopped in October 2025"
         },
         "unlocks.next_unlock_amount": {
           "approx": 2125000000,
