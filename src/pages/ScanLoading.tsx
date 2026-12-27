@@ -1,4 +1,4 @@
-import { scoreBucket, track } from "@/lib/analytics";
+import { scanFailReason, scoreBucket, trackScan } from "@/lib/analytics";
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -89,6 +89,7 @@ export default function ScanLoading() {
   };
 
   const triggerTokenScan = async (retryAttempt = 0) => {
+    let failReason: string | null = null;
     try {
       console.log('[SCAN-LOADING] Starting FRESH comprehensive token scan...');
       console.log('[SCAN-LOADING] Parameters:', { 
@@ -141,7 +142,7 @@ export default function ScanLoading() {
         supported: getChainDisplayName(finalChainId)
       });
 
-      if (retryAttempt === 0) track('scan_started', { chain: scanParams.chain_id });
+      if (retryAttempt === 0) trackScan('started', { chain: scanParams.chain_id });
       // Call the run-token-scan edge function for comprehensive analysis
       const { data: scanResult, error: scanError } = await supabase.functions.invoke('run-token-scan', {
         body: scanParams
@@ -149,6 +150,7 @@ export default function ScanLoading() {
 
       if (scanError) {
         console.error('[SCAN-LOADING] Comprehensive scan error:', scanError);
+        failReason = scanFailReason(scanError);
         throw new Error(scanError.message || 'Failed to perform comprehensive token analysis');
       }
 
@@ -158,7 +160,7 @@ export default function ScanLoading() {
       }
 
       console.log('[SCAN-LOADING] Comprehensive scan completed successfully:', scanResult);
-      track('scan_completed', { chain: scanParams.chain_id, score_bucket: scoreBucket(scanResult?.overall_score), cached: !!scanResult?.cached });
+      trackScan('completed', { chain: scanParams.chain_id, score_bucket: scoreBucket(scanResult?.overall_score), cached: !!scanResult?.cached });
       setScanStatus('success');
       
       // Wait a moment then navigate to results
@@ -184,6 +186,7 @@ export default function ScanLoading() {
         return;
       }
 
+      trackScan('failed', { chain: normalizedChain, reason: failReason ?? scanFailReason(error) });
       setScanStatus('error');
       setErrorMessage(error.message || 'An error occurred during comprehensive token analysis');
       toast.error('Comprehensive scan failed: ' + (error.message || 'Unknown error'));
