@@ -258,6 +258,8 @@ export const solanaAdapter: ChainAdapter = {
       honeypot: unknown('not_applicable', 'EVM honeypot simulation does not apply; freeze authority, permanent delegate and transfer hook cover the Solana equivalents', [], { unit: 'bool' }),
       upgradeable_proxy: unknown('not_applicable', 'SPL mints have no per-token contract code to upgrade', [], { unit: 'bool' }),
       owner_address: unknown('not_applicable', 'SPL mints have no owner; see mint/freeze authority', []),
+      source_verified: unknown('not_applicable', 'Solana tokens share one audited token program; there is no contract source per token', [], { unit: 'bool' }),
+      owner_functions: unknown('not_applicable', 'EVM-only concept; see mint and freeze authority', [], { unit: 'bool' }),
       pausable: extField('pausable', () => ok(!!ext('pausableConfig'), acctRef, { unit: 'bool', confidence: 'high', detail: 'Token-2022 pausable extension (the pause authority can halt all transfers)' }), 'pausableConfig'),
       blacklist: unknown('not_applicable', 'SPL has no blacklist; a freeze authority is the equivalent control', [], { unit: 'bool' }),
       ...concentration,

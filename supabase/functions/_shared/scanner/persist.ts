@@ -6,7 +6,7 @@
 // so an upsert leaves those columns untouched. The full field-level record
 // (value + source + fetched_at + confidence + raw ref) goes to token_scans.
 import { type Field, usable } from './field.ts';
-import { isRenounced } from './evm.ts';
+import { hasNoOwner } from './evm.ts';
 import type { ScoreResult } from './scoring.ts';
 import type { ScanRecord } from './types.ts';
 
@@ -79,9 +79,10 @@ export function buildRows(rec: ScanRecord, score: ScoreResult, userId: string | 
     },
     token_security_cache: {
       ...key,
-      ownership_renounced: isSol ? (usable(c.mint_authority_active) ? !c.mint_authority_active.value : null) : isRenounced(c.owner_address),
+      ownership_renounced: isSol ? (usable(c.mint_authority_active) ? !c.mint_authority_active.value : null) : hasNoOwner(c),
       can_mint: v(c.mint_authority_active),
-      freeze_authority: isSol ? v(c.freeze_authority_active) : null,
+      freeze_authority: v(isSol ? c.freeze_authority_active : c.pausable), // EVM: a pause function stops every transfer
+      contract_verified: v(c.source_verified), // always written: null when no source answered, so an old scan's value cannot stay
       honeypot_detected: v(c.honeypot),
       is_proxy: v(c.upgradeable_proxy),
       is_blacklisted: v(c.blacklist),

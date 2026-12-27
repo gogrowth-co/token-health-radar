@@ -7,6 +7,7 @@ import Footer from "@/components/Footer";
 import TokenProfile from "@/components/TokenProfile";
 import CategoryTabs from "@/components/CategoryTabs";
 import CategoryScoresGrid from "@/components/CategoryScoresGrid";
+import HolderWarningBanner from "@/components/HolderWarningBanner";
 import ScanLimitIndicator from "@/components/ScanLimitIndicator";
 import UpgradeModal from "@/components/UpgradeModal";
 import RefreshScanButton from "@/components/RefreshScanButton";
@@ -209,7 +210,7 @@ export default function ScanResult() {
             { name: 'community', query: supabase.from('token_community_cache').select('*').eq('token_address', dbAddress).eq('chain_id', chainId).maybeSingle() },
             { name: 'descOverride', query: supabase.from('token_description_overrides').select('description').eq('token_address', dbAddress).maybeSingle() },
             // Latest versioned scan (scoring v2+): the source of truth for scores. Caches still supply detail fields.
-            { name: 'versionedScan', query: supabase.from('token_scans').select('score_total, scoring_version, dimension_scores, scanned_at, completeness_pct').eq('token_address', dbAddress).eq('chain_id', chainId).not('scoring_version', 'is', null).order('scanned_at', { ascending: false }).limit(1).maybeSingle() },
+            { name: 'versionedScan', query: supabase.from('token_scans').select('score_total, scoring_version, dimension_scores, scanned_at, completeness_pct, top10_pct:field_data->chain->top10_pct->value, top10_status:field_data->chain->top10_pct->>status, top10_known_pct:field_data->chain->top10_excl_noncirculating_pct->value' as string).eq('token_address', dbAddress).eq('chain_id', chainId).not('scoring_version', 'is', null).order('scanned_at', { ascending: false }).limit(1).maybeSingle() },
             { name: 'agentToken', query: supabase.from('agent_tokens').select('category, agent_framework, coingecko_id').eq('token_address', tokenAddress).order('is_featured', { ascending: false }).limit(1).maybeSingle() }
           ];
 
@@ -280,6 +281,9 @@ export default function ScanResult() {
             token_info: tokenData,
             lastUpdated: scan?.scanned_at ?? tokenData.created_at,
             scoringVersion: scan?.scoring_version ?? null,
+            // a disputed or implausible reading is not shown as a fact
+            top10Pct: scan?.top10_status === 'ok' ? scan.top10_pct ?? null : null,
+            top10KnownPct: scan?.top10_status === 'ok' ? scan.top10_known_pct ?? null : null,
             security: cacheData.security,
             tokenomics: cacheData.tokenomics,
             liquidity: cacheData.liquidity,
@@ -595,6 +599,8 @@ export default function ScanResult() {
               }}
             />
           )}
+
+          <HolderWarningBanner top10Pct={scanData.top10Pct ?? null} top10ExcludingKnownPct={scanData.top10KnownPct ?? null} />
 
           <CategoryScoresGrid
             securityScore={typeof scanData.security?.score === 'number' ? scanData.security.score : null}
