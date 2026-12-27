@@ -109,52 +109,12 @@ export default function ShareScanResult({
     }
   };
 
-  if (isMobile) {
-    return (
-      <div className={`flex flex-col gap-2 w-full ${className}`}>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={handleCopyWithFallback}
-          className="w-full min-h-[44px] flex items-center justify-center gap-2"
-        >
-          {copied ? (
-            <>
-              <Check className="h-4 w-4 text-green-500" />
-              <span>Copied!</span>
-            </>
-          ) : (
-            <>
-              <Copy className="h-4 w-4" />
-              <span>Copy Link</span>
-            </>
-          )}
-        </Button>
-        
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={handleTwitterShare}
-          className="w-full min-h-[44px] flex items-center justify-center gap-2"
-        >
-          <Twitter className="h-4 w-4" />
-          <span>Share on Twitter</span>
-        </Button>
-      </div>
-    );
-  }
-
   return (
-    <div className={`flex items-center gap-2 ${className}`}>
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={handleCopyWithFallback}
-        className="flex items-center gap-2"
-      >
+    <div className={`flex flex-wrap items-center gap-2 ${className}`}>
+      <button type="button" onClick={handleCopyWithFallback} className="glass-chip">
         {copied ? (
           <>
-            <Check className="h-4 w-4 text-green-500" />
+            <Check className="h-4 w-4" />
             <span>Copied!</span>
           </>
         ) : (
@@ -163,17 +123,11 @@ export default function ShareScanResult({
             <span>Copy Link</span>
           </>
         )}
-      </Button>
-      
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={handleTwitterShare}
-        className="flex items-center gap-2"
-      >
+      </button>
+      <button type="button" onClick={handleTwitterShare} className="glass-chip">
         <Twitter className="h-4 w-4" />
         <span>Share</span>
-      </Button>
+      </button>
     </div>
   );
 }

@@ -77,14 +77,14 @@ export default function MetricCards({ price, loading }: MetricCardsProps) {
         <CardContent className="p-4">
           <div className="flex items-center gap-2 mb-1">
             {isPositive ? (
-              <TrendingUp className="h-4 w-4 text-green-500" />
+              <TrendingUp className="h-4 w-4 text-success" />
             ) : (
-              <TrendingDown className="h-4 w-4 text-red-500" />
+              <TrendingDown className="h-4 w-4 text-danger" />
             )}
             <span className="text-sm text-muted-foreground">24h Change</span>
           </div>
           <div className={`text-lg font-semibold ${
-            isPositive ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'
+            isPositive ? 'text-success ' : 'text-danger '
           }`}>
             {isPositive ? '+' : ''}{price.change24hPct.toFixed(2)}%
           </div>
@@ -108,13 +108,13 @@ export default function MetricCards({ price, loading }: MetricCardsProps) {
           <CardContent className="p-4">
             <div className="flex items-center gap-2 mb-1">
               {price.change30dPct! >= 0 ? 
-                <TrendingUp className="h-4 w-4 text-green-500" /> : 
-                <TrendingDown className="h-4 w-4 text-red-500" />
+                <TrendingUp className="h-4 w-4 text-success" /> : 
+                <TrendingDown className="h-4 w-4 text-danger" />
               }
               <span className="text-sm text-muted-foreground">30d Change</span>
             </div>
             <div className={`text-lg font-semibold ${
-              price.change30dPct! >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'
+              price.change30dPct! >= 0 ? 'text-success ' : 'text-danger '
             }`}>
               {price.change30dPct! >= 0 ? '+' : ''}{price.change30dPct!.toFixed(2)}%
             </div>

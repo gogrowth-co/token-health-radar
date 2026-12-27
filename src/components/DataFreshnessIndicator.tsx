@@ -33,7 +33,7 @@ export default function DataFreshnessIndicator({
   if (diffMinutes < 5) {
     timeText = "Just updated";
     variant = "default";
-    icon = <CheckCircle className="h-3 w-3 mr-1 text-green-600" />;
+    icon = <CheckCircle className="h-3 w-3 mr-1 text-success" />;
   } else if (diffMinutes < 60) {
     timeText = `${diffMinutes}m ago`;
     variant = "default";

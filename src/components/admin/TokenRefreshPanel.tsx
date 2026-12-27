@@ -94,19 +94,19 @@ export default function TokenRefreshPanel() {
             
             <div className="grid grid-cols-2 gap-3 text-sm">
               <div className="flex items-center gap-2">
-                <CheckCircle className="h-4 w-4 text-green-500" />
+                <CheckCircle className="h-4 w-4 text-success" />
                 <span>Successful: {summary.successful}/{summary.total}</span>
               </div>
               
               {summary.failed > 0 && (
                 <div className="flex items-center gap-2">
-                  <XCircle className="h-4 w-4 text-red-500" />
+                  <XCircle className="h-4 w-4 text-danger" />
                   <span>Failed: {summary.failed}</span>
                 </div>
               )}
               
               <div className="flex items-center gap-2 col-span-2">
-                <Clock className="h-4 w-4 text-blue-500" />
+                <Clock className="h-4 w-4 text-primary" />
                 <span>Duration: {(summary.duration / 1000).toFixed(2)}s</span>
               </div>
             </div>

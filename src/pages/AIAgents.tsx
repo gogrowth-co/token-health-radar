@@ -226,7 +226,7 @@ export default function AIAgents() {
         <AgentCrossSell variant="banner" />
         {/* Hero */}
         <section className="text-center mb-8">
-          <h1 className="text-4xl md:text-5xl font-bold bg-gradient-to-r from-purple-400 via-blue-400 to-cyan-400 bg-clip-text text-transparent mb-3">
+          <h1 className="text-4xl md:text-5xl font-bold mb-3">
             AI Agent Tokens
           </h1>
           {!loading && (
@@ -372,7 +372,7 @@ export default function AIAgents() {
                     <div className="flex items-center gap-2 mt-1 md:hidden text-xs">
                       {chain && (
                         <span
-                          className="px-1.5 py-0.5 rounded text-[10px] font-bold"
+                          className="px-1.5 py-0.5 rounded text-xs font-bold"
                           style={{
                             backgroundColor: `${chain.color}22`,
                             color: chain.color,
@@ -383,7 +383,7 @@ export default function AIAgents() {
                       )}
                       {cat && (
                         <span
-                          className="px-1.5 py-0.5 rounded text-[10px] font-medium"
+                          className="px-1.5 py-0.5 rounded text-xs font-medium"
                           style={{
                             backgroundColor: `${cat.color}22`,
                             color: cat.color,
@@ -424,7 +424,7 @@ export default function AIAgents() {
                   <div className="hidden md:flex">
                     {chain && (
                       <span
-                        className="px-2 py-0.5 rounded text-[11px] font-bold"
+                        className="px-2 py-0.5 rounded text-xs font-bold"
                         style={{
                           backgroundColor: `${chain.color}22`,
                           color: chain.color,
@@ -439,7 +439,7 @@ export default function AIAgents() {
                   <div className="hidden md:flex">
                     {cat && (
                       <span
-                        className="px-2 py-0.5 rounded text-[11px] font-medium"
+                        className="px-2 py-0.5 rounded text-xs font-medium"
                         style={{
                           backgroundColor: `${cat.color}22`,
                           color: cat.color,
@@ -463,7 +463,7 @@ export default function AIAgents() {
                   <span
                     className={cn(
                       "hidden md:block text-right text-sm font-medium",
-                      pct != null && pct >= 0 ? "text-green-500" : "text-red-500"
+                      pct != null && pct >= 0 ? "text-success" : "text-danger"
                     )}
                   >
                     {pct != null
@@ -483,7 +483,7 @@ export default function AIAgents() {
                     {entry ? (
                       <>
                         <ScoreCircle score={entry.score} size={36} />
-                        <span className="text-[10px] text-muted-foreground">
+                        <span className="text-xs text-muted-foreground">
                           {relativeTime(entry.lastUpdated)}
                         </span>
                       </>

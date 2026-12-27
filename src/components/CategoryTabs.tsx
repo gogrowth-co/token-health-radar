@@ -215,7 +215,7 @@ export default function CategoryTabs({
                     href={`https://github.com/${developmentData.github_repo}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-blue-500 hover:text-blue-600 underline inline-flex items-center gap-1"
+                    className="text-primary hover:text-primary underline inline-flex items-center gap-1"
                   >
                     {developmentData.github_repo}
                     <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">

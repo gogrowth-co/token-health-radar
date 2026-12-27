@@ -19,28 +19,28 @@ export default function WhatIsTokenScanSection() {
       <p className="text-lg text-muted-foreground mb-4">A proper token scan digs deep into:</p>
       <div className="grid md:grid-cols-2 gap-4 mb-8">
         <div className="flex items-start space-x-3 p-4 bg-card rounded-lg border">
-          <Shield className="h-6 w-6 text-red-500 mt-1 flex-shrink-0" />
+          <Shield className="h-6 w-6 text-danger mt-1 flex-shrink-0" />
           <div>
             <h4 className="font-semibold">Security vulnerabilities</h4>
             <p className="text-sm text-muted-foreground">Is this token a honeypot waiting to trap your money?</p>
           </div>
         </div>
         <div className="flex items-start space-x-3 p-4 bg-card rounded-lg border">
-          <BarChart3 className="h-6 w-6 text-blue-500 mt-1 flex-shrink-0" />
+          <BarChart3 className="h-6 w-6 text-primary mt-1 flex-shrink-0" />
           <div>
             <h4 className="font-semibold">Liquidity health</h4>
             <p className="text-sm text-muted-foreground">Can you actually sell when you want to?</p>
           </div>
         </div>
         <div className="flex items-start space-x-3 p-4 bg-card rounded-lg border">
-          <Lock className="h-6 w-6 text-yellow-500 mt-1 flex-shrink-0" />
+          <Lock className="h-6 w-6 text-warning mt-1 flex-shrink-0" />
           <div>
             <h4 className="font-semibold">Tokenomics structure</h4>
             <p className="text-sm text-muted-foreground">How are the tokens distributed and controlled?</p>
           </div>
         </div>
         <div className="flex items-start space-x-3 p-4 bg-card rounded-lg border">
-          <Users className="h-6 w-6 text-green-500 mt-1 flex-shrink-0" />
+          <Users className="h-6 w-6 text-success mt-1 flex-shrink-0" />
           <div>
             <h4 className="font-semibold">Community strength</h4>
             <p className="text-sm text-muted-foreground">Is there real buzz or just bot activity?</p>

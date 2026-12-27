@@ -82,7 +82,7 @@ export default function AdminRoute({ children }: AdminRouteProps) {
                 Current user: {user?.email || 'Not authenticated'}
               </p>
               {process.env.NODE_ENV === 'development' && (
-                <div className="mt-4 p-4 bg-red-50 border border-red-200 rounded text-sm text-left">
+                <div className="mt-4 p-4 bg-danger/10 border border-danger/30 rounded text-sm text-left">
                   <p><strong>Debug Info:</strong></p>
                   <p>Authenticated: {isAuthenticated ? 'Yes' : 'No'}</p>
                   <p>User ID: {user?.id || 'None'}</p>

@@ -28,7 +28,7 @@ export default function ScanLimitIndicator({
       <Card className={`${className}`}>
         <CardContent className="p-4">
           <div className="flex items-center justify-center">
-            <Badge className="bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300">
+            <Badge className="bg-primary/10 text-primary ">
               <Crown className="w-3 h-3 mr-1" />
               Admin - Unlimited Pro Scans
             </Badge>

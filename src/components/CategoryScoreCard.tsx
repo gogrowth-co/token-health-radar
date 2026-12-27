@@ -1,7 +1,5 @@
 
 import { Card } from "@/components/ui/card";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Progress } from "@/components/ui/progress";
 
 interface CategoryScoreCardProps {
   category: string;
@@ -18,38 +16,6 @@ export default function CategoryScoreCard({
   color,
   onClick
 }: CategoryScoreCardProps) {
-  const getColorClass = () => {
-    switch (color) {
-      case 'success':
-        return 'bg-gradient-to-br from-emerald-400 to-green-500';
-      case 'warning':
-        return 'bg-gradient-to-br from-amber-400 to-orange-500';
-      case 'danger':
-        return 'bg-gradient-to-br from-red-400 to-rose-500';
-      case 'muted':
-        return 'bg-gradient-to-br from-slate-300 to-slate-400';
-      case 'info':
-      default:
-        return 'bg-gradient-to-br from-blue-400 to-indigo-500';
-    }
-  };
-  
-  const getTextColorClass = () => {
-    switch (color) {
-      case 'success':
-        return 'text-success';
-      case 'warning':
-        return 'text-warning';
-      case 'danger':
-        return 'text-danger';
-      case 'muted':
-        return 'text-muted-foreground';
-      case 'info':
-      default:
-        return 'text-info';
-    }
-  };
-
   const getLevelText = () => {
     switch (level) {
       case 'high':
@@ -65,31 +31,30 @@ export default function CategoryScoreCard({
     }
   };
 
+  const tone = color === 'success' ? 'tone-healthy' : color === 'warning' ? 'tone-risk' : color === 'danger' ? 'tone-critical' : 'tone-none';
+
   return (
-    <Card 
-      className="token-score-card cursor-pointer hover:shadow-md hover:scale-105 relative"
+    <Card
+      className={`${tone} token-score-card cursor-pointer hover:border-tone/60`}
       onClick={onClick}
     >
-      <div className={`score-gradient-bg ${getColorClass()}`}></div>
-      
-      <div className="flex flex-col items-center gap-2 p-1">
-        <div className={`text-3xl font-bold ${getTextColorClass()}`}>
-          {score === null ? '\u2014' : score}
-        </div>
-        
-        <div className="text-sm font-medium capitalize">
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 h-16"
+        style={{ background: 'radial-gradient(80% 100% at 50% 0%, hsl(var(--tone) / 0.16), transparent)' }}
+        aria-hidden="true"
+      />
+      <div className="relative flex flex-col gap-2">
+        <div className="text-sm font-medium capitalize text-muted-foreground">
           {category}
         </div>
-        
-        <Progress 
-          value={score ?? 0} 
-          className={`h-1.5 w-full ${color === 'success' ? 'bg-green-100 dark:bg-green-900/30' : 
-                   color === 'warning' ? 'bg-amber-100 dark:bg-amber-900/30' : 
-                   color === 'danger' ? 'bg-red-100 dark:bg-red-900/30' : 
-                   'bg-blue-100 dark:bg-blue-900/30'}`}
-        />
-
-        <span className={`text-xs ${getTextColorClass()}`}>
+        <div className="data text-3xl font-medium">
+          {score === null ? '\u2014' : score}
+        </div>
+        <div className="h-1 w-full overflow-hidden rounded-full bg-muted">
+          <div className="h-full rounded-full bg-tone" style={{ width: `${score ?? 0}%` }} />
+        </div>
+        <span className="flex items-center gap-2 text-xs text-muted-foreground">
+          <span className="h-2 w-2 rounded-full bg-tone" />
           {getLevelText()}
         </span>
       </div>

@@ -10,7 +10,7 @@ export function EthereumLaunchpadsHero() {
           />
         </div>
         
-        <h1 className="text-4xl md:text-6xl font-bold mb-6 bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+        <h1 className="text-4xl md:text-6xl font-bold mb-6">
           Ethereum Launchpads Explained: Platforms, Projects, and Best Practices
         </h1>
         

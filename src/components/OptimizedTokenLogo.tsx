@@ -26,7 +26,7 @@ export default function OptimizedTokenLogo({
   }, []);
 
   return (
-    <div className={`${className} bg-gray-100 dark:bg-gray-800 flex items-center justify-center overflow-hidden`}>
+    <div className={`${className} bg-muted  flex items-center justify-center overflow-hidden`}>
       <img
         src={imageSrc}
         alt={`${name} logo`}
@@ -39,7 +39,7 @@ export default function OptimizedTokenLogo({
         height={size}
       />
       {!isLoaded && (
-        <div className="absolute inset-0 bg-gray-200 dark:bg-gray-700 animate-pulse" />
+        <div className="absolute inset-0 bg-muted animate-pulse" />
       )}
     </div>
   );

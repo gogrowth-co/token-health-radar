@@ -215,7 +215,7 @@ export default function Pricing() {
                 price="99"
                 interval="per month"
                 badge="API ACCESS"
-                className="md:col-span-3 border-blue-500 shadow-lg shadow-blue-500/20"
+                className="md:col-span-3 border-primary shadow-lg shadow-primary/20"
                 features={[
                   "1,000 token scans per month",
                   "5-dimension JSON response per scan",

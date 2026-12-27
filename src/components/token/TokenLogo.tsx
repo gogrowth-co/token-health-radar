@@ -96,7 +96,7 @@ export default function TokenLogo({
   console.log(`  - Should show chain badge:`, shouldShowChainBadge);
 
   return (
-    <div className={`${className} rounded-full bg-gradient-to-br from-gray-100 to-gray-200 dark:from-gray-700 dark:to-gray-800 flex items-center justify-center overflow-hidden shadow-sm border border-gray-200 dark:border-gray-600 relative`}>
+    <div className={`${className} rounded-full bg-gradient-to-br from-muted to-muted   flex items-center justify-center overflow-hidden shadow-sm border border-border  relative`}>
       {/* Token logo (highest priority) */}
       {hasTokenLogo && (
         <img 
@@ -122,15 +122,15 @@ export default function TokenLogo({
       
       {/* Initials fallback (lowest priority) */}
       {showFallback && (
-        <div className="w-full h-full flex items-center justify-center text-sm font-bold text-gray-600 dark:text-gray-300">
+        <div className="w-full h-full flex items-center justify-center text-sm font-bold text-muted-foreground ">
           {symbol.slice(0, 2).toUpperCase()}
         </div>
       )}
       
       {/* Loading state for token logo */}
       {hasTokenLogo && !imageLoaded && (
-        <div className="absolute inset-0 bg-gray-200 dark:bg-gray-700 animate-pulse flex items-center justify-center">
-          <div className="text-xs font-bold text-gray-500 dark:text-gray-400">
+        <div className="absolute inset-0 bg-muted animate-pulse flex items-center justify-center">
+          <div className="text-xs font-bold text-muted-foreground ">
             {symbol.slice(0, 2).toUpperCase()}
           </div>
         </div>
@@ -138,7 +138,7 @@ export default function TokenLogo({
 
       {/* Chain badge overlay - ALWAYS show when conditions are met, with fallback */}
       {shouldShowChainBadge && (
-        <div className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full border-2 border-white dark:border-gray-900 bg-white dark:bg-gray-900 overflow-hidden shadow-md flex items-center justify-center">
+        <div className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full border-2 border-white bg-card  overflow-hidden shadow-md flex items-center justify-center">
           {/* Try to show chain logo first */}
           {chainLogo && !chainImageError ? (
             <img 
@@ -149,7 +149,7 @@ export default function TokenLogo({
             />
           ) : (
             /* Fallback to chain abbreviation */
-            <div className="text-[8px] font-bold text-gray-700 dark:text-gray-300">
+            <div className="text-xs font-bold text-foreground ">
               {chainAbbr || chain?.slice(0, 2).toUpperCase() || '?'}
             </div>
           )}

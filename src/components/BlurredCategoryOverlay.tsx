@@ -21,9 +21,9 @@ export default function BlurredCategoryOverlay({ children, isBlurred }: BlurredC
       <div className="filter blur-sm pointer-events-none">
         {children}
       </div>
-      <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-white/80 to-white/90 dark:from-gray-900/60 dark:via-gray-900/80 dark:to-gray-900/90 flex items-center justify-center">
+      <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-white/80 to-white/90 flex items-center justify-center">
         <div className="text-center space-y-4 p-6">
-          <div className="flex items-center justify-center gap-2 text-lg font-semibold text-gray-900 dark:text-white">
+          <div className="flex items-center justify-center gap-2 text-lg font-semibold text-foreground ">
             {!isAuthenticated ? (
               <>🔒 Sign up or log in to view full results</>
             ) : (

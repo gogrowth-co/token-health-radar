@@ -74,7 +74,7 @@ export default function CategoryScoresGrid({
 
   return (
     <div className="w-full">
-      <h3 className="text-xl font-semibold mb-6">Token Health Categories</h3>
+      <h3 className="eyebrow mb-4">Token Health Categories</h3>
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
         {categories.map((category) => (
           <CategoryScoreCard

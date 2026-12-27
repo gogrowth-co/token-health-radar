@@ -22,7 +22,7 @@ export default function AgentScanLoading({ currentStep = 0 }: AgentScanLoadingPr
         {STEPS.map((step, i) => (
           <div key={i} className="flex items-center gap-3 justify-center text-sm">
             {i < currentStep ? (
-              <span className="text-green-500">✓</span>
+              <span className="text-success">✓</span>
             ) : i === currentStep ? (
               <span className="animate-spin">⏳</span>
             ) : (

@@ -122,7 +122,7 @@ export default function TokenCard({
                     {price > 0 ? `$${price.toLocaleString()}` : 'Price N/A'}
                   </div>
                   {priceChange !== undefined && price > 0 && (
-                    <div className={`text-lg font-medium ${priceChange >= 0 ? 'text-green-500' : 'text-red-500'}`}>
+                    <div className={`text-lg font-medium ${priceChange >= 0 ? 'text-success' : 'text-danger'}`}>
                       {priceChange >= 0 ? '+' : ''}{priceChange.toFixed(2)}%
                     </div>
                   )}

@@ -73,16 +73,16 @@ const determineCategories = (tokenData: any, reportContent: any): string[] => {
 // Helper function to get color based on token symbol
 const getTokenColor = (symbol: string): string => {
   const colorMap: { [key: string]: string } = {
-    'BTC': 'text-orange-500',
-    'ETH': 'text-blue-500',
-    'PENDLE': 'text-purple-500',
-    'LINK': 'text-blue-600',
-    'SOL': 'text-green-500',
-    'MATIC': 'text-purple-600',
-    'UNI': 'text-pink-500',
-    'AAVE': 'text-indigo-500'
+    'BTC': 'text-warning',
+    'ETH': 'text-primary',
+    'PENDLE': 'text-primary',
+    'LINK': 'text-primary',
+    'SOL': 'text-success',
+    'MATIC': 'text-primary',
+    'UNI': 'text-ember',
+    'AAVE': 'text-primary'
   };
-  return colorMap[symbol] || 'text-blue-500';
+  return colorMap[symbol] || 'text-primary';
 };
 
 export default function TokenDirectory() {

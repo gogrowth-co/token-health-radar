@@ -86,13 +86,13 @@ export default function ApiHealthDashboard() {
   const getStatusIcon = (status: string) => {
     switch (status) {
       case 'success':
-        return <CheckCircle className="h-4 w-4 text-green-500" />;
+        return <CheckCircle className="h-4 w-4 text-success" />;
       case 'no_data':
-        return <AlertCircle className="h-4 w-4 text-yellow-500" />;
+        return <AlertCircle className="h-4 w-4 text-warning" />;
       case 'error':
-        return <XCircle className="h-4 w-4 text-red-500" />;
+        return <XCircle className="h-4 w-4 text-danger" />;
       default:
-        return <Clock className="h-4 w-4 text-gray-400" />;
+        return <Clock className="h-4 w-4 text-muted-foreground" />;
     }
   };
 
@@ -150,15 +150,15 @@ export default function ApiHealthDashboard() {
             <CardContent>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <div className="text-center">
-                  <div className="text-2xl font-bold text-green-600">{results.summary.successful}</div>
+                  <div className="text-2xl font-bold text-success">{results.summary.successful}</div>
                   <div className="text-sm text-muted-foreground">Successful</div>
                 </div>
                 <div className="text-center">
-                  <div className="text-2xl font-bold text-yellow-600">{results.summary.noData}</div>
+                  <div className="text-2xl font-bold text-warning">{results.summary.noData}</div>
                   <div className="text-sm text-muted-foreground">No Data</div>
                 </div>
                 <div className="text-center">
-                  <div className="text-2xl font-bold text-red-600">{results.summary.errors}</div>
+                  <div className="text-2xl font-bold text-danger">{results.summary.errors}</div>
                   <div className="text-sm text-muted-foreground">Errors</div>
                 </div>
                 <div className="text-center">
@@ -220,7 +220,7 @@ export default function ApiHealthDashboard() {
                 </CardHeader>
                 <CardContent>
                   {test.error && (
-                    <div className="text-sm text-red-600 mb-2">
+                    <div className="text-sm text-danger mb-2">
                       <strong>Error:</strong> {test.error}
                     </div>
                   )}
@@ -230,7 +230,7 @@ export default function ApiHealthDashboard() {
                     </div>
                   )}
                   {test.status === 'no_data' && (
-                    <div className="text-sm text-yellow-600">
+                    <div className="text-sm text-warning">
                       API responded successfully but returned no data for this token
                     </div>
                   )}

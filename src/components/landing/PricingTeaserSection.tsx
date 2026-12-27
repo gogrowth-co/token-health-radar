@@ -23,15 +23,15 @@ const PricingTeaserSection = memo(() => {
               <p className="text-sm text-muted-foreground mb-4">No credit card. No login.</p>
               <ul className="space-y-3 mb-6 text-left">
                 <li className="flex items-center gap-2">
-                  <CheckCircle className="h-4 w-4 text-green-500 flex-shrink-0" />
+                  <CheckCircle className="h-4 w-4 text-success flex-shrink-0" />
                   <span className="text-sm">1 scan per day</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <CheckCircle className="h-4 w-4 text-green-500 flex-shrink-0" />
+                  <CheckCircle className="h-4 w-4 text-success flex-shrink-0" />
                   <span className="text-sm">Overall health score</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <CheckCircle className="h-4 w-4 text-green-500 flex-shrink-0" />
+                  <CheckCircle className="h-4 w-4 text-success flex-shrink-0" />
                   <span className="text-sm">Top 3 issues flagged</span>
                 </li>
                 <li className="flex items-center gap-2">
@@ -61,27 +61,27 @@ const PricingTeaserSection = memo(() => {
               <p className="text-sm text-muted-foreground mb-4">or $100/year — 2 months free</p>
               <ul className="space-y-3 mb-6 text-left">
                 <li className="flex items-center gap-2">
-                  <CheckCircle className="h-4 w-4 text-green-500 flex-shrink-0" />
+                  <CheckCircle className="h-4 w-4 text-success flex-shrink-0" />
                   <span className="text-sm">Unlimited scans</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <CheckCircle className="h-4 w-4 text-green-500 flex-shrink-0" />
+                  <CheckCircle className="h-4 w-4 text-success flex-shrink-0" />
                   <span className="text-sm">Full 5-dimension report</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <CheckCircle className="h-4 w-4 text-green-500 flex-shrink-0" />
+                  <CheckCircle className="h-4 w-4 text-success flex-shrink-0" />
                   <span className="text-sm">Complete remediation list</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <CheckCircle className="h-4 w-4 text-green-500 flex-shrink-0" />
+                  <CheckCircle className="h-4 w-4 text-success flex-shrink-0" />
                   <span className="text-sm">Historical score tracking</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <CheckCircle className="h-4 w-4 text-green-500 flex-shrink-0" />
+                  <CheckCircle className="h-4 w-4 text-success flex-shrink-0" />
                   <span className="text-sm">Score change alerts</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <CheckCircle className="h-4 w-4 text-green-500 flex-shrink-0" />
+                  <CheckCircle className="h-4 w-4 text-success flex-shrink-0" />
                   <span className="text-sm">Bulk scan access</span>
                 </li>
               </ul>

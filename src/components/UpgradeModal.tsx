@@ -64,20 +64,20 @@ export default function UpgradeModal({
         <div className="py-4">
           <div className="space-y-3">
             <div className="flex items-center gap-2">
-              <span className="text-green-500">✓</span>
+              <span className="text-success">✓</span>
               <span className="text-sm">Detailed security analysis</span>
             </div>
             <div className="flex items-center gap-2">
-              <span className="text-green-500">✓</span>
+              <span className="text-success">✓</span>
               <span className="text-sm">Complete tokenomics breakdown</span>
             </div>
             <div className="flex items-center gap-2">
-              <span className="text-green-500">✓</span>
+              <span className="text-success">✓</span>
               <span className="text-sm">Liquidity & development metrics</span>
             </div>
             {!isAnonymous && (
               <div className="flex items-center gap-2">
-                <span className="text-green-500">✓</span>
+                <span className="text-success">✓</span>
                 <span className="text-sm">Unlimited monthly scans</span>
               </div>
             )}

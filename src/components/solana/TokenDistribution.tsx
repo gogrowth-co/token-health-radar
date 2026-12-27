@@ -10,7 +10,7 @@ export default function TokenDistribution() {
 
       <div className="space-y-8">
         <div className="bg-card p-6 rounded-lg border">
-          <h3 className="text-2xl font-bold mb-4 text-green-600">Fair Launch (No Preallocation)</h3>
+          <h3 className="text-2xl font-bold mb-4 text-success">Fair Launch (No Preallocation)</h3>
           <div className="grid md:grid-cols-2 gap-6">
             <div>
               <h4 className="font-semibold mb-2">Pump.fun, Letsbonk.fun</h4>
@@ -33,25 +33,25 @@ export default function TokenDistribution() {
         </div>
 
         <div className="bg-card p-6 rounded-lg border">
-          <h3 className="text-2xl font-bold mb-4 text-blue-600">LP Ownership</h3>
+          <h3 className="text-2xl font-bold mb-4 text-primary">LP Ownership</h3>
           <div className="space-y-4">
-            <div className="border-l-4 border-orange-500 pl-4">
+            <div className="border-l-4 border-warning pl-4">
               <h4 className="font-semibold">Believe App</h4>
               <p className="text-sm text-muted-foreground">Tokens are automatically paired with SOL via Meteora, and LP tokens are held by the project wallet or community treasury (details vary). This adds initial liquidity but may introduce centralization depending on how LPs are managed.</p>
             </div>
-            <div className="border-l-4 border-green-500 pl-4">
+            <div className="border-l-4 border-success pl-4">
               <h4 className="font-semibold">Pump.fun, Letsbonk.fun</h4>
               <p className="text-sm text-muted-foreground">No auto LP. Liquidity is manually seeded by the community or creators post-launch. This creates high volatility early on but gives creators full control.</p>
             </div>
-            <div className="border-l-4 border-red-500 pl-4">
+            <div className="border-l-4 border-danger pl-4">
               <h4 className="font-semibold">MetaDAO</h4>
               <p className="text-sm text-muted-foreground">Doesn't launch tokens in the traditional sense. Any liquidity decisions are post-funding and governed by proposal outcomes.</p>
             </div>
           </div>
         </div>
 
-        <div className="bg-red-50 dark:bg-red-950/20 p-6 rounded-lg border border-red-200 dark:border-red-800/30">
-          <h3 className="text-xl font-bold mb-4 text-red-600">Notes & Risks</h3>
+        <div className="bg-danger/10 p-6 rounded-lg border border-danger/30 ">
+          <h3 className="text-xl font-bold mb-4 text-danger">Notes & Risks</h3>
           <ul className="space-y-2 text-sm">
             <li>• <strong>Bonding curves can backfire:</strong> if whales buy early and dump fast, retail traders get wrecked.</li>
             <li>• <strong>No vesting means nothing prevents instant dumps,</strong> which fuels volatility.</li>

@@ -365,8 +365,8 @@ export default function ScanResult() {
         <main className="flex-1 container px-4 py-8 flex items-center justify-center">
           <div className={`w-full ${isMobile ? 'max-w-sm' : 'max-w-md'} text-center space-y-6`}>
             <div className="flex flex-col items-center">
-              <div className={`${isMobile ? 'w-16 h-16' : 'w-20 h-20'} rounded-full bg-red-100 dark:bg-red-900 flex items-center justify-center mb-4`}>
-                <AlertCircle className={`${isMobile ? 'h-8 w-8' : 'h-10 w-10'} text-red-500`} />
+              <div className={`${isMobile ? 'w-16 h-16' : 'w-20 h-20'} rounded-full bg-danger/10  flex items-center justify-center mb-4`}>
+                <AlertCircle className={`${isMobile ? 'h-8 w-8' : 'h-10 w-10'} text-danger`} />
               </div>
               <h1 className={`${isMobile ? 'text-xl' : 'text-2xl'} font-bold`}>Failed to load scan results</h1>
               <p className={`text-muted-foreground mt-2 ${isMobile ? 'text-sm' : 'text-base'}`}>
@@ -508,8 +508,27 @@ export default function ScanResult() {
     <div className="flex flex-col min-h-screen">
       <Navbar />
 
-      <main className={`flex-1 container px-4 ${isMobile ? 'py-4 pb-32' : 'py-8 pb-24'}`}>
-        <div className={`${isMobile ? 'max-w-full' : 'max-w-6xl'} mx-auto space-y-${isMobile ? '6' : '8'}`}>
+      <TokenProfile
+        name={properName}
+        symbol={properSymbol}
+        logo={properLogo}
+        address={tokenAddress}
+        website={properWebsite}
+        twitter={properTwitter}
+        github={properGithub}
+        price={properPrice}
+        priceChange={properPriceChange}
+        marketCap={properMarketCap}
+        overallScore={overallScore}
+        partial={!!scanData.partial}
+        description={displayDescription}
+        network={networkName}
+        chainId={chainId}
+        agentToken={scanData?.agentToken}
+      />
+
+      <main className={`flex-1 container px-4 ${isMobile ? 'py-8 pb-40' : 'py-8 pb-24'}`}>
+        <div className={`${isMobile ? 'max-w-full' : 'max-w-6xl'} mx-auto space-y-8`}>
           {/* Show scan limit indicator for authenticated users */}
           {isAuthenticated && scanLimitData && (
             <ScanLimitIndicator
@@ -522,8 +541,8 @@ export default function ScanResult() {
 
           {/* Admin Controls - Generate Report & Refresh Scan */}
           {isAdmin && (
-            <div className="mb-4 p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg">
-              <h3 className="text-sm font-semibold text-blue-800 dark:text-blue-200 mb-2">
+            <div className="mb-4 p-4 bg-primary/10 border border-primary/30  rounded-lg">
+              <h3 className="text-sm font-semibold text-primary mb-2">
                 🛠️ Admin Controls
               </h3>
               <div className="flex flex-col sm:flex-row gap-3">
@@ -542,24 +561,6 @@ export default function ScanResult() {
             </div>
           )}
 
-          <TokenProfile
-            name={properName}
-            symbol={properSymbol}
-            logo={properLogo}
-            address={tokenAddress}
-            website={properWebsite}
-            twitter={properTwitter}
-            github={properGithub}
-            price={properPrice}
-            priceChange={properPriceChange}
-            marketCap={properMarketCap}
-            overallScore={overallScore}
-            partial={!!scanData.partial}
-            description={displayDescription}
-            network={networkName}
-            chainId={chainId}
-            agentToken={scanData?.agentToken}
-          />
 
           <div className="flex justify-end">
             <DownloadReportButton
@@ -574,8 +575,8 @@ export default function ScanResult() {
 
           {/* Update Frequency Note */}
           {scanData?.lastUpdated && (
-            <div className="mb-6 text-center">
-              <p className="text-muted-foreground text-sm">
+            <div className="text-center">
+              <p className="data text-xs text-muted-foreground">
                 Generated on {new Date(scanData.lastUpdated).toLocaleDateString('en-US', { 
                   year: 'numeric', 
                   month: 'numeric', 
@@ -627,11 +628,11 @@ export default function ScanResult() {
 
       {/* Sticky CTA at bottom for non-pro users */}
       {!isPro() && (
-        <div className="fixed bottom-0 left-0 right-0 bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-700 p-4 z-50">
+        <div className="glass fixed bottom-0 left-0 right-0 z-50 border-x-0 border-b-0 px-4 py-3">
           <div className="container mx-auto max-w-6xl">
-            <div className={`flex items-center ${isMobile ? 'flex-col gap-3' : 'justify-between'}`}>
+            <div className={`flex items-center ${isMobile ? 'flex-col gap-2' : 'justify-between'}`}>
               <div className={`${isMobile ? 'text-center' : 'flex-1'}`}>
-                <p className={`${isMobile ? 'text-sm' : 'text-sm'} font-medium text-gray-900 dark:text-white`}>
+                <p className={`${isMobile ? 'text-sm' : 'text-sm'} font-medium`}>
                   {!isAuthenticated 
                     ? "Want the full picture? Create a free account to unlock detailed risk insights."
                     : "Upgrade to Pro for unlimited detailed scans and advanced features."
@@ -647,7 +648,7 @@ export default function ScanResult() {
                   }
                 }}
                 className={`${isMobile ? 'w-full' : 'ml-4'}`}
-                size={isMobile ? 'lg' : 'default'}
+                size="default"
               >
                 {!isAuthenticated ? 'Create Free Account' : 'Upgrade to Pro'}
               </Button>
