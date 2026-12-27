@@ -35,6 +35,7 @@ import {
 } from "lucide-react";
 import { Loader2 } from "lucide-react";
 import { isScore, notScoredReason, scoreBand, scoreLabel, type MaybeScore } from "@/utils/scoreDisplay";
+import { SCOPE_LINE, SECURITY_LINE, WEIGHT_LINES } from "../../supabase/functions/_shared/scoreText";
 import {
   generateTokenTitle,
   generateTokenDescription,
@@ -60,7 +61,8 @@ interface HowToBuyStep {
 }
 
 interface TokenNotice {
-  status: "moved" | "bridged";
+  status: "moved" | "bridged" | "labelled"; // labelled (3.x): a stablecoin or wrapped token, no scores
+  label?: string;
   text: string;
   newSymbol?: string | null;
   sourceUrl?: string | null;
@@ -89,6 +91,10 @@ interface ReportData {
     overallScore: number | null; // null = not scored, never 0
     partial?: string[] | null; // security checks without an agreed answer: they earned no points
     notice?: TokenNotice | null;
+    // 3.x only (tokenPage/report.ts): what holds the score down, in words, and the notes of each category
+    limits?: Array<{ code: string; max: number; text: string }>;
+    limitLine?: string | null;
+    dimensionNotes?: Record<string, { limit: string | null; partial: string[] }>;
     scores: Record<"security" | "tokenomics" | "liquidity" | "community" | "development", number | null>;
     generatedAt: string;
   };
@@ -166,6 +172,9 @@ export default function TokenReport() {
     overallScore: reportData?.metadata?.overallScore ?? null,
     partial: reportData?.metadata?.partial ?? null,
     notice: reportData?.metadata?.notice ?? null,
+    limits: reportData?.metadata?.limits ?? null, // null = a report of 2.x
+    limitLine: reportData?.metadata?.limitLine ?? null,
+    dimensionNotes: reportData?.metadata?.dimensionNotes ?? null,
     scores: reportData?.metadata?.scores || { security: null, tokenomics: null, liquidity: null, community: null, development: null },
     generatedAt: reportData?.metadata?.generatedAt || new Date().toISOString()
   }), [reportData, tokenCacheData, symbol]);
@@ -313,7 +322,16 @@ export default function TokenReport() {
     return null;
   };
 
+  // What 3.x reads (docs/scoring-3.md). Reports of 2.x keep the texts below.
+  const v3CategoryInfo = {
+    Security: { description: SECURITY_LINE, whyMatters: 'A contract can block selling, create new tokens or raise its tax after you buy.', keyIndicators: ['Can be sold', 'New tokens', 'Replaceable code', 'Taxes', 'Public code', 'Hidden owner'] },
+    Liquidity: { description: 'What it costs to sell, how much trades in a day, and how much sits in pools that trade.', whyMatters: 'A price means little when selling moves it. A pool nobody trades in does not count.', keyIndicators: ['Cost of selling $10,000', 'Cost of selling $100,000', 'Volume in 24 hours', 'Pools that trade'] },
+    Tokenomics: { description: 'Who holds the supply that can trade, how much of it circulates, and what unlocks in the next 90 days.', whyMatters: 'Large holders and new supply decide who can sell, and how much.', keyIndicators: ['Ten largest holders', 'Circulating share', 'Unlocks in 90 days'] },
+    Community: { description: 'People, not member counts: who posts about it, holds it, buys it and is online.', whyMatters: 'Member counts can be bought. Different people posting and buying are harder to fake.', keyIndicators: ['People posting on X', 'Holders', 'Buyers in 24 hours', 'People online'] },
+    Development: { description: "People at work on the project's public code in the last 90 days. Bots are left out.", whyMatters: 'It shows whether a team is still building.', keyIndicators: ['People writing code', 'Weeks with work', 'Commits by people'] },
+  };
   const getCategoryInfo = (category: string) => {
+    if (Array.isArray(safeMetadata.limits) && v3CategoryInfo[category]) return v3CategoryInfo[category];
     const categoryMap = {
       'Security': {
         description: 'Evaluates smart contract security, audit status, and potential vulnerabilities.',
@@ -401,6 +419,15 @@ export default function TokenReport() {
   }
 
   const metadata = safeMetadata;
+  const v3 = Array.isArray(metadata.limits); // built from a 3.x scan
+  const noScores = metadata.notice?.status === "moved" || metadata.notice?.status === "labelled";
+
+  // 3.x words: Security reads the contract only, and a score held down by a finding never gets a good word.
+  const cardText = (key: string, score: number): string => {
+    const notes = metadata.dimensionNotes?.[key];
+    const word = notes?.limit ? getScoreDescription(0) : key === "security" && scoreBand(score) === "good" ? "Clean contract" : getScoreDescription(score);
+    return [notes?.limit ? `${word}: ${notes.limit}` : word, ...(notes?.partial ?? []).map((t) => `Partial: ${t}`)].join(". ");
+  };
 
   const { chainStr, heroUrl, scoreUrl, priceUrl, ogImage } = imageUrls;
 
@@ -508,7 +535,7 @@ export default function TokenReport() {
             symbol={seoData.symbol}
             logoUrl={seoData.logo_url}
             overallScore={reportData.metadata.overallScore}
-            heroUrl={metadata.notice?.status === "moved" ? undefined : heroUrl}
+            heroUrl={noScores ? undefined : heroUrl}
             currentPrice={seoData.current_price_usd}
             marketCap={seoData.market_cap_usd}
           />
@@ -530,7 +557,7 @@ export default function TokenReport() {
             {seoData.name} ({seoData.symbol.toUpperCase()}) Risk Report
           </h1>
           <div className="flex flex-wrap items-center gap-4 mb-4">
-            <Badge variant="outline">Overall Score: {scoreLabel(reportData.metadata.overallScore, "not scored")}{metadata.partial?.length ? " (partial)" : ""}</Badge>
+            <Badge variant="outline">{metadata.notice?.label ? `${metadata.notice.label}: no score` : <>Overall Score: {scoreLabel(reportData.metadata.overallScore, v3 ? "not enough data" : "not scored")}{metadata.partial?.length ? " (partial)" : ""}</>}</Badge>
             {metadata.currentPrice ? <Badge variant="outline">${metadata.currentPrice.toFixed(4)}</Badge> : null}
             {metadata.marketCap ? <Badge variant="outline">Market Cap: ${metadata.marketCap.toLocaleString()}</Badge> : null}
           </div>
@@ -545,6 +572,20 @@ export default function TokenReport() {
             })}
           </p>
         </header>
+
+        {v3 && !noScores && (
+          <section className="mb-8" role="note" data-score-limits>
+            <Card className={metadata.limitLine ? "border-red-600/60" : undefined}>
+              <CardContent className="pt-6 flex gap-3">
+                {metadata.limitLine ? <AlertTriangle className="h-5 w-5 shrink-0 text-red-600 dark:text-red-400" /> : <Info className="h-5 w-5 shrink-0 text-muted-foreground" />}
+                <div className="space-y-2">
+                  {metadata.limitLine && <p className="leading-relaxed font-medium">{metadata.limitLine}</p>}
+                  <p className="text-sm text-muted-foreground">{SCOPE_LINE}</p>
+                </div>
+              </CardContent>
+            </Card>
+          </section>
+        )}
 
         {metadata.notice && (
           <section className="mb-8" role="note" data-token-notice={metadata.notice.status}>
@@ -571,18 +612,18 @@ export default function TokenReport() {
           </Card>
         </section>
 
-        {/* Risk Overview */}
-        <section className="mb-8">
+        {/* Risk Overview (a labelled token says it all in the notice above) */}
+        {metadata.notice?.status !== "labelled" && <section className="mb-8">
           <h2 className="text-2xl font-semibold mb-4">Risk Overview</h2>
           <Card>
             <CardContent className="pt-6">
               <p className="text-muted-foreground leading-relaxed">{reportData.riskOverview}</p>
             </CardContent>
           </Card>
-        </section>
+        </section>}
 
         {/* Scores Grid */}
-        {metadata.notice?.status !== "moved" && <section className="mb-8">
+        {!noScores && <section className="mb-8">
           <h2 className="text-2xl font-semibold mb-4">Risk Analysis Scores</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {([
@@ -593,6 +634,7 @@ export default function TokenReport() {
               ["Development", "development", Code, reportData.developmentAnalysis],
             ] as const).map(([title, key, Icon, analysis]) => {
               const score = metadata.scores?.[key];
+              const shade = metadata.dimensionNotes?.[key]?.limit ? 0 : score; // a held score takes the colour of its finding
               return (
                 <Card key={key} data-score-card={key}>
                   <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -601,11 +643,11 @@ export default function TokenReport() {
                   </CardHeader>
                   <CardContent>
                     <div className="flex items-center space-x-2">
-                      {getScoreIcon(score)}
-                      <div className={`text-2xl font-bold ${getScoreColor(score)}`}>{scoreLabel(score)}</div>
+                      {getScoreIcon(shade)}
+                      <div className={`text-2xl font-bold ${getScoreColor(shade)}`}>{scoreLabel(score)}</div>
                     </div>
                     <p className="text-xs text-muted-foreground mt-1">
-                      {isScore(score) ? `${getScoreDescription(score)}${key === "security" && metadata.partial?.length ? `. Partial: ${metadata.partial.join("; ")}` : ""}` : `Missing data, not a finding${notScoredReason(analysis) ? `: ${notScoredReason(analysis)}` : ""}`}
+                      {isScore(score) ? v3 ? cardText(key, score) : `${getScoreDescription(score)}${key === "security" && metadata.partial?.length ? `. Partial: ${metadata.partial.join("; ")}` : ""}` : `Missing data, not a finding${notScoredReason(analysis) ? `: ${notScoredReason(analysis)}` : ""}`}
                     </p>
                   </CardContent>
                 </Card>
@@ -615,7 +657,7 @@ export default function TokenReport() {
         </section>}
 
         {/* Detailed Analysis Sections */}
-        {metadata.notice?.status !== "moved" && [
+        {!noScores && [
           { 
             title: "Security Score", 
             content: reportData.securityAnalysis, 
@@ -693,11 +735,19 @@ export default function TokenReport() {
         })}
 
         {/* How We Score */}
-        <section className="mb-8">
+        {metadata.notice?.status !== "labelled" && <section className="mb-8">
           <h2 className="text-2xl font-semibold mb-4">How We Score</h2>
           <Card>
             <CardContent className="pt-6">
               <div className="prose dark:prose-invert max-w-none">
+                {v3 ? <>
+                  <p className="mb-4 text-muted-foreground">
+                    The overall score is a weighted average of five categories. A dangerous finding sets a maximum, so good categories cannot hide it. Without Security, Tokenomics and Liquidity there is no overall score.
+                  </p>
+                  <ul className="space-y-2 text-muted-foreground">
+                    {WEIGHT_LINES.map(([title, weight, text]) => <li key={title}><strong>{title} ({weight}):</strong> {text}</li>)}
+                  </ul>
+                </> : <>
                 <p className="mb-4 text-muted-foreground">
                   Our scoring system evaluates tokens across five key categories, each weighted equally to provide a comprehensive risk assessment:
                 </p>
@@ -708,13 +758,14 @@ export default function TokenReport() {
                   <li><strong>Community (20%):</strong> Social media presence, engagement levels, and community growth metrics</li>
                   <li><strong>Development (20%):</strong> Code activity, repository health, contributor engagement, and project maintenance</li>
                 </ul>
+                </>}
               </div>
             </CardContent>
           </Card>
-        </section>
+        </section>}
 
         {/* How to Buy */}
-        <section className="mb-8">
+        {metadata.notice?.status !== "labelled" && <section className="mb-8">
           <h2 className="text-2xl font-semibold mb-4 flex items-center">
             <Wallet className="mr-2 h-6 w-6" />
             How to Buy {seoData.symbol.toUpperCase()}
@@ -724,7 +775,7 @@ export default function TokenReport() {
               {renderHowToBuy(reportData.howToBuy)}
             </CardContent>
           </Card>
-        </section>
+        </section>}
 
         {/* FAQ */}
         <section className="mb-8">

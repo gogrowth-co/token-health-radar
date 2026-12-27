@@ -15,7 +15,8 @@ import DataFreshnessIndicator from "@/components/DataFreshnessIndicator";
 import ShareScanResult from "@/components/ShareScanResult";
 
 // Mini health score widget with better visibility for dark and light themes
-function MiniHealthScore({ score = null, partial = false }: { score: number | null; partial?: boolean }) {
+// `caption` and `byScore` are set for scans of 3.x only: older scans keep the look they had.
+function MiniHealthScore({ score = null, partial = false, caption, byScore = false }: { score: number | null; partial?: boolean; caption?: string; byScore?: boolean }) {
   const isMobile = useIsMobile();
   const size = isMobile ? 43 : 58; // 20% bigger: 36*1.2=43, 48*1.2=58
   const radius = isMobile ? 19 : 26; // 20% bigger: 16*1.2=19, 22*1.2=26
@@ -42,7 +43,7 @@ function MiniHealthScore({ score = null, partial = false }: { score: number | nu
           cy={cy}
           r={radius}
           fill="none"
-          stroke="#F59E0B"
+          stroke={!byScore ? "#F59E0B" : score === null ? "none" : score >= 70 ? "#10B981" : score >= 40 ? "#F59E0B" : "#DC2626"}
           strokeWidth={isMobile ? 3.6 : 4.8} // 20% bigger: 3*1.2=3.6, 4*1.2=4.8
           strokeDasharray={score === null ? `0 ${circumference}` : `${arcLength} ${circumference - arcLength}`}
           strokeDashoffset={circumference * 0.2}
@@ -62,7 +63,7 @@ function MiniHealthScore({ score = null, partial = false }: { score: number | nu
         </text>
       </svg>
       <span className={`${isMobile ? 'text-[12px]' : 'text-[14.4px]'} font-medium mt-1 text-[#9CA3AF] dark:text-[#A3A3B3]`}>
-        {score === null ? 'Not scored' : partial ? 'Partial score' : 'Health Score'}
+        {caption ?? (score === null ? 'Not scored' : partial ? 'Partial score' : 'Health Score')}
       </span>
     </div>
   );
@@ -81,6 +82,8 @@ interface TokenProfileProps {
   marketCap: string;
   overallScore?: number | null; // null = not scored
   partial?: boolean; // a security check without an agreed answer earned no points
+  scoreCaption?: string; // 3.x: replaces the words under the ring ("Not enough data")
+  scoreByColor?: boolean; // 3.x: the ring takes the colour of the score
   description?: string;
   network?: string;
   chainId?: string;
@@ -100,6 +103,8 @@ export default function TokenProfile({
   marketCap,
   overallScore = null,
   partial = false,
+  scoreCaption,
+  scoreByColor = false,
   description,
   network = "ETH",
   chainId = "0x1",
@@ -267,7 +272,7 @@ export default function TokenProfile({
 
             {/* Health Score and Socials */}
             <div className="flex flex-col items-center gap-3">
-              <MiniHealthScore score={overallScore} partial={partial} />
+              <MiniHealthScore score={overallScore} partial={partial} caption={scoreCaption} byScore={scoreByColor} />
               
               {/* Socials */}
               {(website || twitter || github) && (
@@ -489,7 +494,7 @@ export default function TokenProfile({
           {/* Health Score and Socials Section - moved to far right */}
           <div className="flex flex-col items-center gap-4 ml-16">
             {/* Health Score */}
-            <MiniHealthScore score={overallScore} partial={partial} />
+            <MiniHealthScore score={overallScore} partial={partial} caption={scoreCaption} byScore={scoreByColor} />
             
             {/* Socials */}
             {(website || twitter || github) && (

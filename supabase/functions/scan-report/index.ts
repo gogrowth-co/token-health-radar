@@ -10,6 +10,10 @@
 import { serviceKey } from '../_shared/keys.ts';
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getChainConfigByMoralisId } from "../_shared/chainConfig.ts";
+import {
+  DEFILLAMA_LINE, SCOPE_LINE, SECURITY_LINE, asV3, dimensionLevel, inputBadge, inputSentence, inputTitle, inputTopic, isLabelled, limitLine, lowerFirst, noOverallText, noPublicCode, notScoredText,
+  partialNotes, whyWords, type V3Dimension, type V3Score,
+} from "../_shared/scoreText.ts";
 
 const supabase = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -141,9 +145,22 @@ function findings(dims: Any, fd: Any, symbol: string): { t: string; h: string; b
   return out.sort((a, b) => a.s - b.s).map(({ t, h, b }) => ({ t, h, b }));
 }
 
+/** 3.x: the same sentences the scan page shows, weakest category first. */
+function findingsV3(v3: V3Score, at: string): { t: string; h: string; b: string }[] {
+  return DIM_ORDER.map((k) => {
+    const d = v3.dimensions[k];
+    if (!d || d.score === null) return { s: 1000, t: "na", h: `${DIM_TITLE[k]} not scored`, b: `${notScoredText(d)}. Missing data is not a finding about the token.` };
+    const said = noPublicCode(d) ? ["No public code found."] : Object.entries(d.inputs_used ?? {}).filter(([, u]) => k !== "security" || u.points < u.max).map(([i, u]) => inputSentence(i, u, at));
+    const body = [...(d.limit ? [`What holds it down: ${d.limit.text}.`] : []), ...(k === "security" ? [SECURITY_LINE] : []), ...said].join(" ");
+    return { s: d.score, t: d.limit ? "bad" : tone(d.score), h: `${DIM_TITLE[k]} ${d.score}/100: ${dimensionLevel(k, d).word.toLowerCase()}`, b: body };
+  }).sort((a, b) => a.s - b.s).map(({ t, h, b }) => ({ t, h, b }));
+}
+
 function build(row: Any): string {
   const ds = row.dimension_scores, fd = row.field_data || {}, dq = row.data_quality || {};
   const dims = ds.dimensions;
+  const v3 = asV3(ds), labelled = !!v3 && isLabelled(v3), found = v3 ? limitLine(v3) : null;
+  const at = fd.scanned_at || row.scanned_at;
   const name = field(fd, "market", "name") || "Token";
   const symbol = field(fd, "market", "symbol") || "";
   const chain = getChainConfigByMoralisId(row.chain_id)?.name || row.chain_id;
@@ -152,21 +169,22 @@ function build(row: Any): string {
   const bars = DIM_ORDER.map((d) => {
     const s = dims[d]?.score;
     return s === null || s === undefined
-      ? `<div class="bar"><span class="bl">${DIM_TITLE[d]}</span><span class="bt na-t">Not scored</span><span class="bv na-v">n/a</span></div>`
+      ? `<div class="bar"><span class="bl">${DIM_TITLE[d]}</span><span class="bt na-t">Not scored${v3 ? `: ${esc(lowerFirst(notScoredText(dims[d] as V3Dimension)))}` : ""}</span><span class="bv na-v">n/a</span></div>`
       : `<div class="bar"><span class="bl">${DIM_TITLE[d]}</span><span class="bt"><i class="${tone(s)}" style="width:${s}%"></i></span><span class="bv">${s}</span></div>`;
   }).join("");
 
-  const fhtml = findings(dims, fd, symbol).map((x) => `<div class="fd ${x.t}"><b>${esc(x.h)}</b><p>${esc(x.b)}</p></div>`).join("");
+  const fhtml = (v3 ? (labelled ? [] : findingsV3(v3, at)) : findings(dims, fd, symbol)).map((x) => `<div class="fd ${x.t}"><b>${esc(x.h)}</b><p>${esc(x.b)}</p></div>`).join("");
 
   const tables = DIM_ORDER.filter((d) => dims[d]?.score !== null && dims[d]?.score !== undefined).map((d) => {
     const dd = dims[d];
     const rows = Object.entries(dd.inputs_used || {}).map(([k, v]: Any) =>
-      `<tr><td>${INPUT_LABEL[k] || esc(k)}</td><td class="r">${fmtInput(k, v.value)}</td><td class="r">${v.points} / ${v.max}</td></tr>`
+      `<tr><td>${v3 ? esc(inputTitle(k)) : INPUT_LABEL[k] || esc(k)}</td><td class="r">${v3 ? esc(inputBadge(k, v)) : fmtInput(k, v.value)}</td><td class="r">${v.points} / ${v.max}</td></tr>`
     ).join("");
-    const excl = Object.keys(dd.inputs_excluded || {}).map((k) => INPUT_LABEL[k] || k).join(", ");
+    const excl = Object.keys(dd.inputs_excluded || {}).map((k) => (v3 ? `${inputTopic(k)} (${whyWords(dd.inputs_excluded[k]) ?? dd.inputs_excluded[k]})` : INPUT_LABEL[k] || k)).join(", ");
+    const notes = v3 ? [...partialNotes(dd).map((x) => `Partial: ${x}.`), ...(d === "tokenomics" ? [DEFILLAMA_LINE] : [])].join(" ") : "";
     return `<div class="dt"><h3>${DIM_TITLE[d]} <span class="pill ${tone(dd.score)}">${dd.score}/100</span></h3>` +
       `<table><tr><th>Check</th><th class="r">Value</th><th class="r">Points</th></tr>${rows}</table>` +
-      (excl ? `<p class="note">No data, left out of the score: ${esc(excl)}.</p>` : "") + `</div>`;
+      (excl ? `<p class="note">No data, left out of the score: ${esc(excl)}.</p>` : "") + (notes ? `<p class="note">${esc(notes)}</p>` : "") + `</div>`;
   }).join("");
 
   const pools = (field(fd, "liquidity", "top_pools") || []).slice(0, 8);
@@ -228,21 +246,23 @@ td { border-bottom:1px solid #EEF1F7; padding:5px 6px; font-variant-numeric:tabu
 <div class="top"><div class="lock">${MARK}Token Health Scan</div><div class="lab">Token Health Report</div></div>
 <h1>${esc(name)} <span style="color:#5B6475">(${esc(symbol)})</span></h1>
 <div class="meta">${esc(chain)} · <span class="mono">${esc(row.token_address)}</span><br>Scanned ${when} · scoring model v${esc(ds.scoring_version)}</div>
-<div class="hero">
-  <div class="score"><div class="lab">Health score</div><b>${ds.overall ?? "n/a"}</b><div class="meta">out of 100</div></div>
+${labelled ? `<div class="fd na" style="margin-top:18px"><b>${esc(v3!.token_class!.label)}</b><p>${esc(v3!.token_class!.note)}</p></div>` : `<div class="hero">
+  <div class="score"><div class="lab">Health score</div>${v3 && ds.overall == null ? `<div style="font-size:15pt;font-weight:500;margin:14px 0">Not enough data</div>` : `<b>${ds.overall ?? "n/a"}</b><div class="meta">out of 100</div>`}</div>
   <div>${bars}</div>
-</div>
+</div>`}
+${found ? `<div class="fd bad"><b>${esc(found)}</b></div>` : ""}
+${v3 && !labelled ? `<p class="note">${ds.overall == null ? `${esc(noOverallText(v3))} ` : ""}${esc(SCOPE_LINE)}</p>` : ""}
 <div class="mk">
   <div><span class="lab">Price</span><b>${money(field(fd, "market", "price_usd"))}</b></div>
   <div><span class="lab">Market cap</span><b>${money(field(fd, "market", "market_cap_usd"))}</b></div>
   <div><span class="lab">24h volume</span><b>${money(field(fd, "market", "volume_24h_usd"))}</b></div>
   <div><span class="lab">Holders</span><b>${holderCount !== null ? Number(holderCount).toLocaleString("en-US") : "n/a"}</b></div>
 </div>
-<h2>What the scan found</h2>
+${labelled ? "" : `<h2>What the scan found</h2>
 ${fhtml}
 <div class="pb"></div>
 <h2>Score breakdown</h2>
-${tables}
+${tables}`}
 ${poolHtml}
 ${holderHtml}
 <div class="foot">${quality}Values are as of the scan time above and change with the market. This report is information, not financial advice.<br>tokenhealthscan.com · team@tokenhealthscan.com</div>

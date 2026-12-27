@@ -1,6 +1,6 @@
 // Offline unit tests for the refresh breaker and ramp. Run: deno test -A supabase/functions/refresh-token-page/breaker.test.ts
 import { assert, assertEquals } from 'jsr:@std/assert@1';
-import { breakerFrom, RESCAN_TOKENS_PER_HOUR } from './breaker.ts';
+import { breakerFrom, RESCAN_TOKENS_PER_HOUR, transientGaps } from './breaker.ts';
 
 const NOW = Date.parse('2026-11-18T14:00:00Z');
 const at = (minAgo: number) => new Date(NOW - minAgo * 60000).toISOString();
@@ -58,4 +58,11 @@ Deno.test('the ramp counts every token refresh that started a scan in the rollin
   const runs = Array.from({ length: RESCAN_TOKENS_PER_HOUR }, (_, i) => 1 + i * 4).concat([70]).map((m, i) => ({ started_at: at(m), results: [{ token: `T${i}`, ok: true, rescanned: 1 }] }));
   const b = breakerFrom(runs, NOW);
   assertEquals(b.open, false); assertEquals(b.rescannedLastHour, RESCAN_TOKENS_PER_HOUR); assert(RESCAN_TOKENS_PER_HOUR - b.rescannedLastHour <= 0);
+});
+
+Deno.test('gaps: only a provider that failed holds a page; X, missing data and a labelled token never do', () => {
+  const scan = (dimensions: Record<string, unknown>) => ({ dimension_scores: { scoring_version: '3.0.0', overall: null, dimensions } });
+  assertEquals(transientGaps(scan({ community: { inputs_excluded: { x_people_per_day: 'x_unavailable', online_now: 'no_data' } }, tokenomics: { score: null, inputs_excluded: { top10_tradable_pct: 'no_data' } } })), []);
+  assertEquals(transientGaps(scan({ security: { score: null, reason: 'stablecoin: the scores for ordinary tokens do not apply', inputs_excluded: {} } })), []);
+  assertEquals(transientGaps(scan({ community: { inputs_excluded: { holder_count: 'rate_limited (a source did not answer)' } } })), ['community.holder_count: rate_limited (a source did not answer)']);
 });

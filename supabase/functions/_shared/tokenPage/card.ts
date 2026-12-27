@@ -7,12 +7,15 @@ export interface CardInput {
   overall: number | null; scores: Record<'security' | 'liquidity' | 'tokenomics' | 'community' | 'development', number | null>;
   price: string | null; mcap: string | null; date: string;
   partial?: boolean;   // the overall rests on a security check without an agreed answer
+  finding?: string | null; notEnoughData?: boolean;   // 3.x only: what holds the score down, and no overall
 }
 
 const DIMS = [['Security', 'security'], ['Liquidity', 'liquidity'], ['Tokenomics', 'tokenomics'], ['Community', 'community'], ['Development', 'development']] as const;
 export const scoreColor = (n: number | null) => (n == null ? '#8b93a7' : n >= 70 ? '#34d399' : n >= 40 ? '#fbbf24' : '#f87171');
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const DASH = '–';
+const caption = (t: CardInput) => (t.notEnoughData ? 'NOT ENOUGH DATA' : t.partial ? 'PARTIAL SCORE' : 'HEALTH SCORE');
+const findingText = (t: CardInput, x: number, y: number, fs: number) => (t.finding ? `<text x="${x}" y="${y}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="#f87171">${esc(t.finding)}</text>` : '');
 
 function background(w: number, h: number, id: string) {
   return `<defs>
@@ -70,7 +73,7 @@ export function ogCardSvg(t: CardInput): string {
   ${chips.join('')}${scanned.svg}
   <text x="64" y="594" font-size="18" font-weight="600" fill="#66708a">tokenhealthscan.com/token/${esc(t.symbol.toLowerCase())} · independent 5-dimension risk audit</text>
   ${ring(690, 300, 102, 14, t.overall, 78)}
-  <text x="690" y="440" text-anchor="middle" font-size="17" font-weight="700" fill="#8b93a7" letter-spacing="2.4">${t.partial ? 'PARTIAL SCORE' : 'HEALTH SCORE'}</text>
+  <text x="690" y="440" text-anchor="middle" font-size="17" font-weight="700" fill="#8b93a7" letter-spacing="2.4">${caption(t)}</text>${findingText(t, 690, 472, 19)}
   ${bars(840, 245, 31, 136, 112, 19, 10, t.scores)}
 </svg>`;
 }
@@ -81,7 +84,7 @@ export function heroBgSvg(t: CardInput): string {
   ${background(1200, 630, 'h')}
   <text x="24" y="170" font-size="230" font-weight="800" fill="#7896d2" fill-opacity=".05" letter-spacing="-9">${esc(t.symbol.toUpperCase())}</text>
   ${ring(700, 300, 92, 13, t.overall, 70)}
-  <text x="700" y="428" text-anchor="middle" font-size="15" font-weight="700" fill="#8b93a7" letter-spacing="2">${t.partial ? 'PARTIAL SCORE' : 'HEALTH SCORE'}</text>
+  <text x="700" y="428" text-anchor="middle" font-size="15" font-weight="700" fill="#8b93a7" letter-spacing="2">${caption(t)}</text>${findingText(t, 700, 456, 17)}
   ${bars(836, 255, 26, 118, 140, 17, 9, t.scores)}
 </svg>`;
 }
@@ -98,7 +101,7 @@ export function storySvg(t: CardInput): string {
   <text x="540" y="440" text-anchor="middle" font-size="64" font-weight="800" fill="#e8ecf4" letter-spacing="-1">${esc(t.name.length > 20 ? t.name.slice(0, 19) + '…' : t.name)}</text>
   <text x="540" y="492" text-anchor="middle" font-size="32" font-weight="600" fill="#8b93a7">$${sym} · ${esc(t.chainLabel)}</text>
   ${ring(540, 740, 160, 20, t.overall, 120)}
-  <text x="540" y="966" text-anchor="middle" font-size="24" font-weight="700" fill="#8b93a7" letter-spacing="3.8">${t.partial ? 'PARTIAL SCORE' : 'HEALTH SCORE'}</text>
+  <text x="540" y="966" text-anchor="middle" font-size="24" font-weight="700" fill="#8b93a7" letter-spacing="3.8">${caption(t)}</text>${findingText(t, 540, 1010, 30)}
   ${bars(150, 1060, 64, 210, 470, 30, 16, t.scores)}
   ${(() => { const w = chip(0, 0, 'Scanned', t.date, 27, 58).w; return chip(Math.round(540 - w / 2), 1440, 'Scanned', t.date, 27, 58).svg; })()}
   <text x="540" y="1864" text-anchor="middle" font-size="26" font-weight="600" fill="#66708a">tokenhealthscan.com/token/${esc(t.symbol.toLowerCase())}</text>

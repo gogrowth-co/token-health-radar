@@ -2,7 +2,7 @@
 import { ReactNode } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Info } from "lucide-react";
+import { Info, Lock } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import CategoryFeatureGrid from "./CategoryFeatureGrid";
 import WebacyRiskFlags from "./WebacyRiskFlags";
@@ -13,12 +13,14 @@ import {
   transformLiquidityData,
   transformCommunityData,
   transformDevelopmentData,
+  transformV3Dimension,
   SecurityData,
   TokenomicsData,
   LiquidityData,
   CommunityData,
   DevelopmentData
 } from "@/utils/categoryTransformers";
+import { DEFILLAMA_LINE, SECURITY_LINE, type V3Score } from "../../supabase/functions/_shared/scoreText";
 
 enum ScanCategory {
   Security = "security",
@@ -38,6 +40,8 @@ interface CategoryTabsProps {
   developmentData: DevelopmentData | null;
   isPro: boolean;
   onCategoryChange: (value: ScanCategory) => void;
+  scoring?: V3Score | null; // the stored 3.x result; null for scans of 2.x
+  scannedAt?: string | null;
 }
 
 export default function CategoryTabs({ 
@@ -49,11 +53,30 @@ export default function CategoryTabs({
   communityData, 
   developmentData, 
   isPro,
-  onCategoryChange 
+  onCategoryChange,
+  scoring = null,
+  scannedAt = null
 }: CategoryTabsProps) {
   
+  // 3.x reads other things than 2.x, so each category explains itself with its own words.
+  const v3Descriptions: Record<ScanCategory, string> = {
+    [ScanCategory.Security]: SECURITY_LINE,
+    [ScanCategory.Tokenomics]: "Who holds the supply that can trade, how much of it circulates, and what unlocks in the next 90 days.",
+    [ScanCategory.Liquidity]: "What it costs to sell, how much trades in a day, and how much sits in pools that trade.",
+    [ScanCategory.Community]: "People, not member counts: who posts about it, holds it, buys it and is online.",
+    [ScanCategory.Development]: "People at work on the project's public code in the last 90 days. Bots are left out."
+  };
+  // The liquidity lock is a fact on the page, not points (docs/scoring-3.md).
+  const lockedPct = (securityData as { liquidity_percentage?: number | null } | null)?.liquidity_percentage;
+  const v3Features = (key: ScanCategory) => [
+    ...transformV3Dimension(key, scoring?.dimensions[key], scannedAt),
+    ...(key === ScanCategory.Liquidity && typeof lockedPct === "number"
+      ? [{ icon: Lock, title: "Locked liquidity", description: `${Math.round(lockedPct)}% of the pool we checked is locked. This is a fact, it earns no points.`, badgeLabel: `${Math.round(lockedPct)}%`, badgeVariant: "gray" as const }]
+      : [])
+  ];
+
   // Define category descriptions with explanations for tooltips
-  const categoryDescriptions = {
+  const categoryDescriptions = scoring ? v3Descriptions : {
     [ScanCategory.Security]: "Security metrics assess smart contract risks, ownership status, and audit quality - critical indicators of potential vulnerabilities that could lead to hacks or rug pulls.",
     [ScanCategory.Tokenomics]: "Tokenomics evaluates supply distribution, token utility, and economic design - key factors that affect token value and sustainability.",
     [ScanCategory.Liquidity]: "Liquidity metrics measure how easily tokens can be bought or sold without significant price impact - important for traders and long-term holders.",
@@ -91,9 +114,9 @@ export default function CategoryTabs({
           <Tooltip>
             <TooltipTrigger asChild>
               <div className="flex items-center w-full">
-                <TabsTrigger value={ScanCategory.Security} className="w-full">
+                <TabsTrigger value={ScanCategory.Security} className="w-full px-1 text-[11px] sm:px-3 sm:text-sm">
                   Security
-                  <Info className="h-3.5 w-3.5 ml-1 text-muted-foreground" />
+                  <Info className="hidden sm:inline h-3.5 w-3.5 ml-1 text-muted-foreground" />
                 </TabsTrigger>
               </div>
             </TooltipTrigger>
@@ -107,9 +130,9 @@ export default function CategoryTabs({
           <Tooltip>
             <TooltipTrigger asChild>
               <div className="flex items-center w-full">
-                <TabsTrigger value={ScanCategory.Tokenomics} className="w-full">
+                <TabsTrigger value={ScanCategory.Tokenomics} className="w-full px-1 text-[11px] sm:px-3 sm:text-sm">
                   Tokenomics
-                  <Info className="h-3.5 w-3.5 ml-1 text-muted-foreground" />
+                  <Info className="hidden sm:inline h-3.5 w-3.5 ml-1 text-muted-foreground" />
                 </TabsTrigger>
               </div>
             </TooltipTrigger>
@@ -123,9 +146,9 @@ export default function CategoryTabs({
           <Tooltip>
             <TooltipTrigger asChild>
               <div className="flex items-center w-full">
-                <TabsTrigger value={ScanCategory.Liquidity} className="w-full">
+                <TabsTrigger value={ScanCategory.Liquidity} className="w-full px-1 text-[11px] sm:px-3 sm:text-sm">
                   Liquidity
-                  <Info className="h-3.5 w-3.5 ml-1 text-muted-foreground" />
+                  <Info className="hidden sm:inline h-3.5 w-3.5 ml-1 text-muted-foreground" />
                 </TabsTrigger>
               </div>
             </TooltipTrigger>
@@ -139,9 +162,9 @@ export default function CategoryTabs({
           <Tooltip>
             <TooltipTrigger asChild>
               <div className="flex items-center w-full">
-                <TabsTrigger value={ScanCategory.Community} className="w-full">
+                <TabsTrigger value={ScanCategory.Community} className="w-full px-1 text-[11px] sm:px-3 sm:text-sm">
                   Community
-                  <Info className="h-3.5 w-3.5 ml-1 text-muted-foreground" />
+                  <Info className="hidden sm:inline h-3.5 w-3.5 ml-1 text-muted-foreground" />
                 </TabsTrigger>
               </div>
             </TooltipTrigger>
@@ -155,9 +178,9 @@ export default function CategoryTabs({
           <Tooltip>
             <TooltipTrigger asChild>
               <div className="flex items-center w-full">
-                <TabsTrigger value={ScanCategory.Development} className="w-full">
+                <TabsTrigger value={ScanCategory.Development} className="w-full px-1 text-[11px] sm:px-3 sm:text-sm">
                   Development
-                  <Info className="h-3.5 w-3.5 ml-1 text-muted-foreground" />
+                  <Info className="hidden sm:inline h-3.5 w-3.5 ml-1 text-muted-foreground" />
                 </TabsTrigger>
               </div>
             </TooltipTrigger>
@@ -172,8 +195,8 @@ export default function CategoryTabs({
       {renderTabContent(securityData, (
         <div>
           <CategoryFeatureGrid 
-            features={transformSecurityData(securityData)}
-            description="Key security indicators for this token's smart contract"
+            features={scoring ? v3Features(ScanCategory.Security) : transformSecurityData(securityData)}
+            description={scoring ? v3Descriptions[ScanCategory.Security] : "Key security indicators for this token's smart contract"}
           />
         </div>
       ), ScanCategory.Security)}
@@ -181,35 +204,40 @@ export default function CategoryTabs({
       {/* Tokenomics Tab Content */}
       {renderTabContent(tokenomicsData, (
         <CategoryFeatureGrid
-          features={transformTokenomicsData(tokenomicsData, tokenDataCache)}
-          description="Economic metrics and token supply analysis"
+          features={scoring ? v3Features(ScanCategory.Tokenomics) : transformTokenomicsData(tokenomicsData, tokenDataCache)}
+          description={scoring ? (
+            <>
+              {v3Descriptions[ScanCategory.Tokenomics]} {DEFILLAMA_LINE.replace("DefiLlama.", "")}
+              <a href="https://defillama.com" target="_blank" rel="noopener noreferrer" className="underline">DefiLlama</a>.
+            </>
+          ) : "Economic metrics and token supply analysis"}
         />
       ), ScanCategory.Tokenomics)}
       
       {/* Liquidity Tab Content */}
       {renderTabContent(liquidityData, (
         <CategoryFeatureGrid
-          features={transformLiquidityData(liquidityData)}
-          description="Measures of token trading activity and accessibility"
+          features={scoring ? v3Features(ScanCategory.Liquidity) : transformLiquidityData(liquidityData)}
+          description={scoring ? v3Descriptions[ScanCategory.Liquidity] : "Measures of token trading activity and accessibility"}
         />
       ), ScanCategory.Liquidity)}
       
       {/* Community Tab Content */}
       {renderTabContent(communityData, (
         <CategoryFeatureGrid
-          features={transformCommunityData(communityData)}
-          description="Social media presence and community engagement metrics"
+          features={scoring ? v3Features(ScanCategory.Community) : transformCommunityData(communityData)}
+          description={scoring ? v3Descriptions[ScanCategory.Community] : "Social media presence and community engagement metrics"}
         />
       ), ScanCategory.Community)}
       
       {/* Development Tab Content */}
       {renderTabContent(developmentData, (
         <CategoryFeatureGrid
-          features={transformDevelopmentData(developmentData)}
+          features={scoring ? v3Features(ScanCategory.Development) : transformDevelopmentData(developmentData)}
           description={
             developmentData?.github_repo ? (
               <div className="space-y-1">
-                <p>GitHub activity and development progress metrics</p>
+                <p>{scoring ? v3Descriptions[ScanCategory.Development] : "GitHub activity and development progress metrics"}</p>
                 <p className="text-sm">
                   Repository: <a
                     href={`https://github.com/${developmentData.github_repo}`}
@@ -224,7 +252,7 @@ export default function CategoryTabs({
                   </a>
                 </p>
               </div>
-            ) : "GitHub activity and development progress metrics"
+            ) : scoring ? v3Descriptions[ScanCategory.Development] : "GitHub activity and development progress metrics"
           }
         />
       ), ScanCategory.Development)}

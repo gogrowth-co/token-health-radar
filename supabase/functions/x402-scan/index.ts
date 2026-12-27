@@ -5,7 +5,7 @@
  *   1. No PAYMENT-SIGNATURE header -> 402 + PAYMENT-REQUIRED (base64 PaymentRequired)
  *   2. Client signs, retries with PAYMENT-SIGNATURE -> verify, scan, settle -> 200 + PAYMENT-RESPONSE
  */
-import { executePaidScan } from "../_shared/paidScan.ts";
+import { executePaidScan, notChargedText } from "../_shared/paidScan.ts";
 import { decodeHeader, encodeHeader, type PaymentPayload } from "../_shared/x402.ts";
 
 const CORS = {
@@ -46,7 +46,7 @@ Deno.serve(async (req: Request) => {
     input: { address, chain },
     resource: {
       url: resourceUrl,
-      description: "Token Health Scan: 0-100 health score across security, liquidity, tokenomics, community and development",
+      description: "Token Health Scan: can the token be traded and who holds it, as a 0-100 health score with the dangers that limit it",
       mimeType: "application/json",
       serviceName: "Token Health Scan",
       tags: ["token-risk", "security", "solana", "base", "monad"],
@@ -64,7 +64,7 @@ Deno.serve(async (req: Request) => {
     case "payment_required":
       return json(outcome.required, 402, { "PAYMENT-REQUIRED": encodeHeader(outcome.required) });
     case "not_scored":
-      return json({ error: outcome.result.partial ? "Partial score only: a security check has no agreed answer. You were not charged." : "Not scored: not enough verified data for a verdict. You were not charged.", partial: outcome.result }, 422);
+      return json({ error: `${notChargedText(outcome.result)} You were not charged.`, partial: outcome.result }, 422);
     case "scan_failed":
       return json({ error: "Scan failed. You were not charged.", detail: outcome.message }, 502);
     case "ok":

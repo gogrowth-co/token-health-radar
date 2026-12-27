@@ -40,3 +40,17 @@ export function breakerFrom(runs: Array<{ started_at: string; results: any[] | n
     rescannedLastHour: attempts.filter((a) => now - a < 3600000).length,   // token refreshes that started a scan, rolling hour
   };
 }
+
+const TRANSIENT = /^(provider_failed|timeout|rate_limited)/;
+/**
+ * Inputs a scan lost because a data provider failed (not because the data does not exist): such a scan is never published. The database
+ * asks the same question with the same words (scan_has_transient_gaps), so a new reason must be added in both. `x_unavailable` is not one: X being
+ * out of reach never holds a page. Neither is "not enough data", nor a labelled token (3.x), which has no inputs at all.
+ */
+export function transientGaps(scan: any): string[] {
+  const gaps: string[] = [];
+  for (const [dim, d] of Object.entries<any>(scan?.dimension_scores?.dimensions ?? {})) {
+    for (const [input, why] of Object.entries<any>(d?.inputs_excluded ?? {})) if (TRANSIENT.test(String(why))) gaps.push(`${dim}.${input}: ${why}`);
+  }
+  return gaps;
+}

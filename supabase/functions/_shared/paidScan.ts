@@ -33,6 +33,7 @@ import {
   type SettleResponse,
   type X402Config,
 } from "./x402.ts";
+import { asV3, verdictText, type V3Limit, type V3Score } from "./scoreText.ts";
 
 const CHAIN_IDS: Record<string, string> = {
   ethereum: "0x1", eth: "0x1",
@@ -73,6 +74,12 @@ export interface ScanResult {
   /** Checks that earned no points because no agreed answer exists: the score is real but partial, is never sold and never clears a rule. */
   partial: Array<{ dimension: string; input: string; why: string }> | null;
   scores: Record<string, number | null>;
+  /** 3.x: the weighted average before any limit. The overall is this, or the strictest limit when that is lower. */
+  average: number | null;
+  /** 3.x: dangers that set a maximum for the overall, strictest first. Listed also when there is no overall. */
+  limits: V3Limit[];
+  /** 3.x: "ordinary", or the kind of token our scores do not apply to (stablecoin, wrapped, bridged, staked). */
+  token_class: { class: string; label: string; note: string } | null;
   scoring_version: string | null;
   verdict: string;
   scan_duration_ms: number;
@@ -82,12 +89,16 @@ export interface ScanResult {
 
 export interface ScanEvidence {
   completeness_pct: number | null;
+  average?: number | null;
+  limits?: V3Limit[];
   dimensions: Record<string, {
     score: number | null;
     status: string;
     reason?: string;
     inputs_used: Record<string, { value: unknown; points: number; max: number }>;
     inputs_excluded: Record<string, string>;
+    partial?: Record<string, { why: string; max: number }>;
+    limit?: V3Limit;
   }>;
 }
 
@@ -95,7 +106,7 @@ export interface ScanEvidence {
  * run-token-scan stores the full score breakdown in token_scans in the same transaction as the scan, so the evidence
  * is read back from there (by scan_id, else the latest row for the token). Never fails the paid scan: null on error.
  */
-async function loadEvidence(scanId: string | null, address: string, chainId: string): Promise<ScanEvidence | null> {
+async function loadEvidence(scanId: string | null, address: string, chainId: string): Promise<{ evidence: ScanEvidence; stored: unknown } | null> {
   try {
     const db = createClient(Deno.env.get("SUPABASE_URL")!, serviceKey()!);
     let query = db.from("token_scans").select("dimension_scores, completeness_pct");
@@ -105,7 +116,8 @@ async function loadEvidence(scanId: string | null, address: string, chainId: str
     const { data } = await query.limit(1).maybeSingle();
     const dims = (data?.dimension_scores as any)?.dimensions;
     if (!dims) return null;
-    return { completeness_pct: data?.completeness_pct ?? null, dimensions: dims };
+    const v3 = asV3(data?.dimension_scores);
+    return { stored: data?.dimension_scores, evidence: { completeness_pct: data?.completeness_pct ?? null, ...(v3 ? { average: v3.average ?? null, limits: v3.limits ?? [] } : {}), dimensions: dims } };
   } catch {
     return null;
   }
@@ -113,6 +125,13 @@ async function loadEvidence(scanId: string | null, address: string, chainId: str
 
 /** Only a full score is a verdict to pay for (Gabriel 2026-12-26: partial results stay free). */
 export const isFullScore = (r: { overall_score: number | null; partial?: unknown[] | null }): boolean => typeof r.overall_score === "number" && !r.partial?.length;
+
+/** Why a scan is not sold, in words the payer can act on. One text for the HTTP endpoint, the MCP tool and the partner endpoint. */
+export function notChargedText(r: ScanResult): string {
+  if (r.token_class && r.token_class.class !== "ordinary") return `Not scored: ${r.token_class.label.toLowerCase()}. The scores are for ordinary tokens.`;
+  if (typeof r.overall_score !== "number") return `Not scored: not enough verified data for a verdict.${r.limits.length ? " The dangers we did find are in limits." : ""}`;
+  return Number(String(r.scoring_version).split(".")[0]) >= 3 ? "Partial score only: part of the data was missing or came from one source. The partial list names it." : "Partial score only: a security check has no agreed answer.";
+}
 
 function verdictFor(scores: Record<string, number | null>, overall: number | null, reason: string | null, partial: ScanResult["partial"] = null): string {
   if (typeof overall !== "number") return `Not scored: ${reason ?? "not enough verified data"}.`;
@@ -134,7 +153,9 @@ export async function runScan(address: string, chainName: string, chainId: strin
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data?.success) throw new Error(data?.error ?? `Scan failed (HTTP ${res.status})`);
-  const evidence = await loadEvidence(data.scan_id ?? null, address, chainId);
+  const stored = await loadEvidence(data.scan_id ?? null, address, chainId);
+  const partial = Array.isArray(data.partial) && data.partial.length ? data.partial : null;
+  const v3 = asV3(stored?.stored) ?? v3FromResponse(data);
   return {
     name: data.token_name ?? null,
     symbol: data.token_symbol ?? null,
@@ -142,13 +163,22 @@ export async function runScan(address: string, chainName: string, chainId: strin
     chain: chainName,
     overall_score: data.overall_score ?? null,
     overall_reason: data.overall_reason ?? null,
-    partial: Array.isArray(data.partial) && data.partial.length ? data.partial : null,
+    partial,
     scores: data.scores ?? {},
+    average: data.average ?? null,
+    limits: Array.isArray(data.limits) ? data.limits : [],
+    token_class: data.token_class ?? null,
     scoring_version: data.scoring_version ?? null,
-    verdict: verdictFor(data.scores ?? {}, data.overall_score ?? null, data.overall_reason ?? null, Array.isArray(data.partial) ? data.partial : null),
+    verdict: v3 ? verdictText(v3) : verdictFor(data.scores ?? {}, data.overall_score ?? null, data.overall_reason ?? null, partial),
     scan_duration_ms: Date.now() - start,
-    evidence,
+    evidence: stored?.evidence ?? null,
   };
+}
+
+/** The scan answered but its stored row could not be read back: the answer itself still carries the limits, so the verdict follows them. */
+function v3FromResponse(data: any): V3Score | null {
+  return asV3({ scoring_version: data.scoring_version, overall: data.overall_score ?? null, overall_reason: data.overall_reason, average: data.average ?? null, limits: data.limits ?? [], token_class: data.token_class ?? undefined,
+    partial: data.partial ?? undefined, dimensions: Object.fromEntries(Object.entries(data.scores ?? {}).map(([k, score]) => [k, { score }])) });
 }
 
 export type PaidScanOutcome =

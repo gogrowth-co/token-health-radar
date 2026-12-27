@@ -8,6 +8,7 @@ import TokenProfile from "@/components/TokenProfile";
 import CategoryTabs from "@/components/CategoryTabs";
 import CategoryScoresGrid from "@/components/CategoryScoresGrid";
 import HolderWarningBanner from "@/components/HolderWarningBanner";
+import ScoreFindings from "@/components/ScoreFindings";
 import ScanLimitIndicator from "@/components/ScanLimitIndicator";
 import UpgradeModal from "@/components/UpgradeModal";
 import RefreshScanButton from "@/components/RefreshScanButton";
@@ -25,6 +26,7 @@ import { useUserRole } from "@/hooks/useUserRole";
 import { normalizeChainId } from "@/utils/tokenCacheUtils";
 import { normalizeAddress } from "@/utils/addressUtils";
 import { getChainConfigByMoralisId } from "../../supabase/functions/_shared/chainConfig";
+import { asV3, isLabelled, isV3Version, type V3Score } from "../../supabase/functions/_shared/scoreText";
 
 enum ScanCategory {
   Security = "security",
@@ -76,13 +78,17 @@ export default function ScanResult() {
   // link or failed lookup never spends a Pro scan.
   const currentKey = `${chainId}:${tokenAddress}`;
   const hasScanData = !!scanData && scanDataKey === currentKey;
+  // The stored 3.x result; null for scans of 2.x, which render exactly as before.
+  const scoring: V3Score | null = asV3(scanData?.scoring);
+  // A stablecoin or wrapped token has a label and no scores: there is no full result to spend a Pro scan on.
+  const labelled = !!scoring && isLabelled(scoring);
   useEffect(() => {
     const checkScanAccess = async () => {
       if (isAuthenticated && hasScanData) {
         try {
           // Opening a full result spends a Pro scan (once per token).
           const accessData = await checkUserHasProAccess(
-            tokenAddress && chainId && !isLimited ? { tokenAddress, chainId } : undefined
+            tokenAddress && chainId && !isLimited && !labelled ? { tokenAddress, chainId } : undefined
           );
           setScanLimitData(accessData);
         } catch (error) {
@@ -92,7 +98,7 @@ export default function ScanResult() {
     };
 
     checkScanAccess();
-  }, [isAuthenticated, hasScanData, tokenAddress, chainId, isLimited]);
+  }, [isAuthenticated, hasScanData, tokenAddress, chainId, isLimited, labelled]);
 
   useEffect(() => {
     const loadScanData = async () => {
@@ -119,7 +125,10 @@ export default function ScanResult() {
             const cacheAge = Date.now() - cachedEntry.timestamp;
             const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
 
-            if (cacheAge < CACHE_TTL) {
+            // written by a page version that did not know 3.x: it would show the old words until the fresh data lands
+            const oldShape = isV3Version(cachedEntry.data?.scoringVersion) && !asV3(cachedEntry.data?.scoring);
+
+            if (cacheAge < CACHE_TTL && !oldShape) {
               console.log(`[CACHE] Using cached scan data (age: ${Math.round(cacheAge / 1000)}s)`);
               setScanDataKey(dataKey);
               setScanData(cachedEntry.data);
@@ -281,6 +290,7 @@ export default function ScanResult() {
             token_info: tokenData,
             lastUpdated: scan?.scanned_at ?? tokenData.created_at,
             scoringVersion: scan?.scoring_version ?? null,
+            scoring: asV3(scan?.dimension_scores),
             // a disputed or implausible reading is not shown as a fact
             top10Pct: scan?.top10_status === 'ok' ? scan.top10_pct ?? null : null,
             top10KnownPct: scan?.top10_status === 'ok' ? scan.top10_known_pct ?? null : null,
@@ -555,11 +565,15 @@ export default function ScanResult() {
             marketCap={properMarketCap}
             overallScore={overallScore}
             partial={!!scanData.partial}
+            scoreCaption={labelled ? "No score" : scoring && overallScore === null ? "Not enough data" : undefined}
+            scoreByColor={!!scoring}
             description={displayDescription}
             network={networkName}
             chainId={chainId}
             agentToken={scanData?.agentToken}
           />
+
+          {scoring && <ScoreFindings scoring={scoring} />}
 
           <div className="flex justify-end">
             <DownloadReportButton
@@ -600,8 +614,10 @@ export default function ScanResult() {
             />
           )}
 
-          <HolderWarningBanner top10Pct={scanData.top10Pct ?? null} top10ExcludingKnownPct={scanData.top10KnownPct ?? null} />
+          {/* 3.x says who holds the supply in its own findings and in Tokenomics: one message, not two */}
+          {!scoring && <HolderWarningBanner top10Pct={scanData.top10Pct ?? null} top10ExcludingKnownPct={scanData.top10KnownPct ?? null} />}
 
+          {!labelled && <>
           <CategoryScoresGrid
             securityScore={typeof scanData.security?.score === 'number' ? scanData.security.score : null}
             tokenomicsScore={typeof scanData.tokenomics?.score === 'number' ? scanData.tokenomics.score : null}
@@ -609,6 +625,7 @@ export default function ScanResult() {
             communityScore={typeof scanData.community?.score === 'number' ? scanData.community.score : null}
             developmentScore={typeof scanData.development?.score === 'number' ? scanData.development.score : null}
             onCategoryClick={handleCategoryClick}
+            scoring={scoring}
           />
 
           <CategoryTabs
@@ -621,12 +638,15 @@ export default function ScanResult() {
             developmentData={scanData.development}
             isPro={isPro()}
             onCategoryChange={handleCategoryChange}
+            scoring={scoring}
+            scannedAt={scanData.lastUpdated ?? null}
           />
+          </>}
         </div>
       </main>
 
-      {/* Sticky CTA at bottom for non-pro users */}
-      {!isPro() && (
+      {/* Sticky CTA at bottom for non-pro users (nothing to unlock for a token with a label and no scores) */}
+      {!isPro() && !labelled && (
         <div className="fixed bottom-0 left-0 right-0 bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-700 p-4 z-50">
           <div className="container mx-auto max-w-6xl">
             <div className={`flex items-center ${isMobile ? 'flex-col gap-3' : 'justify-between'}`}>

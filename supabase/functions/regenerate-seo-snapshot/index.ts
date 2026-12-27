@@ -145,6 +145,7 @@ async function regenToken(symbol: string): Promise<string> {
     partial: Array.isArray(meta?.partial) ? meta.partial : null,
     scanned_at: meta?.scannedAt ?? null,
     notice: meta?.notice ?? null,
+    v3: Array.isArray(meta?.limits) ? meta : null,
     security_score: scores?.security ?? null,
     liquidity_score: scores?.liquidity ?? null,
     tokenomics_score: scores?.tokenomics ?? null,
