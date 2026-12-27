@@ -5,6 +5,7 @@ import type { ScanContext } from './http.ts';
 import { bestCommunity, gatherLinks, githubCandidates, type LinkSearch } from './links.ts';
 import { collectGithub, communityFields, EMPTY_REPO, type GithubFacts, reuseMemberCount, TRANSIENT_MEMBER_REASONS } from './social.ts';
 import { collectTeam } from './team.ts';
+import { KNOWN_CODE } from './known-code.ts';
 import { xPeoplePerDay } from './xposts.ts';
 import type { ScanRecord } from './types.ts';
 
@@ -39,6 +40,8 @@ export async function collectSocial(ctx: ScanContext, rec: ScanRecord, opts: { o
     base: { github: links.github, discord: links.discord, telegram: links.telegram }, overrides: opts.overrides,
   });
   const code = githubCandidates(search);
+  const known = usable(rec.market.coingecko_id) ? KNOWN_CODE[rec.market.coingecko_id.value] : undefined;
+  const team_urls = known && !opts.overrides?.github ? [`https://github.com/${known}`, ...code] : code;
   const now = new Date(rec.scanned_at);
   const priorOf = async (kind: Parameters<PriorReader>[0]) => (opts.prior ? await opts.prior(kind).catch(() => null) : null);
   // A label (stablecoin, wrapped) gets no scores, so it does not spend an X reading.
@@ -47,7 +50,7 @@ export async function collectSocial(ctx: ScanContext, rec: ScanRecord, opts: { o
     bestCommunity(ctx, search, 'telegram'),
     bestCommunity(ctx, search, 'discord'),
     bestGithub(ctx, code, search),
-    collectTeam(ctx, code, now, search.unread.find((u) => /^(provider_failed|timeout|rate_limited|circuit_open)$/.test(String(u.reason)))?.source ?? null),
+    collectTeam(ctx, team_urls, now, search.unread.find((u) => /^(provider_failed|timeout|rate_limited|circuit_open)$/.test(String(u.reason)))?.source ?? null),
     ordinary ? priorOf('x_people_per_day').then((p) => xPeoplePerDay(ctx, symbol, p, now)) : Promise.resolve(undefined),
   ]);
   // the links the scan actually used, with every source it read; only live links, dead ones are named in the community fields

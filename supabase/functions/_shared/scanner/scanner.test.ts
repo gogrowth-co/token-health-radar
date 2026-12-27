@@ -1800,3 +1800,14 @@ Deno.test('3.0 X: different people a day, spam lists out, a paid reading is reus
     restore();
   }
 });
+
+Deno.test('3.0 plausibility: two chain readings outrank the market total on a single-chain token (AERO, ASTER); one reading does not, and a decimals gap still fails', () => {
+  const at = (onchain: number, corroborated: boolean) => {
+    const rec = fakeRecord({ 'chain.total_supply_onchain': ok(onchain, ref, { corroborated }), 'market.total_supply_market': ok(7.7e9, ref), 'market.platform_count': ok(1, ref), 'chain.top_holders': ok(many(20, 1), ref), 'chain.top10_pct': ok(10, ref) });
+    runPlausibility(rec);
+    return [rec.chain.total_supply_onchain.status, rec.chain.top_holders.status];
+  };
+  assertEquals(at(8e9, true), ['ok', 'ok']);
+  assertEquals(at(8e9, false), ['disputed', 'unknown']);
+  assertEquals(at(8e15, true)[1], 'unknown');
+});

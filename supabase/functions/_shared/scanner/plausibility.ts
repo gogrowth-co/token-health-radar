@@ -60,7 +60,10 @@ export function runPlausibility(rec: ScanRecord, previous?: { total_supply_oncha
     } else if (single && relDiff(c.total_supply_onchain.value, m.total_supply_market.value) > 0.02) {
       // Single-chain token: on-chain and market totals should agree (2%).
       flags.push({ rule: 'onchain_vs_market_total', severity: 'warning', field: 'chain.total_supply_onchain', detail: `single-chain token: on-chain ${c.total_supply_onchain.value} vs market ${m.total_supply_market.value}` });
-      c.total_supply_onchain = { ...c.total_supply_onchain, status: 'disputed', reason: 'sources_disagree', confidence: 'low', corroborated: false, detail: 'on-chain vs market total supply differ >2% on a single-chain token' };
+      // Two independent chain readings outrank an aggregator's total (AERO, ASTER: throwing the chain's own figure away left them
+      // without a holder list and without a score). A single chain reading stays disputed.
+      if (c.total_supply_onchain.corroborated === true) c.total_supply_onchain = { ...c.total_supply_onchain, confidence: 'medium', detail: 'read from the chain by two operators; market data reports a total that differs by more than 2%' };
+      else c.total_supply_onchain = { ...c.total_supply_onchain, status: 'disputed', reason: 'sources_disagree', confidence: 'low', corroborated: false, detail: 'on-chain vs market total supply differ >2% on a single-chain token' };
     } else if (!single && relDiff(c.total_supply_onchain.value, m.total_supply_market.value) > 0.02) {
       flags.push({ rule: 'onchain_vs_market_total', severity: 'info', field: 'chain.total_supply_onchain', detail: `multichain or differently-defined total: on-chain (this chain) ${c.total_supply_onchain.value} vs market (global) ${m.total_supply_market.value}` });
     }
