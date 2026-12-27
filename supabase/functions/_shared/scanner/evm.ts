@@ -8,7 +8,7 @@
 import { crossCheckBool, crossCheckNumber, type Field, lostReason, ok, type SourceRef, unknown, usable } from './field.ts';
 import type { ScanContext } from './http.ts';
 import { applyLabel, buildConcentration, fetchNansenLabels, type Holder, round } from './holders.ts';
-import { sellImpact } from './solana.ts';
+import { quoteReason, sellImpact } from './solana.ts';
 import { exchangeOf } from './exchange-wallets.ts';
 import { sourcifyCapabilities } from './sourcify.ts';
 import type { ChainAdapter, ChainFacts } from './types.ts';
@@ -471,7 +471,7 @@ export const evmAdapter: ChainAdapter = {
         excerpt: (d) => ({ amountIn: d.data?.routeSummary?.amountIn, amountOut: d.data?.routeSummary?.amountOut }),
       });
       const rs = r.ok ? r.data?.data?.routeSummary : null;
-      return rs?.amountOut ? { ok: true as const, rate: Number(rs.amountOut) / 1e6 / (Number(amount) / 10 ** decimals), ref: r.ref } : { ok: false as const, reason: r.ok ? 'no_data' : r.reason, ref: r.ref };
+      return rs?.amountOut ? { ok: true as const, rate: Number(rs.amountOut) / 1e6 / (Number(amount) / 10 ** decimals), ref: r.ref } : { ok: false as const, reason: quoteReason(r), ref: r.ref };
     };
     return sellImpact(quote, address.toLowerCase() === chain.usdc.toLowerCase());
   },

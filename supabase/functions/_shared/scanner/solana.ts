@@ -289,11 +289,16 @@ export const solanaAdapter: ChainAdapter = {
       return ctx.fetchJson('jupiter_quote', `https://lite-api.jup.ag/swap/v1/quote?inputMint=${mint}&outputMint=${USDC_MINT}&amount=${amount}&slippageBps=5000`, {
         excerpt: (d) => ({ inAmount: d.inAmount, outAmount: d.outAmount }),
         retries: 3,
-      }).then((r) => (r.ok && r.data?.outAmount ? { ok: true as const, rate: Number(r.data.outAmount) / 1e6 / (Number(amount) / 10 ** decimals), ref: r.ref } : { ok: false as const, reason: r.ok ? 'no_data' : r.reason, ref: r.ref }));
+      }).then((r) => (r.ok && r.data?.outAmount ? { ok: true as const, rate: Number(r.data.outAmount) / 1e6 / (Number(amount) / 10 ** decimals), ref: r.ref } : { ok: false as const, reason: quoteReason(r), ref: r.ref }));
     };
     return sellImpact(quote, mint === USDC_MINT);
   },
 };
+
+/** Both aggregators answer HTTP 400 for a token nobody can trade (Jupiter TOKEN_NOT_TRADABLE on LIBRA, KyberSwap "token not found"). That is
+ *  an answer about the token, not a service that is down; any other failure stays a failure. */
+export const quoteReason = (r: { ok: boolean; reason?: any; status?: number | null; detail?: string }): any =>
+  r.ok || (r.status === 400 && /not tradable|TOKEN_NOT_TRADABLE|token not found|route not found|could not find any route|no routes? found/i.test(r.detail ?? '')) ? 'no_data' : r.reason;
 
 export async function sellImpact(
   quote: (usd: number) => Promise<{ ok: true; rate: number; ref: SourceRef } | { ok: false; reason: any; ref: SourceRef }>,

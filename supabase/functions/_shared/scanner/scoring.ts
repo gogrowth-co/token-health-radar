@@ -258,12 +258,18 @@ export function scoreRecord(rec: ScanRecord): ScoreResult {
     const none = (): DimensionScore => ({ score: null, status: 'not_scored', reason: `${cls.label.toLowerCase()}: the scores for ordinary tokens do not apply`, inputs_used: {}, inputs_excluded: {} });
     return { scoring_version: SCORING_VERSION, overall: null, overall_reason: `${cls.label}: ${cls.note}`, average: null, limits: overallLimits(rec).filter((l) => LABEL_LIMITS.has(l.code)), token_class, excluded_dimensions: Object.keys(WEIGHTS), dimensions: { security: none(), tokenomics: none(), liquidity: none(), community: none(), development: none() } };
   }
-  const dimensions: ScoreResult['dimensions'] = { security: security(rec), tokenomics: tokenomics(rec), liquidity: liquidity(rec), community: community(rec), development: development(rec) };
+  let dimensions: ScoreResult['dimensions'] = { security: security(rec), tokenomics: tokenomics(rec), liquidity: liquidity(rec), community: community(rec), development: development(rec) };
   const names = Object.keys(WEIGHTS) as DimensionName[];
   const scored = names.filter((d) => dimensions[d].score !== null);
   const missing = CORE.filter((d) => dimensions[d].score === null);
   const limits = overallLimits(rec);
   let average: number | null = null, overall: number | null = null, overall_reason: string | undefined;
+  if (cls?.unchecked) {
+    // Five scores on what may be a stablecoin would be wrong. What could not be read stays listed, so a page refresh still waits.
+    const reason = 'could not check whether this is a stablecoin';
+    dimensions = Object.fromEntries(names.map((d) => [d, { score: null, status: 'not_scored', reason, inputs_used: {}, inputs_excluded: dimensions[d].inputs_excluded }])) as ScoreResult['dimensions'];
+    return { scoring_version: SCORING_VERSION, overall: null, overall_reason: `not enough data: ${reason}`, average: null, limits, ...(token_class ? { token_class } : {}), excluded_dimensions: names, dimensions };
+  }
   if (missing.length) overall_reason = `not enough data: ${missing.join(' and ')} could not be scored`;
   else {
     average = Math.round(scored.reduce((a, d) => a + WEIGHTS[d] * (dimensions[d].score as number), 0) / scored.reduce((a, d) => a + WEIGHTS[d], 0));

@@ -49,7 +49,7 @@ for POL, whose code anyone can read; there it costs its 10 points and no more).
 - Tradable supply leaves out burn addresses, known pools, known locks, bridges and wallets exchanges publish. Contracts we cannot name stay in.
 - When the supply sources disagree, the figure that scores lower is used and the score is `partial`, unless both land in the same band.
 - No supply figure, or no holder list: no score.
-- Limit 20: ten ordinary wallets hold 70% or more, or one holds 50% or more, of the supply no contract holds. A Safe multisig counts as a
+- Limit 20: ten ordinary wallets hold 70% or more, or one holds 50% or more, of the supply that can trade. A Safe multisig counts as a
   wallet. Other contracts never count: POL's two largest holders are contracts with 64%.
 
 ## Liquidity: can you sell, and what does it cost

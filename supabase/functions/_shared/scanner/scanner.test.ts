@@ -1608,6 +1608,7 @@ Deno.test('holder warning: fires from 70%, softer when no wallet could be identi
 import { buildControl } from './control.ts';
 import { classifyToken } from './token-class.ts';
 import { cautiousSupply, fewWallets, WEIGHTS } from './scoring.ts';
+import { quoteReason } from './solana.ts';
 import { exchangeOf } from './exchange-wallets.ts';
 import { FAILED_ISSUERS } from './issuers.ts';
 import { collectTeam, githubOwner } from './team.ts';
@@ -1705,6 +1706,8 @@ Deno.test('3.0 control: locks and pools leave the tradable supply (LIBRA), contr
   const rec = good3(); rec.control = pol; assertEquals(fewWallets(rec), null);
   const safe = control([hold(60, 'project_controlled', 'medium', 'multisig wallet (3 signatures needed)'), ...many(12, 1)]);
   rec.control = safe; assert(fewWallets(rec)!.startsWith('One wallet holds 60%'));
+  const gno = control([hold(38, 'contract', 'medium'), hold(31, 'burn', 'high'), hold(14, 'contract', 'medium'), hold(4), hold(2), ...many(12, 0.3)]);
+  assertEquals([gno.wallets_top10_tradable_pct.value, gno.wallet_top1_tradable_pct.value], [12.2, 5.8]); // same base as the sentence shown: supply that can trade
   assertEquals(control(many(5, 1)).top10_tradable_pct.status, 'unknown'); // too short a list understates
   assertEquals(control([hold(80), hold(60), ...many(10, 1)]).top10_tradable_pct.reason, 'failed_plausibility');
   assertEquals(buildControl(unknown('timeout') as any).top10_tradable_pct.reason, 'timeout');
@@ -1723,6 +1726,21 @@ Deno.test('3.0 liquidity: no sell quote for an unlisted token still counts again
   assertEquals(liq(both('provider_failed')).score, 100);
   assertEquals([liq({ 'liquidity.slippage_10k_pct': ok(20, ref) }).score, liq({ 'liquidity.slippage_10k_pct': ok(19.9, ref) }).limit], [20, undefined]);
   assertEquals(liq({ 'liquidity.live_liquidity_usd': unknown('provider_failed') }).score, null);
+});
+
+Deno.test('3.0 quotes: "not tradable" is an answer, a broken or malformed request is a failure', () => {
+  const r = (status: number, detail: string) => quoteReason({ ok: false, reason: 'provider_failed', status, detail });
+  assertEquals(r(400, '{"error":"The token Bo9j is not tradable","errorCode":"TOKEN_NOT_TRADABLE"}'), 'no_data'); // LIBRA, live 2026-12-27
+  assertEquals(r(400, '{"code":4011,"message":"token not found"}'), 'no_data');
+  assertEquals([r(400, 'invalid amount'), r(500, 'token not found'), quoteReason({ ok: false, reason: 'rate_limited', status: 429 })], ['provider_failed', 'provider_failed', 'rate_limited']);
+});
+
+Deno.test('3.0 token class: CoinGecko down and a price near $1 gives no scores; far from $1 it is an ordinary token', () => {
+  const at = (cats: any, price: any) => { const rec = good3({ 'market.price_change_30d_pct': unknown('provider_failed') }); rec.token_class = classifyToken(cats, price); return scoreRecord(rec); };
+  const s = at(unknown('provider_failed'), ok(1.0002, ref));
+  assertEquals([s.overall, s.dimensions.security.score, s.overall_reason], [null, null, 'not enough data: could not check whether this is a stablecoin']);
+  assertEquals(at(unknown('timeout'), unknown('timeout')).overall, null);
+  assertEquals([at(unknown('provider_failed'), ok(12, ref)).overall, at(unknown('not_listed'), ok(1, ref)).overall], [100, 100]);
 });
 
 Deno.test('3.0 development and community: no public code is 0, GitHub down is not scored; X down is named and never a provider gap', () => {

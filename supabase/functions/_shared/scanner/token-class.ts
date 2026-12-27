@@ -3,7 +3,7 @@
 import { type Field, usable } from './field.ts';
 
 export type TokenClass = 'ordinary' | 'stablecoin' | 'yield_dollar' | 'wrapped' | 'bridged' | 'staked';
-export interface ClassFacts { class: TokenClass; label: string; note: string; categories: string[] }
+export interface ClassFacts { class: TokenClass; label: string; note: string; categories: string[]; unchecked?: boolean }
 
 const TEXT: Record<Exclude<TokenClass, 'ordinary'>, [string, string]> = {
   stablecoin: ['Stablecoin', 'Built to hold a fixed price. What matters is what backs it, so the five scores for ordinary tokens do not apply.'],
@@ -36,5 +36,8 @@ export function classifyToken(categories: Field<string[]> | undefined, price: Fi
   }
   if (/^wrapped\b/i.test(name ?? '')) return { class: 'wrapped', label: TEXT.wrapped[0], note: TEXT.wrapped[1], categories: cats };
   if (/\bbridged\b/i.test(name ?? '')) return { class: 'bridged', label: TEXT.bridged[0], note: TEXT.bridged[1], categories: cats };
-  return { class: 'ordinary', label: 'Token', note: '', categories: cats };
+  // CoinGecko down and a price near $1: it may be a stablecoin, so nothing is claimed either way (scoring.ts gives no scores).
+  const down = !!categories && !usable(categories) && /^(provider_failed|timeout|rate_limited|circuit_open|budget_exhausted)/.test(String(categories.reason));
+  const nearDollar = !price || !usable(price) || (price.value >= 0.9 && price.value <= 1.1);
+  return { class: 'ordinary', label: 'Token', note: '', categories: cats, ...(down && nearDollar ? { unchecked: true } : {}) };
 }

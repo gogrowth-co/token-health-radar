@@ -1,4 +1,6 @@
 // Who can move the market (scoring 3.0, Gabriel 2026-12-27).
+// Both shares use the same base. Until 2026-12-27 the wallets' share was taken of what no contract holds: Gnosis read "ten wallets hold
+// 78% of the supply that can trade" when they held 13%.
 //
 // Tradable supply = on-chain supply minus what is verifiably out of reach: burn addresses, known pools, known lock and vesting
 // programs, named exchanges. Contracts we cannot identify are NOT removed (unknown is never treated as safe), but they are not
@@ -9,7 +11,7 @@ import type { Holder } from './holders.ts';
 export interface ControlFacts {
   excluded_pct: Field<number>; // share of on-chain supply verifiably not tradable
   top10_tradable_pct: Field<number>; // ten largest remaining holders, share of tradable supply
-  wallets_top10_tradable_pct: Field<number>; // ordinary wallets among them, share of supply not held by any contract
+  wallets_top10_tradable_pct: Field<number>; // ordinary wallets among them, share of the same tradable supply
   wallet_top1_tradable_pct: Field<number>;
 }
 
@@ -30,18 +32,16 @@ export function buildControl(holders: Field<Holder[]> | undefined): ControlFacts
   if (list.length < 10) return none('no_data', `the source lists only ${list.length} holders`, holders.sources);
   const sum = (hs: Holder[]) => hs.reduce((a, h) => a + h.pct, 0);
   const excluded = sum(list.filter(isExcluded));
-  const contracts = sum(list.filter((h) => !isExcluded(h) && !isWallet(h)));
   const listed = sum(list);
   if (listed > 100.5) return none('failed_plausibility', `listed balances add up to ${r1(listed)}% of supply`, holders.sources);
   const src = holders.sources;
   const opt = (detail: string) => ({ unit: 'pct', confidence: 'medium' as const, detail });
   const tradable = 100 - excluded;
-  const float = tradable - contracts;
   const rest = list.filter((h) => !isExcluded(h));
   const wallets = list.slice(0, 20).filter(isWallet); // below rank 20 nobody checked whether a holder is a contract
   // Under 1% left there is no market to measure a share of.
   const top10 = tradable >= 1 ? ok(Math.min(100, r1((100 * sum(rest.slice(0, 10))) / tradable)), src, opt(`of the ${r1(tradable)}% of supply not in burn addresses, known pools, locks or exchanges`)) : unknown<number>('no_data', 'almost all supply is burned, locked or in pools', src, { unit: 'pct' });
-  const w10 = float >= 1 ? ok(Math.min(100, r1((100 * sum(wallets.slice(0, 10))) / float)), src, opt(`${wallets.slice(0, 10).length} ordinary wallets, of the ${r1(float)}% of supply no contract holds`)) : unknown<number>('no_data', 'almost all supply is held by contracts', src, { unit: 'pct' });
-  const w1 = float >= 1 ? ok(Math.min(100, r1((100 * (wallets[0]?.pct ?? 0)) / float)), src, opt('the largest ordinary wallet')) : w10;
+  const w10 = tradable >= 1 ? ok(Math.min(100, r1((100 * sum(wallets.slice(0, 10))) / tradable)), src, opt(`${wallets.slice(0, 10).length} ordinary wallets, of the ${r1(tradable)}% of supply that can trade`)) : unknown<number>('no_data', 'almost all supply is burned, locked or in pools', src, { unit: 'pct' });
+  const w1 = tradable >= 1 ? ok(Math.min(100, r1((100 * (wallets[0]?.pct ?? 0)) / tradable)), src, opt('the largest ordinary wallet')) : w10;
   return { excluded_pct: ok(r1(excluded), src, opt('burn addresses, known pools, locks, bridges and named exchanges among the listed holders')), top10_tradable_pct: top10, wallets_top10_tradable_pct: w10, wallet_top1_tradable_pct: w1 };
 }
