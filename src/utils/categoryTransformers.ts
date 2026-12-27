@@ -35,6 +35,7 @@ export interface CategoryFeature {
 
 export interface SecurityData {
   token_address: string;
+  chain_id?: string | null;
   ownership_renounced: boolean | null;
   can_mint: boolean | null;
   honeypot_detected: boolean | null;
@@ -181,8 +182,9 @@ export const transformSecurityData = (data: SecurityData | null): CategoryFeatur
   const features: CategoryFeature[] = [];
 
   // 1. CONTRACT VERIFICATION (Most important - can't audit unverified code)
+  // Solana tokens share one token program, so there is no per-token source code to verify: no row instead of "Unknown".
   const contractVerified = safeBooleanAccess(data, 'contract_verified');
-  features.push({
+  if (data.chain_id !== 'solana') features.push({
     icon: Shield,
     title: "Contract Verified",
     description: contractVerified === null
@@ -214,9 +216,9 @@ export const transformSecurityData = (data: SecurityData | null): CategoryFeatur
     icon: Shield,
     title: "Ownership Renounced",
     description: ownershipRenounced === null
-      ? "Ownership status unknown - control level unclear"
+      ? "We could not confirm who controls this contract - it may use admin roles"
       : ownershipRenounced
-        ? "Ownership renounced - contract cannot be modified (more secure)"
+        ? "No one owns this contract - ownership was given up, or it never had an owner"
         : "Owner can still modify contract - requires trust in team",
     badgeLabel: getSecurityBadgeLabel(ownershipRenounced),
     badgeVariant: getSecurityBadgeVariant(ownershipRenounced, true)
@@ -242,7 +244,7 @@ export const transformSecurityData = (data: SecurityData | null): CategoryFeatur
     icon: Activity,
     title: "Freeze Authority",
     description: freezeAuthority === null
-      ? "Freeze authority status unknown - transfer control unclear"
+      ? "We could not confirm whether transfers can be paused"
       : freezeAuthority
         ? "Contract can freeze transfers - owner has significant control"
         : "No freeze authority - transfers cannot be blocked",
@@ -496,7 +498,9 @@ export const transformTokenomicsData = (data: TokenomicsData | null, tokenDataCa
 
     const description = giniCoefficient > 0
       ? `Supply is ${distributionText} among ${topHoldersCount || 'top'} holders (Gini coefficient: ${giniCoefficient.toFixed(2)})`
-      : "How well tokens are distributed among holders - lower concentration is better";
+      : concentrationLevel(concentrationRisk) === null && concentrationRisk !== "Unknown"
+        ? concentrationRisk
+        : "How well tokens are distributed among holders - lower concentration is better";
 
     metrics.push({
       icon: Users,
@@ -504,9 +508,7 @@ export const transformTokenomicsData = (data: TokenomicsData | null, tokenDataCa
       description,
       badgeLabel: distributionScore !== "Unknown"
         ? distributionScore
-        : concentrationRisk !== "Unknown"
-          ? `${concentrationRisk} Risk`
-          : "Unknown",
+        : concentrationBadge(concentrationRisk),
       badgeVariant: getDistributionVariant(distributionScore, concentrationRisk)
     });
   }
@@ -597,11 +599,24 @@ export const transformTokenomicsData = (data: TokenomicsData | null, tokenDataCa
       description: giniCoefficient > 0
         ? `Supply distribution among ${topHoldersCount || 'top'} holders (Gini: ${giniCoefficient.toFixed(2)})`
         : "How well distributed the token supply is among holders",
-      badgeLabel: distributionScore !== "Unknown" ? distributionScore : concentrationRisk !== "Unknown" ? `${concentrationRisk} Risk` : "Unknown",
+      badgeLabel: distributionScore !== "Unknown" ? distributionScore : concentrationBadge(concentrationRisk),
       badgeVariant: getDistributionVariant(distributionScore, concentrationRisk)
     }
   ];
 };
+
+// holder_concentration_risk is a level on old scans ("High") and a sentence on current ones ("Top 10 hold 71.4% of ...").
+const LEVELS = ["Low", "Medium", "High", "Very High"];
+const concentrationLevel = (text: string): string | null => (LEVELS.includes(text) ? text : null);
+const concentrationPct = (text: string): number | null => {
+  const adjusted = text.match(/([\d.]+)% excluding/) ?? text.match(/^Top 10 hold ([\d.]+)%/);
+  return adjusted ? Number(adjusted[1]) : null;
+};
+function concentrationBadge(text: string): string {
+  if (concentrationLevel(text)) return `${text} Risk`;
+  const pct = concentrationPct(text);
+  return pct === null ? "Unknown" : `Top 10: ${pct.toFixed(0)}%`;
+}
 
 // Helper function to determine distribution badge variant
 function getDistributionVariant(distributionScore: string, concentrationRisk: string): "gray" | "blue" | "green" | "red" | "orange" | "yellow" {
@@ -615,6 +630,10 @@ function getDistributionVariant(distributionScore: string, concentrationRisk: st
     }
   }
   
+  // same bands as the top-10 points in scanner/scoring.ts
+  const pct = concentrationPct(concentrationRisk);
+  if (pct !== null) return pct >= 70 ? "red" : pct >= 50 ? "orange" : pct >= 35 ? "yellow" : "green";
+
   if (concentrationRisk !== "Unknown") {
     switch (concentrationRisk) {
       case "Low": return "green";

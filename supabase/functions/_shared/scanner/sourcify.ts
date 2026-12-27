@@ -23,7 +23,14 @@ export interface SourcifyCapabilities {
   mint: Field<boolean>;
   pause: Field<boolean>;
   blacklist: Field<boolean>;
+  verified: Field<boolean>; // true = the source of the deployed code (and of every implementation) is published; never false here: other explorers exist
+  owner_functions: Field<boolean>; // false = the verified code lists only standard token functions, so there is nothing an owner could call
 }
+
+// State-changing functions every holder may call on their own tokens. Anything outside this list may be an owner's power.
+const STANDARD = /^(transfer|transferFrom|approve|increaseAllowance|decreaseAllowance|increaseApproval|decreaseApproval|permit|burn|burnFrom|delegate|delegateBySig|approveAndCall|transferAndCall|transferFromAndCall)$/;
+export const nonStandardFunctions = (abi: AbiItem[]): string[] =>
+  [...new Set(abi.filter((x) => x?.type === 'function' && x.stateMutability !== 'view' && x.stateMutability !== 'pure' && !STANDARD.test(x.name ?? '')).map((x) => x.name ?? '(unnamed)'))];
 
 export function matchingFunctions(abi: AbiItem[], re: RegExp): string[] {
   return [...new Set(abi.filter((x) => x?.type === 'function' && typeof x.name === 'string' && x.stateMutability !== 'view' && x.stateMutability !== 'pure' && re.test(x.name) && !REDUCES.test(x.name) && !/^unpause$/i.test(x.name)).map((x) => x.name as string))];
@@ -64,9 +71,9 @@ async function fetchVerified(ctx: ScanContext, chainId: string, address: string)
  *        Sourcify's proxy resolution, otherwise a delegation exists that the ABI check would not see.
  */
 export async function sourcifyCapabilities(ctx: ScanContext, chainId: string, address: string, ourImplementations: string[], localInspectionProblems: string[] = []): Promise<SourcifyCapabilities> {
-  const none = (reason: any, detail: string, refs: SourceRef[] = []): SourcifyCapabilities => {
+  const none = (reason: any, detail: string, refs: SourceRef[] = [], verified?: Field<boolean>): SourcifyCapabilities => {
     const f = unknown<boolean>(reason, detail, refs, { unit: 'bool' });
-    return { mint: f, pause: f, blacklist: f };
+    return { mint: f, pause: f, blacklist: f, verified: verified ?? f, owner_functions: f };
   };
   // If our own read of the code could not follow every delegation (failed slot read, unrecognised proxy...), an ABI
   // list cannot establish what is reachable: unknown, never absent (Codex round 4, finding 3).
@@ -75,6 +82,7 @@ export async function sourcifyCapabilities(ctx: ScanContext, chainId: string, ad
   if (!main.ok) return none(main.reason, `Sourcify: ${main.detail}`, [main.ref]);
 
   const refs: SourceRef[] = [main.ref];
+  const published = () => ok(true, refs, { unit: 'bool', confidence: 'high', detail: `source published and matched to the deployed code (Sourcify, ${main.match})` });
   const abis: Array<{ label: string; abi: AbiItem[] }> = [];
   const implAddrs = new Set(main.implementations);
   // Every delegation our own chain reads found must be one Sourcify resolved too.
@@ -96,7 +104,7 @@ export async function sourcifyCapabilities(ctx: ScanContext, chainId: string, ad
     abis.push({ label: 'proxy', abi: main.abi }); // the proxy's OWN functions count too (a pause on the proxy itself)
   } else {
     // A plain token whose ABI has a fallback() could still delegate somewhere Sourcify did not resolve.
-    if (main.abi.some((x) => x?.type === 'fallback')) return none('no_data', 'Sourcify: contract has a fallback() that may delegate and no proxy was resolved', refs);
+    if (main.abi.some((x) => x?.type === 'fallback')) return none('no_data', 'Sourcify: contract has a fallback() that may delegate and no proxy was resolved', refs, published());
     abis.push({ label: 'contract', abi: main.abi });
   }
 
@@ -108,5 +116,9 @@ export async function sourcifyCapabilities(ctx: ScanContext, chainId: string, ad
       ? ok(true, allRefs, { unit: 'bool', confidence: 'high', detail: `verified source (Sourcify) lists ${what} function(s): ${hits.join(', ')}` })
       : ok(false, allRefs, { unit: 'bool', confidence: 'high', detail: `verified source (Sourcify, ${main.match}) of ${abis.map((a) => a.label).join(' + ')} has no ${what} function` });
   };
-  return { mint: build(MINT, 'mint'), pause: build(PAUSE, 'pause'), blacklist: build(BLACKLIST, 'blacklist') };
+  const extra = abis.flatMap((a) => nonStandardFunctions(a.abi));
+  const owner_functions: Field<boolean> = extra.length
+    ? unknown('no_data', `verified source has functions beyond the token standard (${extra.slice(0, 8).join(', ')}); who may call them is not read`, refs, { unit: 'bool' })
+    : ok(false, refs, { unit: 'bool', confidence: 'high', detail: `verified source (Sourcify, ${main.match}) lists only standard token functions` });
+  return { mint: build(MINT, 'mint'), pause: build(PAUSE, 'pause'), blacklist: build(BLACKLIST, 'blacklist'), verified: published(), owner_functions };
 }

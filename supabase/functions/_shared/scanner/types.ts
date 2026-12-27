@@ -20,6 +20,8 @@ export interface ChainFacts extends ConcentrationFields {
   honeypot: Field<boolean>;
   upgradeable_proxy: Field<boolean>;
   owner_address: Field<string>;
+  source_verified: Field<boolean>; // EVM: contract source published (Sourcify or GoPlus). Shown on the page, not scored
+  owner_functions: Field<boolean>; // EVM: false = verified code with only standard token functions (no owner to renounce). Shown, not scored
   pausable: Field<boolean>;
   blacklist: Field<boolean>;
   liquidity_locked_pct: Field<number>;

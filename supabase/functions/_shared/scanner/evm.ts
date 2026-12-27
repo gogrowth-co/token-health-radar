@@ -250,7 +250,7 @@ export const evmAdapter: ChainAdapter = {
     // ---- GoPlus
     const gp = await ctx.fetchJson('goplus', `https://api.gopluslabs.io/api/v1/token_security/${chain.goplus}?contract_addresses=${a}`, { headers: await goplusAuth(ctx), retries: 2 });
     const g = gp.ok && gp.data?.code === 1 ? gp.data.result?.[a] : null;
-    const gpRef: SourceRef = { ...gp.ref, raw_excerpt: g ? { is_proxy: g.is_proxy, is_mintable: g.is_mintable, transfer_pausable: g.transfer_pausable, is_blacklisted: g.is_blacklisted, owner_address: g.owner_address, buy_tax: g.buy_tax, sell_tax: g.sell_tax, transfer_tax: g.transfer_tax, is_honeypot: g.is_honeypot, holder_count: g.holder_count } : { code: gp.ok ? gp.data?.code : undefined } };
+    const gpRef: SourceRef = { ...gp.ref, raw_excerpt: g ? { is_proxy: g.is_proxy, is_mintable: g.is_mintable, transfer_pausable: g.transfer_pausable, is_blacklisted: g.is_blacklisted, owner_address: g.owner_address, is_open_source: g.is_open_source, hidden_owner: g.hidden_owner, can_take_back_ownership: g.can_take_back_ownership, buy_tax: g.buy_tax, sell_tax: g.sell_tax, transfer_tax: g.transfer_tax, is_honeypot: g.is_honeypot, holder_count: g.holder_count } : { code: gp.ok ? gp.data?.code : undefined } };
     const gpMiss = (label: string, unit = 'bool') => unknown<any>(gp.ok ? (g ? 'no_data' : 'not_found') : gp.reason, `GoPlus: no ${label}`, [gpRef], { unit });
     const gpBool = (v: unknown, label: string): Field<boolean> => (v === '1' ? ok(true, gpRef, { unit: 'bool' }) : v === '0' ? ok(false, gpRef, { unit: 'bool' }) : gpMiss(label));
     const gpPct = (v: unknown, label: string): Field<number> => (typeof v === 'string' && v !== '' && Number.isFinite(Number(v)) ? ok(round(Number(v) * 100, 3), gpRef, { unit: 'pct' }) : gpMiss(label, 'pct'));
@@ -414,6 +414,10 @@ export const evmAdapter: ChainAdapter = {
       honeypot: honeypotAnswer(gpBool(g?.is_honeypot, 'is_honeypot'), hpFlag, hpSold),
       upgradeable_proxy: crossCheckBool(proxyOnchain, gpBool(g?.is_proxy, 'is_proxy'), 'upgradeable proxy'),
       owner_address: crossCheckOwner(ownerOnchain, g?.owner_address, gpRef),
+      source_verified: sourceVerified(sfCaps.verified, gpBool(g?.is_open_source, 'is_open_source')),
+      owner_functions: g?.hidden_owner === '1' || g?.can_take_back_ownership === '1'
+        ? unknown('sources_disagree', 'GoPlus reports a hidden owner or a way to take ownership back', [gpRef, ...sfCaps.owner_functions.sources], { unit: 'bool' })
+        : sfCaps.owner_functions,
       pausable: withSourcify(selField(SEL.pause, 'pause'), gpBool(g?.transfer_pausable, 'transfer_pausable'), sfCaps.pause, 'pause'),
       blacklist: withSourcify(selField(SEL.blacklist, 'blacklist'), gpBool(g?.is_blacklisted, 'is_blacklisted'), sfCaps.blacklist, 'blacklist'),
       ...conc,
@@ -451,6 +455,30 @@ function crossCheckOwner(onchain: Field<string>, gpOwner: unknown, gpRef: Source
 export function isRenounced(owner: Field<string>): boolean | null {
   if (!usable(owner)) return null;
   return DEAD.has(owner.value);
+}
+
+/**
+ * Published anywhere = published, so one "yes" settles it. Sourcify not having a contract is not a "no" (it may be verified on
+ * the chain's explorer); only GoPlus's explicit "0" says the source is not public.
+ */
+export function sourceVerified(sf: Field<boolean>, gp: Field<boolean>): Field<boolean> {
+  const sources = [...sf.sources, ...gp.sources];
+  const yes = [sf, gp].filter((f) => usable(f) && f.value === true);
+  if (yes.length) return { ...yes[0], corroborated: yes.length > 1, sources };
+  if (usable(gp)) return { ...gp, corroborated: false, sources };
+  return { ...sf, sources };
+}
+
+/**
+ * Nobody controls the contract: ownership was given up, or there never was an owner (no owner() to read, verified code with
+ * only standard token functions, not upgradeable). AWARE, 2026-12-27: read as "Unknown" although its code has no owner at all.
+ * A role-based or unverified contract stays null.
+ */
+export function hasNoOwner(c: Pick<ChainFacts, 'owner_address' | 'owner_functions' | 'upgradeable_proxy'>): boolean | null {
+  const renounced = isRenounced(c.owner_address);
+  if (renounced !== null) return renounced;
+  const ownerless = c.owner_address.status === 'unknown' && usable(c.owner_functions) && c.owner_functions.value === false && usable(c.upgradeable_proxy) && c.upgradeable_proxy.value === false;
+  return ownerless ? true : null;
 }/** Did honeypot.is's simulated sell go through? null: it could not simulate one. */
 export function testSaleWorked(d: any): boolean | null {
   const sim = d?.simulationSuccess ? d.simulationResult : null;

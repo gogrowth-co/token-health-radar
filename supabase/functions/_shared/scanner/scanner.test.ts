@@ -125,7 +125,7 @@ Deno.test('labels: conservative classification', () => {
 
 function fakeRecord(over: Partial<Record<string, any>> = {}): ScanRecord {
   const u = unknown<any>('no_data');
-  const chainKeys = ['decimals', 'total_supply_onchain', 'token_standard', 'mint_authority_active', 'freeze_authority_active', 'permanent_delegate', 'transfer_hook', 'transfer_tax_pct', 'buy_tax_pct', 'sell_tax_pct', 'honeypot', 'upgradeable_proxy', 'owner_address', 'pausable', 'blacklist', 'liquidity_locked_pct', 'creator_holding_pct', 'burned_supply', 'metadata_update_authority_active', 'holder_count', 'top1_pct', 'top5_pct', 'top10_pct', 'top20_pct', 'top10_excl_noncirculating_pct', 'noncirculating_labeled_pct', 'gini_coefficient', 'top_holders'];
+  const chainKeys = ['decimals', 'total_supply_onchain', 'token_standard', 'mint_authority_active', 'freeze_authority_active', 'permanent_delegate', 'transfer_hook', 'transfer_tax_pct', 'buy_tax_pct', 'sell_tax_pct', 'honeypot', 'upgradeable_proxy', 'owner_address', 'source_verified', 'owner_functions', 'pausable', 'blacklist', 'liquidity_locked_pct', 'creator_holding_pct', 'burned_supply', 'metadata_update_authority_active', 'holder_count', 'top1_pct', 'top5_pct', 'top10_pct', 'top20_pct', 'top10_excl_noncirculating_pct', 'noncirculating_labeled_pct', 'gini_coefficient', 'top_holders'];
   const marketKeys = ['coingecko_id', 'name', 'symbol', 'logo_url', 'links', 'categories', 'platform_count', 'canonical_address', 'price_usd', 'market_cap_usd', 'fdv_usd', 'volume_24h_usd', 'circulating_supply', 'total_supply_market', 'max_supply', 'watchlist_users', 'sentiment_votes_up_pct'];
   const rec: any = {
     schema_version: 1,
@@ -1602,4 +1602,65 @@ Deno.test('honeypot: a claim zeroes Security only with two sources, or one and a
   assert(alone.score! > 0 && !!alone.partial?.honeypot);
   assertEquals(sec(honeypotAnswer(A1(false), B1(false), true)).partial, undefined);
   assertEquals([testSaleWorked({ simulationSuccess: true, simulationResult: { sellTax: 0, sellGas: '1' } }), testSaleWorked({ simulationSuccess: true, simulationResult: { sellTax: 100, sellGas: '1' } }), testSaleWorked({ simulationSuccess: false })], [true, false, null]);
+});
+
+// ---- labels the page shows from the scan (2026-12-27): AWARE read 100 for Security with "Unknown" on three checks
+import { hasNoOwner, sourceVerified } from './evm.ts';
+import { holderWarning } from '../../../../src/utils/holderWarning.ts';
+
+const secRow = (over: Record<string, any>) => {
+  const rec = fakeRecord(over);
+  rec.chain_id = '0x38';
+  return buildRows(rec, scoreRecord(rec), null).token_security_cache as any;
+};
+
+Deno.test('labels: verified code with only standard functions and no owner() = no owner; anything less stays unknown', async () => {
+  stubFetch((url) => sfReply(url, [fn('transfer'), fn('approve'), fn('transferFrom'), fn('balanceOf', 'view')]));
+  let c;
+  try { c = await sourcifyCapabilities(new ScanContext(), '1', EVM_TOKEN, []); } finally { restore(); }
+  assertEquals([c.verified.value, c.owner_functions.value], [true, false]);
+  const noOwner = unknown<string>('no_data', 'contract exposes no owner()');
+  const base = { owner_address: noOwner, owner_functions: c.owner_functions, upgradeable_proxy: ok(false, ref) };
+  assertEquals(hasNoOwner(base), true);
+  assertEquals(hasNoOwner({ ...base, upgradeable_proxy: ok(true, ref) }), null);
+  assertEquals(hasNoOwner({ ...base, upgradeable_proxy: unknown<boolean>('no_data') }), null);
+  assertEquals(hasNoOwner({ ...base, owner_address: { ...ok('0x1111111111111111111111111111111111111111', ref), status: 'disputed' } as any }), null);
+  assertEquals(hasNoOwner({ ...base, owner_address: ok('0x1111111111111111111111111111111111111111', ref) }), false);
+  assertEquals(hasNoOwner({ ...base, owner_address: ok('0x000000000000000000000000000000000000dead', ref) }), true);
+  stubFetch((url) => sfReply(url, [fn('transfer'), fn('grantRole')]));
+  try { c = await sourcifyCapabilities(new ScanContext(), '1', EVM_TOKEN, []); } finally { restore(); }
+  assertEquals([c.owner_functions.status, hasNoOwner({ ...base, owner_functions: c.owner_functions })], ['unknown', null]);
+});
+
+Deno.test('labels: contract verified comes from either source; missing on Sourcify is not "unverified"; an unverified implementation is not verified', async () => {
+  const t = ok(true, ref), f = ok(false, ref), u = unknown<boolean>('not_found');
+  assertEquals(sourceVerified(t, f).value, true);
+  assertEquals([sourceVerified(u, t).value, sourceVerified(t, t).corroborated], [true, true]);
+  assertEquals(sourceVerified(u, f).value, false);
+  assertEquals(sourceVerified(u, unknown<boolean>('provider_failed')).status, 'unknown');
+  stubFetch((url) => (url.includes(`/${EVM_IMPL}`) ? { status: 404, text: '{}' } : sfReply(url, [fn('upgradeTo')], { impls: [EVM_IMPL] })));
+  try { assertEquals((await sourcifyCapabilities(new ScanContext(), '1', EVM_TOKEN, [EVM_IMPL])).verified.status, 'unknown'); } finally { restore(); }
+});
+
+Deno.test('labels: the stored row carries verification, pause and ownership, and writes null over an old value when nothing answered', () => {
+  const row = secRow({ 'chain.source_verified': ok(true, ref), 'chain.pausable': ok(false, ref), 'chain.owner_functions': ok(false, ref), 'chain.upgradeable_proxy': ok(false, ref) });
+  assertEquals([row.contract_verified, row.freeze_authority, row.ownership_renounced], [true, false, true]);
+  const empty = secRow({});
+  assertEquals([empty.contract_verified, empty.freeze_authority, empty.ownership_renounced], [null, null, null]);
+});
+
+Deno.test('labels: the two shown-only facts never move a score', () => {
+  const over = { 'chain.honeypot': ok(false, ref), 'chain.upgradeable_proxy': ok(false, ref) };
+  const a = fakeRecord(over); a.chain_id = '0x38';
+  const b = fakeRecord({ ...over, 'chain.source_verified': ok(true, ref), 'chain.owner_functions': ok(false, ref) }); b.chain_id = '0x38';
+  assertEquals(scoreRecord(a), scoreRecord(b));
+});
+
+Deno.test('holder warning: fires from 70%, softer when no wallet could be identified, silent for CAKE (97% raw, 57% without exchanges)', () => {
+  assertEquals(holderWarning(71.41, 71.41)?.tone, 'warning');
+  assertEquals(holderWarning(71.41, 71.41)?.title, '10 wallets hold 71% of this token');
+  assertEquals(holderWarning(97.4, 56.6), null);
+  assertEquals(holderWarning(99.8, null)?.tone, 'notice');
+  assertEquals(holderWarning(99.9, null)?.title, 'The 10 largest wallets hold over 99% of this token');
+  assertEquals([holderWarning(69.9, null), holderWarning(null, null), holderWarning(undefined, undefined)], [null, null, null]);
 });
