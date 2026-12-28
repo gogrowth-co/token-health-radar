@@ -19,6 +19,8 @@ import { renderTokenPage as buildTokenPage } from "./tokenPage/page.ts";
 export const SITE_URL = "https://tokenhealthscan.com";
 export const SITE_NAME = "Token Health Scan";
 export const TWITTER_HANDLE = "@tokenhealthscan";
+/** The company logo search engines read (the pulse mark, 512 px, public/logo-512.png). Not the sharing picture. */
+export const BRAND_LOGO = `${SITE_URL}/logo-512.png`;
 export const DEFAULT_OG_IMAGE =
   "https://storage.googleapis.com/gpt-engineer-file-uploads/vPREpio8p8h1iruSSNkQMQeWPo62/social-images/social-1757447352992-tokenhealthscan%20web%20image3.png";
 
@@ -311,7 +313,7 @@ const STATIC_DEFS: Record<StaticKey, { title: string; description: string; h1: s
         "@type": "Organization",
         name: SITE_NAME,
         url: SITE_URL,
-        logo: DEFAULT_OG_IMAGE,
+        logo: BRAND_LOGO,
         sameAs: [`https://x.com/${TWITTER_HANDLE.replace("@", "")}`],
       },
     ],
@@ -388,7 +390,7 @@ const STATIC_DEFS: Record<StaticKey, { title: string; description: string; h1: s
         "@type": "Article",
         headline: "How to Read a Token Health Scan",
         author: { "@type": "Organization", name: SITE_NAME },
-        publisher: { "@type": "Organization", name: SITE_NAME, logo: { "@type": "ImageObject", url: DEFAULT_OG_IMAGE } },
+        publisher: { "@type": "Organization", name: SITE_NAME, logo: { "@type": "ImageObject", url: BRAND_LOGO } },
         mainEntityOfPage: `${SITE_URL}/token-scan-guide`,
       },
     ],
