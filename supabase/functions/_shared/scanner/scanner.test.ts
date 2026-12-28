@@ -1762,6 +1762,11 @@ Deno.test('3.0 development and community: no public code is 0, GitHub down is no
   const down = unknown<any>('rate_limited');
   rec.social!.team = { owner: down, people_90d: down, weeks_active_13: down, commits_90d: down, bot_commits_90d: down, active_repos_90d: down };
   assertEquals(scoreRecord(rec).dimensions.development.score, null);
+  const wall = unknown<any>('blocked', "no code link found, and the project's website blocks automated reads");
+  rec.social!.team = { owner: wall, people_90d: wall, weeks_active_13: wall, commits_90d: wall, bot_commits_90d: wall, active_repos_90d: wall };
+  const dev = scoreRecord(rec).dimensions.development; // KAITO: not a zero, and not a failure to retry every hour
+  assertEquals([dev.score, dev.reason, dev.inputs_excluded.people_90d, scoreRecord(rec).overall !== null], [null, 'website blocks automated reads', 'blocked', true]);
+  rec.social!.team = { owner: down, people_90d: down, weeks_active_13: down, commits_90d: down, bot_commits_90d: down, active_repos_90d: down };
   rec.social!.community.x_people_per_day = unknown('x_unavailable' as any);
   const c = scoreRecord(rec).dimensions.community;
   assertEquals([c.score, c.inputs_excluded.x_people_per_day, c.partial?.x_people_per_day.why], [100, 'x_unavailable', 'X was not read']);
@@ -1945,4 +1950,13 @@ Deno.test('3.0 second look: burned supply is not "not circulating" (Ocean), the 
   stubFetch((url) => url.includes('coingecko') ? { json: { id: 'x', symbol: 'x', name: 'X', market_data: { current_price: { usd: 0.0155 }, total_volume: { usd: 0 }, circulating_supply: 100, total_supply: 200 } } } : { status: 500, json: {} });
   try { const m = await fetchMarketData(new ScanContext(), 'ethereum', '0x1', '0x1', '0x1'); assertEquals([m.volume_24h_usd.status, m.volume_24h_usd.value], ['ok', 0]); } finally { restore(); }
   assert(failedIssuer('terrausd-wormhole', '0x1', '0x0'));
+});
+
+Deno.test('http: a website that blocks bots keeps answering "blocked", it never opens the breaker (KAITO)', async () => {
+  stubFetch(() => ({ status: 403, text: 'forbidden' } as any));
+  try {
+    const ctx = new ScanContext(); const seen: string[] = [];
+    for (let i = 0; i < 5; i++) seen.push((await ctx.fetchJson('website:wall.example', 'https://wall.example/', { asText: true, retries: 0 }) as any).reason as string);
+    assertEquals(seen, ['blocked', 'blocked', 'blocked', 'blocked', 'blocked']);
+  } finally { restore(); }
 });

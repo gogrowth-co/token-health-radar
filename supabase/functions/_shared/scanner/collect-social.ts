@@ -50,7 +50,8 @@ export async function collectSocial(ctx: ScanContext, rec: ScanRecord, opts: { o
     bestCommunity(ctx, search, 'telegram'),
     bestCommunity(ctx, search, 'discord'),
     bestGithub(ctx, code, search),
-    collectTeam(ctx, team_urls, now, search.unread.find((u) => /^(provider_failed|timeout|rate_limited|circuit_open|blocked)$/.test(String(u.reason)))?.source ?? null),
+    collectTeam(ctx, team_urls, now, search.unread.find((u) => /^(provider_failed|timeout|rate_limited|circuit_open)$/.test(String(u.reason)))?.source ?? null,
+      search.unread.find((u) => String(u.reason) === 'blocked')?.source ?? null),
     ordinary ? priorOf('x_people_per_day').then((p) => xPeoplePerDay(ctx, symbol, p, now)) : Promise.resolve(undefined),
   ]);
   // the links the scan actually used, with every source it read; only live links, dead ones are named in the community fields
