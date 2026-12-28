@@ -15,8 +15,9 @@ export interface ControlFacts {
   wallets_top10_tradable_pct: Field<number>; // ordinary wallets among them, share of the same base
   wallet_top1_tradable_pct: Field<number>;
   unidentified?: { top1: boolean; top10: boolean }; // nobody says whose wallet it is: it may be an exchange missing from our lists
-  // Safe multisigs among the counted wallets: a treasury with named signers is not a lone whale (scoring.ts decides what that is worth)
-  multisig?: { top1: boolean; top10_pct: number; amount_top1: number; amount_top10: number };
+  // Publicly named project treasuries among the counted wallets (evm.ts TREASURIES, checked by hand). An unnamed multisig is NOT one:
+  // one person can hold both keys of a 2-signer Safe (tokenomist, second look).
+  treasury?: { top1: boolean; top10_pct: number; amount_top1: number; amount_top10: number };
   issuer_exchange?: string | null; // the largest wallet belongs to the exchange that issued this token (LEO, NEXO)
 }
 
@@ -24,8 +25,8 @@ const OUT = new Set(['burn', 'dex_pool', 'lock_or_vesting', 'bridge', 'bonding_c
 export const isExcluded = (h: Holder): boolean => OUT.has(h.category) && h.category_confidence === 'high';
 // An ordinary wallet: not a contract, and nothing (not even a weak label) says it is an exchange, a pool, a lock or a burn address.
 export const isWallet = (h: Holder): boolean => (h.category === 'unknown' || h.category === 'project_controlled') && !isExcluded(h);
-// two signers or more: a Safe with one signer is one key
-const isMultisig = (h: Holder): boolean => h.category === 'project_controlled' && Number((h.label ?? '').match(/^multisig wallet \((\d+) signature/)?.[1] ?? 0) >= 2;
+const isTreasury = (h: Holder): boolean => h.label_source === 'treasury_list';
+const isExchange = (h: Holder): boolean => h.category === 'cex' && h.category_confidence === 'high';
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
@@ -48,21 +49,22 @@ export function buildControl(holders: Field<Holder[]> | undefined): ControlFacts
   const src = holders.sources;
   const opt = (detail: string) => ({ unit: 'pct', confidence: 'medium' as const, detail });
   const base = 100 - excluded;
-  const rest = list.filter((h) => !out(h));
+  // exchanges stay in the base (customers can sell) but are not among "the ten largest holders": an exchange wallet is thousands of people
+  const rest = list.filter((h) => !out(h) && !isExchange(h));
   const wallets = list.slice(0, 20).filter((h) => isWallet(h) && !out(h)).slice(0, 10); // below rank 20 nobody checked whether a holder is a contract
   const none1 = unknown<number>('no_data', 'almost all supply is burned, locked or in pools', src, { unit: 'pct' });
   // Under 1% left there is no market to measure a share of.
   if (base < 1) return { excluded_pct: ok(r1(excluded), src, opt('burn addresses, known pools, locks and bridges among the listed holders')), top10_tradable_pct: none1, wallets_top10_tradable_pct: none1, wallet_top1_tradable_pct: none1 };
   const share = (hs: Holder[]) => Math.min(100, r1((100 * sum(hs)) / base));
   const of = `of the ${r1(base)}% of supply on this network not burned or in known pools, locks and bridges`;
-  const ms = wallets.filter(isMultisig);
+  const ms = wallets.filter(isTreasury);
   return {
     excluded_pct: ok(r1(excluded), src, opt('burn addresses, known pools, locks and bridges among the listed holders')),
     top10_tradable_pct: ok(share(rest.slice(0, 10)), src, opt(of)),
     wallets_top10_tradable_pct: ok(share(wallets), src, opt(`${wallets.length} ordinary wallets, ${of}`)),
     wallet_top1_tradable_pct: ok(share(wallets.slice(0, 1)), src, opt('the largest ordinary wallet')),
     unidentified: { top1: wallets[0]?.category === 'unknown', top10: wallets.some((h) => h.category === 'unknown') },
-    multisig: { top1: !!wallets[0] && isMultisig(wallets[0]), top10_pct: share(ms), amount_top1: wallets[0] && isMultisig(wallets[0]) ? wallets[0].amount : 0, amount_top10: ms.reduce((a, h) => a + h.amount, 0) },
+    treasury: { top1: !!wallets[0] && isTreasury(wallets[0]), top10_pct: share(ms), amount_top1: wallets[0] && isTreasury(wallets[0]) ? wallets[0].amount : 0, amount_top10: ms.reduce((a, h) => a + h.amount, 0) },
     issuer_exchange: wallets[0]?.label_source === 'issuer_exchange' ? String(wallets[0].label ?? '').split(',')[0] : null,
   };
 }

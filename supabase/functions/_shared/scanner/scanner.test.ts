@@ -1609,7 +1609,7 @@ Deno.test('holder warning: fires from 70%, softer when no wallet could be identi
 // ---- scoring 3.0 (approved by Gabriel 2026-12-27, docs/scoring-3.md)
 import { buildControl } from './control.ts';
 import { classifyToken } from './token-class.ts';
-import { cautiousSupply, fewWallets, WEIGHTS } from './scoring.ts';
+import { cautiousSupply, fewWallets, unlock90, WEIGHTS } from './scoring.ts';
 import { quoteReason } from './solana.ts';
 import { exchangeOf } from './exchange-wallets.ts';
 import { FAILED_ISSUERS, failedIssuer, replacedBy } from './issuers.ts';
@@ -1861,7 +1861,7 @@ Deno.test('3.0 review fixes: a price fall is read, a disputed total is cautious,
 });
 
 // ---- After the triple check (tokenomist + code review, 2026-12-27)
-const safe = (pct: number, amount = pct) => ({ ...hold(pct, 'project_controlled', 'medium', 'multisig wallet (3 signatures needed)'), amount });
+const safe = (pct: number, amount = pct) => ({ ...hold(pct, 'project_controlled', 'high', 'Ondo Finance treasury'), amount, label_source: 'treasury_list' });
 const lim = (rec: any) => scoreRecord(rec).limits!.map((l) => [l.code, l.max]);
 
 Deno.test('3.0 copies: under 10% of the supply on the scanned contract is a label, not a score (ICP on Ethereum); 10 to 50% is scored with a note', () => {
@@ -1889,7 +1889,7 @@ Deno.test('3.0 unlocks: an incomplete schedule gives a minimum that can only cos
   assertEquals([nothingSeen.inputs_used.unlock_90d_min_pct_of_circ.points, tok({ 'unlocks.unlock_90d_amount': ok(1.2e8, ref) }).limits], [6, []] as any); // never more than a missing schedule; 24% is under the line
 });
 
-Deno.test('3.0 wallets: a treasury in multisigs that fits inside the non-circulating supply is held at 60, anything else at 40; exchanges stay in the base', () => {
+Deno.test('3.0 wallets: a publicly named treasury that fits inside the non-circulating supply is held at 60, anything else at 40; exchanges stay in the base', () => {
   const half = { 'market.circulating_supply': ok(3e8, [src('coingecko', 3e8), src('coinmarketcap', 3e8)], two3) }; // 70% of 1e9 does not circulate
   assertEquals(lim(good3(half, [safe(60, 6e8), ...many(12, 1)])), [['few_wallets', 60]]);
   assertEquals(scoreRecord(good3(half, [safe(60, 6e8), ...many(12, 1)])).dimensions.tokenomics.limit?.max, 40);
@@ -1904,8 +1904,13 @@ Deno.test('3.0 wallets: a treasury in multisigs that fits inside the non-circula
   const rec = good3({}, [{ ...hold(98, 'project_controlled', 'high', 'bitfinex, the exchange that issued this token'), label_source: 'issuer_exchange' }, ...many(12, 0.1)]);
   assertEquals(fewWallets(rec)!.text, 'The exchange that issued it holds 98% of the supply on this network');
   assert(issuerExchangeOf('0x1d48963dd8fada6ab5c2c7b92eba81ecc5030270', 'LINK') === null);
-  // one signer is one key, whatever the contract is called
-  assertEquals(lim(good3(half, [{ ...hold(60, 'project_controlled', 'medium', 'multisig wallet (1 signature needed)'), amount: 6e8 }, ...many(12, 1)])), [['few_wallets', 40]]);
+  // a multisig nobody names is not a treasury: one person can hold both keys (COAI, UPC)
+  assertEquals(lim(good3(half, [{ ...hold(60, 'project_controlled', 'medium', 'multisig wallet (3 signatures needed)'), amount: 6e8 }, ...many(12, 1)])), [['few_wallets', 40]]);
+  assertEquals(fewWallets(good3(half, [safe(60, 6e8), ...many(12, 1)]))!.text, "The project's named treasury holds 60% of the supply on this network. Market sites count these tokens as not circulating");
+  // burned tokens are not "idle supply" a whale can hide in: 1e9 total, 6e8 burned, 3e8 circulating leaves 1e8, not 7e8
+  assertEquals(lim(good3({ ...half, 'chain.burned_supply': ok(6e8, ref), 'chain.total_supply_onchain': ok(1e9, ref) }, [safe(60, 3e8), ...many(12, 1)])), [['few_wallets', 40]]);
+  // an exchange wallet is thousands of people: in the base, not among the ten largest holders (PEPE lost 5 points to it)
+  assertEquals(control([hold(30, 'cex', 'high'), ...many(19, 1)]).top10_tradable_pct.value, 10);
 });
 
 Deno.test('3.0 dead tokens and broken lists: volume alone decides "barely trades"; ten holders with 4% from one source is not a reading (MAGIC)', () => {
@@ -1922,4 +1927,22 @@ Deno.test('3.0 labels: a dollar coin worth cents with no currency named is not a
   const c = (cats: string[], name: string, price: number) => classifyToken(ok(cats, ref), ok(price, ref), name).class;
   assertEquals([c(['Stablecoins', 'Algorithmic Stablecoin'], 'Basis Cash', 0.0008), c(['Stablecoins', 'JPY Stablecoin'], 'GYEN', 0.0065), c(['Stablecoins'], 'Some Dollar', 1)], ['ordinary', 'stablecoin', 'stablecoin']);
   assert(failedIssuer('luna-wormhole', '0x1', '0x0') && failedIssuer('wrapped-terra', '0x1', '0x0'));
+});
+
+Deno.test('3.0 second look: burned supply is not "not circulating" (Ocean), the unlock share uses the largest base (ZRO, KAITO), a lost supply source earns nothing, zero volume is a zero (Neutrino)', async () => {
+  // Ocean: 1.41B on chain, 1.142B at burn addresses, 242M circulating. One source reports the raw total, one the net total.
+  const ocean = good3({ 'chain.total_supply_onchain': ok(1.41e9, ref), 'chain.burned_supply': ok(1.142e9, ref), 'market.max_supply': unknown('no_data'),
+    'market.total_supply_market': { status: 'disputed', value: null, reason: 'sources_disagree', sources: [src('coingecko', 2.68e8), src('coinmarketcap', 1.41e9)] } as any,
+    'market.circulating_supply': ok(2.42e8, [src('coingecko', 2.42e8), src('coinmarketcap', 2.42e8)], two3) });
+  assertEquals(scoreRecord(ocean).dimensions.tokenomics.inputs_used.circulating_ratio.value, 0.903);
+  ocean.market.platform_count = ok(3, ref) as any;
+  assertEquals(classInputs(ocean).networkShare, 1); // and its main contract is not a "copy" for having burned 81%
+  const un = (over: Record<string, any>) => unlock90(good3({ 'unlocks.unlock_90d_amount': ok(1e8, ref, { bound: 'lower' }), ...over }) as any)!.pct;
+  const split = { status: 'disputed', value: null, reason: 'sources_disagree', sources: [src('coingecko', 9e8), src('coinmarketcap', 1.15e9)] } as any;
+  assertEquals([un({}), un({ 'market.circulating_supply': split }), un({ 'market.circulating_supply': ok(2.4e8, ref), 'unlocks.unlocked_to_date': ok(5.3e8, ref) })], [10, 8.7, 18.87]);
+  const lost = scoreRecord(good3({ 'market.circulating_supply': ok(1e9, ref, { lost: 'rate_limited' } as any) })).dimensions.tokenomics;
+  assertEquals([lost.inputs_used.unlock_90d_pct_of_circ, /rate_limited/.test(lost.inputs_excluded.unlock_90d_pct_of_circ)], [undefined, true] as any);
+  stubFetch((url) => url.includes('coingecko') ? { json: { id: 'x', symbol: 'x', name: 'X', market_data: { current_price: { usd: 0.0155 }, total_volume: { usd: 0 }, circulating_supply: 100, total_supply: 200 } } } : { status: 500, json: {} });
+  try { const m = await fetchMarketData(new ScanContext(), 'ethereum', '0x1', '0x1', '0x1'); assertEquals([m.volume_24h_usd.status, m.volume_24h_usd.value], ['ok', 0]); } finally { restore(); }
+  assert(failedIssuer('terrausd-wormhole', '0x1', '0x0'));
 });

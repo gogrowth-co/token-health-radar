@@ -47,16 +47,20 @@ for POL, whose code anyone can read; there it costs its 10 points and no more).
 | Tokens unlocking in 90 days, share of circulating | 25 | none: 25; under 2%: 20; 5: 12; 10: 6; above: 0; no schedule found: 6; incomplete schedule: the lower of 6 and the band of the minimum |
 
 - The supply on this network leaves out burn addresses, known pools, known locks (voting locks checked by hand included) and bridges.
-  Contracts we cannot name stay in. Exchange balances stay in too (customers' tokens are the easiest to sell), but an exchange is never
-  one of the "few wallets". A holder with more tokens than exist (GT's old contract) holds retired tokens and leaves the supply.
-- Ten largest holders under 10% from a single source is a broken list (MAGIC): no score.
+  Contracts we cannot name stay in. Exchange balances stay in the supply too (customers' tokens are the easiest to sell), but an exchange
+  is never one of the ten largest holders nor one of the "few wallets".
+- Total supply is taken with burned tokens out (a market total equal to the raw on-chain supply still counts them: Ocean).
+- The unlock share divides by the largest circulating figure, and never by less than what the schedule itself says is unlocked.
+- When one supply source did not answer, "nearly everything circulates" earns nothing and the score is partial.
+- A holder list that cannot be complete by its own numbers (holders.ts holderListGap: MAGIC) gives no score.
 - A schedule with up to 1% of supply unscheduled counts as complete. A less complete one gives a minimum, shown as "At least X%".
 - When the supply sources disagree, the figure that scores lower is used and the score is `partial`, unless both land in the same band.
 - No supply figure, or no holder list: no score.
 - Limit 20: ten ordinary wallets hold 70% or more, or one holds 50% or more, of the supply on this network. A Safe multisig counts as a
   wallet. Other contracts never count: POL's two largest holders are contracts with 64%.
-- Treasury (Gabriel 2026-12-27): the limit is 40 here and 60 on the overall when most of that share sits in multisig wallets AND those
-  tokens fit inside the supply that does not circulate (total minus the highest circulating figure). Released tokens meet the unlock limit.
+- Treasury (Gabriel 2026-12-27): the limit is 40 here and 60 on the overall when most of that share sits in the project's publicly named
+  treasury (evm.ts TREASURIES, checked by hand: an unnamed multisig does not count) AND those tokens fit inside the supply that does not
+  circulate (total without burns, minus the highest circulating figure). Released tokens meet the unlock limit.
 
 ## Liquidity: can you sell, and what does it cost
 
@@ -115,8 +119,8 @@ Distance from the all-time high is not used: CRV, GRT and ICP are 96% or more be
 ## Tokens that get a label and no scores
 
 Stablecoins, yield-bearing dollars, wrapped, bridged and staked tokens (CoinGecko categories, checked against the name), plus:
-- **Copy on this network**: the scanned contract holds under 10% of the token's total supply by every supply source (ICP, OKB, BNB on
-  Ethereum). Between 10% and 50% the token is scored, with the note that the scores read this network only.
+- **Copy on this network**: the scanned contract holds under 10% of the token's total supply by every supply source, burns taken out of
+  both sides, and CoinGecko lists the token on two networks or more (ICP, OKB on Ethereum; BNB on Ethereum is listed on one and is not labelled). Between 10% and 50% the token is scored, with the note that the scores read this network only.
 - **Replaced token**: its project replaced it with another (issuers.ts `REPLACED`: MKR, STG, AI16Z).
 "Cannot be sold", "issuer failed" and "barely trades" are still listed for a labelled token.
 

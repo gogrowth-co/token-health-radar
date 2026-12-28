@@ -8,6 +8,7 @@ export const FAILED_ISSUERS: Record<string, FailedIssuer> = {
   'terra-luna': { who: 'Terraform Labs', what: 'A jury found its issuer Terraform Labs liable for fraud', source: 'https://www.sec.gov/newsroom/press-releases/2024-73' },
   'luna-wormhole': { who: 'Terraform Labs', what: 'A jury found its issuer Terraform Labs liable for fraud', source: 'https://www.sec.gov/newsroom/press-releases/2024-73' },
   'wrapped-terra': { who: 'Terraform Labs', what: 'A jury found its issuer Terraform Labs liable for fraud', source: 'https://www.sec.gov/newsroom/press-releases/2024-73' },
+  'terrausd-wormhole': { who: 'Terraform Labs', what: 'A jury found its issuer Terraform Labs liable for fraud', source: 'https://www.sec.gov/newsroom/press-releases/2024-73' },
   'terrausd': { who: 'Terraform Labs', what: 'A jury found its issuer Terraform Labs liable for fraud', source: 'https://www.sec.gov/newsroom/press-releases/2024-73' },
   '0x38:0x42981d0bfbaf196529376ee702f2a9eb9092fcb5': { who: 'SafeMoon', what: 'The chief executive of its issuer SafeMoon was convicted of fraud', source: 'https://www.justice.gov/usao-edny/pr/ceo-digital-asset-company-safemoon-sentenced-100-months-prison-multi-million-dollar' },
   '0x38:0x8076c74c5e3f5852037f31ff0093eeb8c8add8d3': { who: 'SafeMoon', what: 'The chief executive of its issuer SafeMoon was convicted of fraud', source: 'https://www.justice.gov/usao-edny/pr/ceo-digital-asset-company-safemoon-sentenced-100-months-prison-multi-million-dollar' },

@@ -148,7 +148,7 @@ export const noPublicCode = (d: V3Dimension | undefined): boolean => d?.reason =
 
 // ---- the overall
 // Our own openings only: a company name keeps its capital.
-const lower = (s: string) => s.replace(/^(It|Its|A|At|The|Selling|One|Ten|Shared-control) /, (m) => m.toLowerCase());
+const lower = (s: string) => s.replace(/^(It|Its|A|At|The|Selling|One|Ten) /, (m) => m.toLowerCase());
 export const isLabelled = (s: V3Score): boolean => !!s.token_class && s.token_class.class !== "ordinary";
 /** A scored token of which only part lives on the scanned network: "About 30% of this token's supply is on this network...". */
 export const networkNote = (s: V3Score): string | null => (!isLabelled(s) && s.token_class?.note ? s.token_class.note : null);

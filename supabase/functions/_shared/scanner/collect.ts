@@ -11,6 +11,7 @@ import { settleCirculating } from './supply.ts';
 import { buildControl } from './control.ts';
 import { classifyToken } from './token-class.ts';
 import { replacedBy } from './issuers.ts';
+import { netTotals } from './scoring.ts';
 import type { ChainAdapter, DataQuality, LiquidityFacts, ScanRecord } from './types.ts';
 
 // Required for a trustworthy scan (drives scoring; see scoring.ts).
@@ -121,11 +122,11 @@ export async function collectToken(
 
 /** The token's total supply per the market sources, and how much of it sits on the scanned contract. Every source must agree before a
  *  token is called a copy (a wrong total on one aggregator must not do it), so the share uses the SMALLEST total reported. Burned tokens
- *  are not subtracted: CRO and STG burned most of their supply on their own main contract. */
+ *  are taken out of both sides (scoring.ts netTotals), so a main contract that burned most of its supply (CRO, STG) is not a copy. */
 export function classInputs(rec: ScanRecord): { networkShare: number | null; replacedBy: string | null } {
-  const t = rec.market.total_supply_market;
-  const totals = usable(t) ? [t.value] : (t?.sources ?? []).map((s) => s.value as number).filter((v) => typeof v === 'number' && Number.isFinite(v) && v > 0);
-  const here = usable(rec.chain.total_supply_onchain) ? rec.chain.total_supply_onchain.value : null;
+  const totals = netTotals(rec);
+  const burned = usable(rec.chain.burned_supply) ? rec.chain.burned_supply.value : 0;
+  const here = usable(rec.chain.total_supply_onchain) ? rec.chain.total_supply_onchain.value - burned : null;
   // Only a token listed on two networks or more can be a copy: on a single network a small share means a stale market total (burns).
   const many = usable(rec.market.platform_count) && rec.market.platform_count.value >= 2;
   return {

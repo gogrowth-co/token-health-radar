@@ -122,12 +122,20 @@ function security(rec: ScanRecord): DimensionScore {
 const twoSources = (f: Field<boolean>): Field<boolean> => (usable(f) && f.corroborated !== true ? { ...f, status: 'unknown', value: null, reason: 'not_corroborated' } as Field<boolean> : f);
 
 // ---- Tokenomics: who could sell, and what could still arrive
+/** The market sources' total supply with burned tokens taken out. A total that equals the raw on-chain supply still counts the tokens
+ *  sitting at burn addresses: Ocean read "17% circulates" when 81% was burned and 90% of the rest circulates. Never below `floor`. */
+export function netTotals(rec: ScanRecord, floor = 0): number[] {
+  const t = rec.market.total_supply_market;
+  const raw = usable(t) ? [t.value as number] : positives(t);
+  const burned = val(rec.chain.burned_supply) ?? 0, here = val(rec.chain.total_supply_onchain);
+  return raw.map((x) => (burned > 0 && here !== null && x >= here * 0.99 && x - burned >= floor * 0.99 && x - burned > 0 ? x - burned : x));
+}
 export function cautiousSupply(rec: ScanRecord): { ratio: number; pct: number; low: number; disputed: boolean; single: boolean; totals: number[] } | null {
   const c = rec.market.circulating_supply;
   // sources that disagree on the total: the larger one gives the lower circulating share, the cautious reading
-  const totals = val(rec.market.total_supply_market) !== null ? [val(rec.market.total_supply_market) as number] : positives(rec.market.total_supply_market);
-  const total = totals.length ? Math.max(...totals) : null;
   const seen = usable(c) ? [c.value as number] : c?.status === 'disputed' ? positives(c) : [];
+  const totals = netTotals(rec, seen.length ? Math.min(...seen) : 0);
+  const total = totals.length ? Math.max(...totals) : null;
   if (!seen.length || !total) return null;
   const low = Math.min(...seen);
   if (low > total * 1.01) return null; // circulating above total is a broken reading, not a full float
@@ -159,12 +167,14 @@ function tokenomics(rec: ScanRecord): DimensionScore {
   if (held === null) return s.none(rec.chain.top_holders?.reason === 'failed_plausibility' && /incomplete/.test(rec.chain.top_holders.detail ?? '') ? 'holder list incomplete' : 'no holder list to read');
   if (!supply) return s.none('no source reports the circulating supply');
 
-  const un = unlock90(rec, supply.low);
+  const un = unlock90(rec);
   const cap = Math.max(val(rec.market.max_supply) ?? 0, supply.low / supply.ratio);
   // An incomplete schedule gives a minimum: it can cost points, never earn more than a missing one.
   const least = () => { s.add('unlock_90d_min_pct_of_circ', un!.pct, Math.min(NO_SCHEDULE, unlockBand(un!.pct)), 25); s.note('unlock_90d_min_pct_of_circ', 'the unlock schedule is incomplete'); };
   if (un && !un.least) s.add('unlock_90d_pct_of_circ', un.pct, unlockBand(un.pct), 25);
   else if (un && un.pct > 0) least(); // a dated unlock outranks "nearly everything circulates"
+  // One supply source did not answer: "nearly everything circulates" would rest on the other alone (Quant rose 9 points that way).
+  else if (rec.market.circulating_supply.lost) s.skip('unlock_90d_pct_of_circ', `${rec.market.circulating_supply.lost} (a source did not answer)`);
   else if (supply.low >= cap * 0.95) s.add('unlock_90d_pct_of_circ', 0, 25, 25); // nearly everything circulates: little is left to unlock
   else if (un) least();
   else if (/^(provider_failed|timeout|rate_limited|circuit_open)/.test(why(rec.unlocks.emissions_source))) s.skip('unlock_90d_pct_of_circ', why(rec.unlocks.emissions_source));
@@ -174,9 +184,12 @@ function tokenomics(rec: ScanRecord): DimensionScore {
 }
 const unlockBand = (pct: number) => under(pct, [[0.001, 25], [2, 20], [5, 12], [10, 6]], 0);
 /** Tokens unlocking in 90 days as a share of circulating supply; `least` when the schedule is incomplete and the figure is a minimum. */
-export function unlock90(rec: ScanRecord, circulating: number): { pct: number; least: boolean } | null {
-  const f = rec.unlocks.unlock_90d_amount, amount = val(f);
-  if (amount !== null) return { pct: Math.round((10000 * amount) / circulating) / 100, least: f.bound === 'lower' };
+export function unlock90(rec: ScanRecord): { pct: number; least: boolean } | null {
+  const f = rec.unlocks.unlock_90d_amount, amount = val(f), c = rec.market.circulating_supply;
+  // The LARGEST circulating figure, and never less than what the schedule itself says is unlocked: a small base inflates the share
+  // (ZRO read 11% on one source and 8.7% on the other; "at least" must be a minimum).
+  const base = Math.max(0, ...(usable(c) ? [c.value as number] : positives(c)), val(rec.unlocks.unlocked_to_date) ?? 0);
+  if (amount !== null && base > 0) return { pct: Math.round((10000 * amount) / base) / 100, least: f.bound === 'lower' };
   const u = val(rec.derived.unlock_90d_pct_of_circ);
   return u === null ? null : { pct: u, least: rec.derived.unlock_90d_pct_of_circ.bound === 'lower' };
 }
@@ -186,15 +199,15 @@ export function fewWallets(rec: ScanRecord): { text: string; max: number; dimMax
   const one = val(k?.wallet_top1_tradable_pct), ten = val(k?.wallets_top10_tradable_pct);
   const single = one !== null && one >= 50;
   if (!single && !(ten !== null && ten >= 70)) return null;
-  // A treasury in multisig wallets whose tokens are not in circulation yet is not a lone whale: held at 60, not 40 (Gabriel 2026-12-27).
-  // Both must hold: most of the counted share is in multisigs, and those tokens fit inside what the market sources call not circulating
+  // A publicly named project treasury whose tokens the market sources count as not circulating is not a lone whale: held at 60, not 40
+  // (Gabriel 2026-12-27; named treasuries only since the tokenomist's second look). Both must hold: most of the counted share is treasury, and those tokens fit inside what the market sources call not circulating
   // (the HIGHEST circulating figure, so a disputed supply never helps). The day they are released the unlock limit takes over.
-  const ms = k?.multisig, c = rec.market.circulating_supply, t = rec.market.total_supply_market;
-  const circ = usable(c) ? [c.value as number] : positives(c), total = usable(t) ? [t.value as number] : positives(t);
+  const ms = k?.treasury, c = rec.market.circulating_supply;
+  const circ = usable(c) ? [c.value as number] : positives(c), total = netTotals(rec, circ.length ? Math.max(...circ) : 0);
   const idle = circ.length && total.length ? Math.max(...total) - Math.max(...circ) : null;
   const msPct = single ? (ms?.top1 ? (one as number) : 0) : ms?.top10_pct ?? 0, msAmount = single ? ms?.amount_top1 ?? 0 : ms?.amount_top10 ?? 0;
   if (msAmount > 0 && idle !== null && msAmount <= idle * 1.05 && msPct >= (single ? (one as number) : (ten as number)) / 2)
-    return { text: `Shared-control (multisig) wallets hold ${Math.round(msPct)}% of the supply on this network. These tokens are not in circulation yet`, max: 60, dimMax: 40 };
+    return { text: `The project's named treasury holds ${Math.round(msPct)}% of the supply on this network. Market sites count these tokens as not circulating`, max: 60, dimMax: 40 };
   const text = fewText(rec, one, ten);
   return text ? { text, max: 40, dimMax: 20 } : null;
 }
@@ -283,7 +296,7 @@ export function overallLimits(rec: ScanRecord): Limit[] {
   if (cost !== null && cost >= 20) out.push(busyElsewhere(rec) ? { code: 'costly_exit_here', max: 100, text: `Selling $10,000 on this network would lose about ${Math.round(cost)}%` } : { code: 'costly_exit', max: 35, text: `Selling $10,000 would lose about ${Math.round(cost)}%` });
   const few = fewWallets(rec);
   if (few) out.push({ code: 'few_wallets', max: few.max, text: few.text });
-  const supply = cautiousSupply(rec), un = supply ? unlock90(rec, supply.low) : null;
+  const un = unlock90(rec);
   if (un && un.pct >= 25) out.push({ code: 'big_unlock', max: 40, text: `${un.least ? 'At least ' : ''}${Math.round(un.pct)}% of the circulating supply unlocks within 90 days` });
   const month = val(rec.market.price_change_30d_pct);
   if (month !== null && month <= -70) out.push({ code: 'crashed', max: 40, text: `The price fell ${Math.round(-month)}% in 30 days` });

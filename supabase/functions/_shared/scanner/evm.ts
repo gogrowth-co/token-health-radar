@@ -56,7 +56,13 @@ const VOTE_LOCKS: Record<string, string> = {
   '0x2105:0xebf418fe2512e7e6bd9b87a8f0f294acdc67e6b4': 'voting lock (Aerodrome veAERO)',
   '0x1:0x5f3b5dfeb7b28cdbd7faba78963ee202a494e2a2': 'voting lock (Curve veCRV)',
 };
-const DEAD = new Set(['0x0000000000000000000000000000000000000000', '0x000000000000000000000000000000000000dead']);
+// Project treasuries with a public name tag on the explorer, checked by hand 2026-12-27. Only these can get the gentler treasury limit.
+const TREASURIES: Record<string, string> = {
+  '0x1:0x677fd4ed8ae623f2f625deb2d64f2070e46ca1a1': 'Ondo Finance treasury', // etherscan: "Ondo Finance: Multisig 2"
+  '0x1:0x78605df79524164911c144801f41e9811b7db73d': 'Mantle treasury', // etherscan: "Mantle: Treasury"
+};
+// 0x…0001 is tagged "Burn" on Etherscan: SafeMoon's 71% there read as "one wallet we could not identify".
+const DEAD = new Set(['0x0000000000000000000000000000000000000000', '0x000000000000000000000000000000000000dead', '0x0000000000000000000000000000000000000001']);
 
 // Decode instruction boundaries so PUSH operands (constants, addresses, metadata) are not mistaken for opcodes.
 export function hasDelegatecall(hex: string): boolean {
@@ -362,6 +368,14 @@ export const evmAdapter: ChainAdapter = {
           h.label_source = 'vote_lock_list';
           continue;
         }
+        const treasury = TREASURIES[`${chainId}:${h.address}`];
+        if (treasury) {
+          h.category = 'project_controlled';
+          h.category_confidence = 'high';
+          h.label = treasury;
+          h.label_source = 'treasury_list';
+          continue;
+        }
         const sym = market?.symbol && usable(market.symbol) ? String(market.symbol.value) : null;
         const own = issuerExchangeOf(h.address, sym);
         if (own) {
@@ -434,7 +448,7 @@ export const evmAdapter: ChainAdapter = {
 
     // Burned: balances held by the two standard burn addresses. Burns that call _burn() shrink totalSupply
     // instead and are not visible here, so this is a lower bound on everything ever burned.
-    const BURN_ADDRS = ['0x0000000000000000000000000000000000000000', '0x000000000000000000000000000000000000dead'];
+    const BURN_ADDRS = ['0x0000000000000000000000000000000000000000', '0x000000000000000000000000000000000000dead', '0x0000000000000000000000000000000000000001'];
     const burnReads = await Promise.all(BURN_ADDRS.map((b) => call('0x70a08231' + b.slice(2).padStart(64, '0'))));
     const burnedSupply: Field<number> = decimals === null
       ? unknown('missing_input', 'needs corroborated decimals to scale balances', [], { unit: 'tokens' })

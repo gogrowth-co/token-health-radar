@@ -67,7 +67,8 @@ export async function fetchMarketData(ctx: ScanContext, cgPlatform: string, addr
       price_usd: num(m.current_price?.usd, 'usd', 'price'),
       market_cap_usd: num(m.market_cap?.usd, 'usd', 'market cap'),
       fdv_usd: num(m.fully_diluted_valuation?.usd, 'usd', 'FDV'),
-      volume_24h_usd: num(m.total_volume?.usd, 'usd', '24h volume'),
+      // A listed, priced token with a volume of exactly 0 did not trade (Neutrino): a real zero, unlike a missing supply figure.
+      volume_24h_usd: m.total_volume?.usd === 0 && typeof m.current_price?.usd === 'number' && m.current_price.usd > 0 ? ok(0, cg.ref, { unit: 'usd', scope: 'global', confidence: 'medium', detail: 'CoinGecko reports no trades in 24 hours' }) : num(m.total_volume?.usd, 'usd', '24h volume'),
       circulating_supply: num(m.circulating_supply, 'tokens', 'circulating supply'),
       total_supply_market: num(m.total_supply, 'tokens', 'total supply'),
       max_supply: num(m.max_supply, 'tokens', 'max supply'),
@@ -170,6 +171,8 @@ export interface UnlockData {
   last_scheduled_event: Field<string>;
   // Supply the dataset does not schedule at all ("tbd"): the residual uncertainty behind every "no unlocks" claim.
   unscheduled_supply: Field<number>;
+  // What the schedule itself says is unlocked today: the floor for any "X% of circulating" (KAITO: 530M unlocked vs 241M "circulating").
+  unlocked_to_date?: Field<number>;
 }
 
 /**
@@ -372,5 +375,6 @@ export function computeUnlocks(data: any, slug: string, ref: SourceRef, now: Dat
     unlock_365d_amount: window(365),
     last_scheduled_event: lastAny ? ok(iso(lastAny.timestamp), ref, { unit: 'date' }) : unknown('no_data', undefined, [ref]),
     unscheduled_supply: unscheduled,
+    unlocked_to_date: seriesValid ? ok(cumAt(nowS), ref, { unit: 'tokens', confidence: 'medium' }) : unknown('no_data', 'no valid cumulative series', [ref], { unit: 'tokens' }),
   };
 }
