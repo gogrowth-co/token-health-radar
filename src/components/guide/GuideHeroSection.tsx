@@ -6,7 +6,7 @@ import { ArrowRight } from "lucide-react";
 export default function GuideHeroSection() {
   return (
     <header className="text-center mb-12">
-      <h1 className="text-4xl md:text-5xl font-bold mb-6 bg-gradient-to-r from-primary via-blue-600 to-purple-600 bg-clip-text text-transparent">
+      <h1 className="text-4xl md:text-5xl font-bold mb-6">
         The Complete Guide to Token Scanning (2025)
       </h1>
       <img 

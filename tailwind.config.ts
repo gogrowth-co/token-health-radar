@@ -19,7 +19,36 @@ export default {
         "2xl": "1400px",
       },
     },
+    // 3. type scale: five fixed sizes (12, 14, 16, 20, 28), one heading size that grows with the screen (32 to 48)
+    // and the display number in index.css.
+    // The Tailwind names stay, several of them share a step, so a screen cannot drift past the scale.
+    fontSize: {
+      xs: ["0.75rem", { lineHeight: "1rem" }],
+      sm: ["0.875rem", { lineHeight: "1.25rem" }],
+      base: ["1rem", { lineHeight: "1.5rem" }],
+      lg: ["1rem", { lineHeight: "1.5rem" }],
+      xl: ["1.25rem", { lineHeight: "1.75rem" }],
+      "2xl": ["1.25rem", { lineHeight: "1.75rem" }],
+      "3xl": ["1.75rem", { lineHeight: "2rem", letterSpacing: "-0.02em" }],
+      "4xl": ["clamp(2rem, 1.25rem + 3.2vw, 3rem)", { lineHeight: "1.06", letterSpacing: "-0.035em" }],
+      "5xl": ["clamp(2rem, 1.25rem + 3.2vw, 3rem)", { lineHeight: "1.06", letterSpacing: "-0.035em" }],
+      "6xl": ["clamp(2rem, 1.25rem + 3.2vw, 3rem)", { lineHeight: "1.06", letterSpacing: "-0.035em" }],
+      "7xl": ["clamp(2rem, 1.25rem + 3.2vw, 3rem)", { lineHeight: "1.06", letterSpacing: "-0.035em" }],
+      "8xl": ["clamp(2rem, 1.25rem + 3.2vw, 3rem)", { lineHeight: "1.06", letterSpacing: "-0.035em" }],
+      "9xl": ["clamp(2rem, 1.25rem + 3.2vw, 3rem)", { lineHeight: "1.06", letterSpacing: "-0.035em" }],
+    },
     extend: {
+      fontFamily: {
+        sans: ["Archivo", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
+        mono: ["JetBrains Mono", "ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
+      },
+      // 2. grid: the half steps that fall off the 4 px grid snap onto it
+      spacing: {
+        "0.5": "0.25rem",
+        "1.5": "0.5rem",
+        "2.5": "0.75rem",
+        "3.5": "1rem",
+      },
       colors: {
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
@@ -65,15 +94,22 @@ export default {
           ring: "hsl(var(--sidebar-ring))"
         },
         // Custom colors for token health scores
-        success: "#10b981",
-        warning: "#f59e0b",
-        danger: "#ef4444",
-        info: "#3b82f6",
+        success: "hsl(var(--score-healthy))",
+        warning: "hsl(var(--score-risk))",
+        danger: "hsl(var(--score-critical))",
+        info: "hsl(var(--primary))",
+        tone: "hsl(var(--tone) / <alpha-value>)",
+        surface2: "hsl(var(--surface-2))",
+        ember: "hsl(var(--data-accent))",
       },
       borderRadius: {
+        DEFAULT: "0.5rem",
         lg: "var(--radius)",
-        md: "calc(var(--radius) - 2px)",
-        sm: "calc(var(--radius) - 4px)"
+        md: "calc(var(--radius) - 4px)",
+        sm: "calc(var(--radius) - 8px)",
+        xl: "1.5rem",
+        "2xl": "2rem",
+        "3xl": "2rem"
       },
       keyframes: {
         "accordion-down": {

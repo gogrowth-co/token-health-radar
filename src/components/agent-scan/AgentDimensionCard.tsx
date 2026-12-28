@@ -1,3 +1,4 @@
+import { toneColor } from "@/lib/scoreBand";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
@@ -8,10 +9,9 @@ interface AgentDimensionCardProps {
   dimension: DimensionScore;
 }
 
+// the agent checks keep their own cut-offs (80 and 40); the colours are the theme's
 function getScoreColor(pct: number): string {
-  if (pct >= 80) return "#10b981";
-  if (pct >= 40) return "#f59e0b";
-  return "#ef4444";
+  return toneColor(pct >= 80 ? "healthy" : pct >= 40 ? "risk" : "critical");
 }
 
 export default function AgentDimensionCard({ dimension }: AgentDimensionCardProps) {
@@ -49,11 +49,11 @@ export default function AgentDimensionCard({ dimension }: AgentDimensionCardProp
                 {dimension.checks.map((check, i) => (
                   <li key={i} className="flex items-start gap-2 text-xs">
                     {check.passed ? (
-                      <CheckCircle2 className="h-3.5 w-3.5 text-green-500 mt-0.5 shrink-0" />
+                      <CheckCircle2 className="h-3.5 w-3.5 text-success mt-0.5 shrink-0" />
                     ) : check.partial ? (
-                      <AlertCircle className="h-3.5 w-3.5 text-amber-500 mt-0.5 shrink-0" />
+                      <AlertCircle className="h-3.5 w-3.5 text-warning mt-0.5 shrink-0" />
                     ) : (
-                      <XCircle className="h-3.5 w-3.5 text-red-500 mt-0.5 shrink-0" />
+                      <XCircle className="h-3.5 w-3.5 text-danger mt-0.5 shrink-0" />
                     )}
                     <div>
                       <span className="font-medium">{check.name}</span>
@@ -63,7 +63,7 @@ export default function AgentDimensionCard({ dimension }: AgentDimensionCardProp
                         </span>
                       )}
                       {check.priority && !check.passed && (
-                        <Badge variant="outline" className="ml-1 text-[10px] px-1 py-0">
+                        <Badge variant="outline" className="ml-1 text-xs px-1 py-0">
                           {check.priority}
                         </Badge>
                       )}

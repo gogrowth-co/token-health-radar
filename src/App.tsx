@@ -3,6 +3,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import ScrollToTop from "@/components/ScrollToTop";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { Helmet, HelmetProvider } from "react-helmet-async";
 import { AuthProvider } from "@/contexts/AuthContext";
@@ -114,6 +115,7 @@ const App = () => {
               <Sonner />
               <BrowserRouter>
                 <RouteCanonical />
+                <ScrollToTop />
                 <ConsentBar />
                 <ErrorBoundary>
                   <Routes>

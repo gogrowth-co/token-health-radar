@@ -24,7 +24,7 @@ export default function GuideIntroSection() {
           </li>
           <li className="flex items-start">
             <span className="text-primary mr-2">•</span>
-            <span><strong>How to scan:</strong> Use tools like TokenHealthScan to get all key data in one dashboard.</span>
+            <span><strong>How to scan:</strong> Use tools like Token Health Scan to get all key data in one dashboard.</span>
           </li>
         </ul>
       </div>

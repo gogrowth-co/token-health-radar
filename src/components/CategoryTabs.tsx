@@ -1,5 +1,5 @@
 
-import { ReactNode } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Info, Lock } from "lucide-react";
@@ -75,6 +75,22 @@ export default function CategoryTabs({
       : [])
   ];
 
+  // On a phone the strip scrolls sideways: keep the open tab in sight, and fade the edge only while there is more to see.
+  const stripRef = useRef<HTMLDivElement>(null);
+  const [atEnd, setAtEnd] = useState(false);
+  const readEnd = () => {
+    const strip = stripRef.current;
+    if (strip) setAtEnd(strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 8);
+  };
+  useEffect(() => {
+    const strip = stripRef.current;
+    const tab = strip?.querySelector<HTMLElement>('[role="tab"][data-state="active"]');
+    if (!strip || !tab) return;
+    const s = strip.getBoundingClientRect(), t = tab.getBoundingClientRect();
+    strip.scrollLeft += t.left + t.width / 2 - (s.left + s.width / 2);
+    readEnd();
+  }, [activeTab]);
+
   // Define category descriptions with explanations for tooltips
   const categoryDescriptions = scoring ? v3Descriptions : {
     [ScanCategory.Security]: "Security metrics assess smart contract risks, ownership status, and audit quality - critical indicators of potential vulnerabilities that could lead to hacks or rug pulls.",
@@ -109,14 +125,14 @@ export default function CategoryTabs({
   
   return (
     <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
-      <TabsList className="w-full grid grid-cols-5 mb-6">
+      <TabsList ref={stripRef} onScroll={readEnd} className={`mb-6 flex w-full snap-x no-scrollbar justify-start overflow-x-auto md:grid md:grid-cols-5 ${atEnd ? "" : "max-md:[mask-image:linear-gradient(90deg,#000_82%,transparent)]"}`}>
         <TooltipProvider>
           <Tooltip>
             <TooltipTrigger asChild>
               <div className="flex items-center w-full">
-                <TabsTrigger value={ScanCategory.Security} className="w-full px-1 text-[11px] sm:px-3 sm:text-sm">
+                <TabsTrigger value={ScanCategory.Security} className="w-auto shrink-0 px-4 md:w-full">
                   Security
-                  <Info className="hidden sm:inline h-3.5 w-3.5 ml-1 text-muted-foreground" />
+                  <Info className="h-3.5 w-3.5 ml-1 text-muted-foreground" />
                 </TabsTrigger>
               </div>
             </TooltipTrigger>
@@ -130,9 +146,9 @@ export default function CategoryTabs({
           <Tooltip>
             <TooltipTrigger asChild>
               <div className="flex items-center w-full">
-                <TabsTrigger value={ScanCategory.Tokenomics} className="w-full px-1 text-[11px] sm:px-3 sm:text-sm">
+                <TabsTrigger value={ScanCategory.Tokenomics} className="w-auto shrink-0 px-4 md:w-full">
                   Tokenomics
-                  <Info className="hidden sm:inline h-3.5 w-3.5 ml-1 text-muted-foreground" />
+                  <Info className="h-3.5 w-3.5 ml-1 text-muted-foreground" />
                 </TabsTrigger>
               </div>
             </TooltipTrigger>
@@ -146,9 +162,9 @@ export default function CategoryTabs({
           <Tooltip>
             <TooltipTrigger asChild>
               <div className="flex items-center w-full">
-                <TabsTrigger value={ScanCategory.Liquidity} className="w-full px-1 text-[11px] sm:px-3 sm:text-sm">
+                <TabsTrigger value={ScanCategory.Liquidity} className="w-auto shrink-0 px-4 md:w-full">
                   Liquidity
-                  <Info className="hidden sm:inline h-3.5 w-3.5 ml-1 text-muted-foreground" />
+                  <Info className="h-3.5 w-3.5 ml-1 text-muted-foreground" />
                 </TabsTrigger>
               </div>
             </TooltipTrigger>
@@ -162,9 +178,9 @@ export default function CategoryTabs({
           <Tooltip>
             <TooltipTrigger asChild>
               <div className="flex items-center w-full">
-                <TabsTrigger value={ScanCategory.Community} className="w-full px-1 text-[11px] sm:px-3 sm:text-sm">
+                <TabsTrigger value={ScanCategory.Community} className="w-auto shrink-0 px-4 md:w-full">
                   Community
-                  <Info className="hidden sm:inline h-3.5 w-3.5 ml-1 text-muted-foreground" />
+                  <Info className="h-3.5 w-3.5 ml-1 text-muted-foreground" />
                 </TabsTrigger>
               </div>
             </TooltipTrigger>
@@ -178,9 +194,9 @@ export default function CategoryTabs({
           <Tooltip>
             <TooltipTrigger asChild>
               <div className="flex items-center w-full">
-                <TabsTrigger value={ScanCategory.Development} className="w-full px-1 text-[11px] sm:px-3 sm:text-sm">
+                <TabsTrigger value={ScanCategory.Development} className="w-auto shrink-0 px-4 md:w-full">
                   Development
-                  <Info className="hidden sm:inline h-3.5 w-3.5 ml-1 text-muted-foreground" />
+                  <Info className="h-3.5 w-3.5 ml-1 text-muted-foreground" />
                 </TabsTrigger>
               </div>
             </TooltipTrigger>
@@ -243,7 +259,7 @@ export default function CategoryTabs({
                     href={`https://github.com/${developmentData.github_repo}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-blue-500 hover:text-blue-600 underline inline-flex items-center gap-1"
+                    className="text-primary hover:text-primary underline inline-flex items-center gap-1"
                   >
                     {developmentData.github_repo}
                     <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">

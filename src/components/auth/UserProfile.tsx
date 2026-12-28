@@ -143,11 +143,11 @@ export function UserProfile() {
                       {subscriberData.plan}
                     </p>
                     {subscriberData.plan === "lifetime" ? (
-                      <Badge variant="outline" className="bg-purple-50 text-purple-700 border-purple-200">
+                      <Badge variant="outline" className="bg-primary/10 text-primary border-primary/30">
                         Lifetime Access
                       </Badge>
                     ) : subscriberData.plan === "pro" ? (
-                      <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
+                      <Badge variant="outline" className="bg-success/10 text-success border-success/30">
                         Active
                       </Badge>
                     ) : null}
@@ -169,12 +169,12 @@ export function UserProfile() {
                       }
                     </p>
                     {!isAdmin && subscriberData.plan !== "lifetime" && subscriberData.scans_used >= subscriberData.pro_scan_limit && subscriberData.plan !== "pro" && (
-                      <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200">
+                      <Badge variant="outline" className="bg-warning/10 text-warning border-warning/30">
                         Limit Reached
                       </Badge>
                     )}
                     {isAdmin && (
-                      <Badge className="bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300">
+                      <Badge className="bg-primary/10 text-primary ">
                         <Crown className="w-3 h-3 mr-1" />
                         Admin
                       </Badge>
@@ -214,11 +214,11 @@ export function UserProfile() {
                   )}
                   
                   {subscriberData.plan === "lifetime" ? (
-                    <div className="text-center p-4 bg-purple-50 rounded-lg border border-purple-200">
-                      <p className="text-sm text-purple-700 font-medium">
+                    <div className="text-center p-4 bg-primary/10 rounded-lg border border-primary/30">
+                      <p className="text-sm text-primary font-medium">
                         🎉 You have lifetime access!
                       </p>
-                      <p className="text-xs text-purple-600 mt-1">
+                      <p className="text-xs text-primary mt-1">
                         Enjoy unlimited scans forever
                       </p>
                     </div>

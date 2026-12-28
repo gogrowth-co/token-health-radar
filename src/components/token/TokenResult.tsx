@@ -141,7 +141,7 @@ export default function TokenResult({ token, onSelectToken }: TokenResultProps) 
                 <span>${token.price_usd.toLocaleString()}</span>
               )}
               {token.price_change_24h !== undefined && token.price_usd && token.price_usd > 0 && (
-                <span className={`${token.price_change_24h >= 0 ? 'text-green-500' : 'text-red-500'}`}>
+                <span className={`${token.price_change_24h >= 0 ? 'text-success' : 'text-danger'}`}>
                   {token.price_change_24h >= 0 ? '+' : ''}{token.price_change_24h.toFixed(2)}%
                 </span>
               )}
@@ -163,7 +163,7 @@ export default function TokenResult({ token, onSelectToken }: TokenResultProps) 
             <TooltipProvider>
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Badge className="bg-green-500 hover:bg-green-600">Full Support</Badge>
+                  <Badge className="bg-success hover:bg-success/90">Full Support</Badge>
                 </TooltipTrigger>
                 <TooltipContent>
                   <p>This token supports comprehensive health scanning across all categories.</p>
@@ -174,7 +174,7 @@ export default function TokenResult({ token, onSelectToken }: TokenResultProps) 
             <TooltipProvider>
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Badge className="bg-amber-500 hover:bg-amber-600 flex items-center gap-1">
+                  <Badge className="bg-warning hover:bg-warning/90 flex items-center gap-1">
                     <AlertTriangle className="h-3 w-3" />
                     Limited Support
                   </Badge>

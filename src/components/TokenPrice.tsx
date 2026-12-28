@@ -43,7 +43,7 @@ export default function TokenPrice({
         <div>
           <div className="text-2xl font-bold">${price.toLocaleString()}</div>
           {priceChange !== undefined && (
-            <div className={`text-sm font-medium ${priceChange >= 0 ? 'text-green-500' : 'text-red-500'}`}>
+            <div className={`text-sm font-medium ${priceChange >= 0 ? 'text-success' : 'text-danger'}`}>
               {priceChange >= 0 ? '+' : ''}{priceChange.toFixed(2)}%
             </div>
           )}

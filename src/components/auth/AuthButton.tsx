@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 
-export function AuthButton() {
+/** `showLogin`: also below 1280 px (the phone menu has the room, the header does not) */
+export function AuthButton({ showLogin = false }: { showLogin?: boolean }) {
   const { user, loading, isAuthenticated } = useAuth();
   const { isAdmin, role, loading: roleLoading } = useUserRole();
 
@@ -26,7 +27,7 @@ export function AuthButton() {
 
   if (isAuthenticated) {
     return (
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Button variant="outline" size="sm" asChild>
           <Link to="/dashboard">My Dashboard</Link>
         </Button>
@@ -50,12 +51,12 @@ export function AuthButton() {
   }
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       {/* Login is hidden below xl so the desktop nav fits at the lg tier
           (the full cluster measured ~1117px and overflowed every viewport
           under that). Sign Up routes to the same /auth screen, so no entry
           point is lost. */}
-      <Button variant="outline" size="sm" asChild className="hidden xl:inline-flex">
+      <Button variant="outline" size="sm" asChild className={showLogin ? "" : "hidden xl:inline-flex"}>
         <Link to="/auth">Login</Link>
       </Button>
       <Button size="sm" asChild>

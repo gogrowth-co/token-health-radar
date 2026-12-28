@@ -12,7 +12,7 @@ import useTokenSearch from "@/hooks/useTokenSearch";
 
 export default function Confirm() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [searchTerm, setSearchTerm] = useState(searchParams.get("token") || "");
+  const [searchTerm, setSearchTerm] = useState(searchParams.get("token") || searchParams.get("address") || "");
   const navigate = useNavigate();
   const { handleSelectToken } = useTokenSelection();
 

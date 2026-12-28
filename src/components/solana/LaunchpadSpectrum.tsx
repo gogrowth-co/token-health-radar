@@ -33,37 +33,37 @@ export default function LaunchpadSpectrum() {
               <tbody>
                 <tr className="border-b">
                   <td className="p-2 font-medium">
-                    <a href="https://pump.fun/" target="_blank" rel="nofollow" className="text-blue-600 hover:underline">Pump.fun</a>
+                    <a href="https://pump.fun/" target="_blank" rel="nofollow" className="text-primary hover:underline">Pump.fun</a>
                   </td>
                   <td className="p-2">Fully permissionless</td>
                 </tr>
                 <tr className="border-b">
                   <td className="p-2 font-medium">
-                    <a href="https://letsbonk.fun/" target="_blank" rel="nofollow" className="text-blue-600 hover:underline">Letsbonk.fun</a>
+                    <a href="https://letsbonk.fun/" target="_blank" rel="nofollow" className="text-primary hover:underline">Letsbonk.fun</a>
                   </td>
                   <td className="p-2">Fully permissionless</td>
                 </tr>
                 <tr className="border-b">
                   <td className="p-2 font-medium">
-                    <a href="https://dev.fun/" target="_blank" rel="nofollow" className="text-blue-600 hover:underline">Devfun</a>
+                    <a href="https://dev.fun/" target="_blank" rel="nofollow" className="text-primary hover:underline">Devfun</a>
                   </td>
                   <td className="p-2">Semi-permissionless</td>
                 </tr>
                 <tr className="border-b">
                   <td className="p-2 font-medium">
-                    <a href="https://boop.fun/" target="_blank" rel="nofollow" className="text-blue-600 hover:underline">Boop.fun</a>
+                    <a href="https://boop.fun/" target="_blank" rel="nofollow" className="text-primary hover:underline">Boop.fun</a>
                   </td>
                   <td className="p-2">Semi-curated (invite or gated start)</td>
                 </tr>
                 <tr className="border-b">
                   <td className="p-2 font-medium">
-                    <a href="https://believe.app/" target="_blank" rel="nofollow" className="text-blue-600 hover:underline">Believe App</a>
+                    <a href="https://believe.app/" target="_blank" rel="nofollow" className="text-primary hover:underline">Believe App</a>
                   </td>
                   <td className="p-2">Curated with social trust layer</td>
                 </tr>
                 <tr>
                   <td className="p-2 font-medium">
-                    <a href="https://metadao.fi/" target="_blank" rel="nofollow" className="text-blue-600 hover:underline">MetaDAO</a>
+                    <a href="https://metadao.fi/" target="_blank" rel="nofollow" className="text-primary hover:underline">MetaDAO</a>
                   </td>
                   <td className="p-2">Fully curated via DAO governance</td>
                 </tr>
@@ -88,37 +88,37 @@ export default function LaunchpadSpectrum() {
               <tbody>
                 <tr className="border-b">
                   <td className="p-2 font-medium">
-                    <a href="https://pump.fun/" target="_blank" rel="nofollow" className="text-blue-600 hover:underline">Pump.fun</a>
+                    <a href="https://pump.fun/" target="_blank" rel="nofollow" className="text-primary hover:underline">Pump.fun</a>
                   </td>
                   <td className="p-2">Meme virality</td>
                 </tr>
                 <tr className="border-b">
                   <td className="p-2 font-medium">
-                    <a href="https://letsbonk.fun/" target="_blank" rel="nofollow" className="text-blue-600 hover:underline">Letsbonk.fun</a>
+                    <a href="https://letsbonk.fun/" target="_blank" rel="nofollow" className="text-primary hover:underline">Letsbonk.fun</a>
                   </td>
                   <td className="p-2">Meme + trending tokens</td>
                 </tr>
                 <tr className="border-b">
                   <td className="p-2 font-medium">
-                    <a href="https://boop.fun/" target="_blank" rel="nofollow" className="text-blue-600 hover:underline">Boop.fun</a>
+                    <a href="https://boop.fun/" target="_blank" rel="nofollow" className="text-primary hover:underline">Boop.fun</a>
                   </td>
                   <td className="p-2">Meme + community experience</td>
                 </tr>
                 <tr className="border-b">
                   <td className="p-2 font-medium">
-                    <a href="https://believe.app/" target="_blank" rel="nofollow" className="text-blue-600 hover:underline">Believe App</a>
+                    <a href="https://believe.app/" target="_blank" rel="nofollow" className="text-primary hover:underline">Believe App</a>
                   </td>
                   <td className="p-2">Social-first with product orientation</td>
                 </tr>
                 <tr className="border-b">
                   <td className="p-2 font-medium">
-                    <a href="https://dev.fun/" target="_blank" rel="nofollow" className="text-blue-600 hover:underline">Devfun</a>
+                    <a href="https://dev.fun/" target="_blank" rel="nofollow" className="text-primary hover:underline">Devfun</a>
                   </td>
                   <td className="p-2">Dev-first product experimentation</td>
                 </tr>
                 <tr>
                   <td className="p-2 font-medium">
-                    <a href="https://metadao.fi/" target="_blank" rel="nofollow" className="text-blue-600 hover:underline">MetaDAO</a>
+                    <a href="https://metadao.fi/" target="_blank" rel="nofollow" className="text-primary hover:underline">MetaDAO</a>
                   </td>
                   <td className="p-2">Mission-driven governance projects</td>
                 </tr>
@@ -131,16 +131,16 @@ export default function LaunchpadSpectrum() {
         </div>
       </div>
 
-      <div className="bg-gradient-to-r from-primary/10 to-blue-600/10 p-4 md:p-6 rounded-lg">
+      <div className="bg-gradient-to-r from-primary/10 to-primary/10 p-4 md:p-6 rounded-lg">
         <h3 className="text-lg md:text-xl font-bold mb-3 md:mb-4">Use This Spectrum To Decide:</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-4">
           <div className="text-sm md:text-base">
-            <p className="mb-2"><strong>Speed and virality?</strong> → <a href="https://pump.fun/" target="_blank" rel="nofollow" className="text-blue-600 hover:underline">Pump.fun</a> or <a href="https://letsbonk.fun/" target="_blank" rel="nofollow" className="text-blue-600 hover:underline">Letsbonk.fun</a></p>
-            <p className="mb-2"><strong>Product plus social discovery?</strong> → <a href="https://believe.app/" target="_blank" rel="nofollow" className="text-blue-600 hover:underline">Believe App</a> or <a href="https://boop.fun/" target="_blank" rel="nofollow" className="text-blue-600 hover:underline">Boop.fun</a></p>
+            <p className="mb-2"><strong>Speed and virality?</strong> → <a href="https://pump.fun/" target="_blank" rel="nofollow" className="text-primary hover:underline">Pump.fun</a> or <a href="https://letsbonk.fun/" target="_blank" rel="nofollow" className="text-primary hover:underline">Letsbonk.fun</a></p>
+            <p className="mb-2"><strong>Product plus social discovery?</strong> → <a href="https://believe.app/" target="_blank" rel="nofollow" className="text-primary hover:underline">Believe App</a> or <a href="https://boop.fun/" target="_blank" rel="nofollow" className="text-primary hover:underline">Boop.fun</a></p>
           </div>
           <div className="text-sm md:text-base">
-            <p className="mb-2"><strong>Governance and long-term alignment?</strong> → <a href="https://metadao.fi/" target="_blank" rel="nofollow" className="text-blue-600 hover:underline">MetaDAO</a></p>
-            <p><strong>Somewhere in the middle?</strong> → <a href="https://dev.fun/" target="_blank" rel="nofollow" className="text-blue-600 hover:underline">Devfun</a> gives you dev-first control</p>
+            <p className="mb-2"><strong>Governance and long-term alignment?</strong> → <a href="https://metadao.fi/" target="_blank" rel="nofollow" className="text-primary hover:underline">MetaDAO</a></p>
+            <p><strong>Somewhere in the middle?</strong> → <a href="https://dev.fun/" target="_blank" rel="nofollow" className="text-primary hover:underline">Devfun</a> gives you dev-first control</p>
           </div>
         </div>
       </div>

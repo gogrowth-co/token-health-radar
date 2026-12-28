@@ -1,6 +1,6 @@
 
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -121,37 +121,10 @@
     <link rel="icon" type="image/x-icon" href="https://storage.googleapis.com/gpt-engineer-file-uploads/vPREpio8p8h1iruSSNkQMQeWPo62/uploads/1757447406057-apple-touch-icon.png">
 
     <!-- Critical resource hints -->
-    <link rel="preload" as="image" href="/lovable-uploads/token-health-scan-product.png">
-    <link rel="dns-prefetch" href="//fonts.googleapis.com">
+    <link rel="preload" href="/fonts/archivo-latin-1.woff2" as="font" type="font/woff2" crossorigin>
+    <!-- theme before first paint: dark unless the visitor chose light -->
+    <script>try { if (localStorage.getItem('theme') === 'light') document.documentElement.classList.remove('dark'); } catch (e) {}</script>
     
-    <!-- Inline critical CSS for hero section -->
-    <style>
-      .hero-title {
-        font-size: 1.5rem;
-        line-height: 1.2;
-        font-weight: 700;
-        margin-bottom: 1rem;
-        text-align: center;
-      }
-      .hero-subtitle {
-        font-size: 1.125rem;
-        line-height: 1.5;
-        color: #6b7280;
-        max-width: 32rem;
-        margin: 0 auto 2rem;
-        text-align: center;
-      }
-      @media (min-width: 640px) {
-        .hero-title { font-size: 1.875rem; }
-        .hero-subtitle { font-size: 1.25rem; }
-      }
-      @media (min-width: 768px) {
-        .hero-title { font-size: 2.25rem; }
-      }
-      @media (min-width: 1024px) {
-        .hero-title { font-size: 3rem; }
-      }
-    </style>
   </head>
 
   <body>

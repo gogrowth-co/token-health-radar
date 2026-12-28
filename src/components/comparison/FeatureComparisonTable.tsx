@@ -2,14 +2,14 @@
 export default function FeatureComparisonTable() {
   return (
     <section className="mb-12">
-      <h2 className="text-2xl md:text-3xl font-bold mb-6">TokenHealthScan vs Token Sniffer: Feature Comparison</h2>
+      <h2 className="text-2xl md:text-3xl font-bold mb-6">Token Health Scan vs Token Sniffer: Feature Comparison</h2>
       <div className="overflow-x-auto">
         <table className="w-full border-collapse border border-border rounded-lg">
           <thead>
             <tr className="bg-muted">
               <th className="border border-border p-3 text-left font-semibold">Feature</th>
               <th className="border border-border p-3 text-center font-semibold">Token Sniffer</th>
-              <th className="border border-border p-3 text-center font-semibold">TokenHealthScan</th>
+              <th className="border border-border p-3 text-center font-semibold">Token Health Scan</th>
             </tr>
           </thead>
           <tbody>

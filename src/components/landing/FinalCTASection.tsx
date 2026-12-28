@@ -14,7 +14,7 @@ const FinalCTASection = memo(() => {
           <p className="text-base md:text-lg opacity-90 mb-6 md:mb-8 leading-relaxed">
             Scan your protocol's token. Get a score, a breakdown, and a ranked fix list — in 60 seconds. Free, no login.
           </p>
-          <Button variant="outline" size="lg" asChild className="bg-transparent border-white hover:bg-white hover:text-primary h-12 px-6 text-base">
+          <Button variant="outline" size="lg" asChild className="bg-transparent border-white hover:bg-card hover:text-primary h-12 px-6 text-base">
             <a href="https://tokenhealthscan.com">
               Scan Your Token Now →
             </a>

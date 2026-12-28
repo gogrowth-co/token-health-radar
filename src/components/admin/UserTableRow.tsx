@@ -36,14 +36,14 @@ export default function UserTableRow({ user, onMakeAdmin, onRemoveAdmin }: UserT
       <TableCell className="font-medium">
         {user.name || 'Unknown'}
         {user.is_admin && (
-          <Crown className="inline w-4 h-4 ml-2 text-purple-600" />
+          <Crown className="inline w-4 h-4 ml-2 text-primary" />
         )}
       </TableCell>
       <TableCell>{user.email}</TableCell>
       <TableCell className="text-center">
         {user.scans_used || 0}
         {user.is_admin && (
-          <span className="text-xs text-purple-600 ml-1">(∞)</span>
+          <span className="text-xs text-primary ml-1">(∞)</span>
         )}
       </TableCell>
       <TableCell>
@@ -56,7 +56,7 @@ export default function UserTableRow({ user, onMakeAdmin, onRemoveAdmin }: UserT
             <Button
               size="sm"
               onClick={() => onMakeAdmin(user)}
-              className="bg-purple-600 hover:bg-purple-700"
+              className="bg-primary hover:bg-primary/90"
             >
               <Crown className="w-3 h-3 mr-1" />
               Make Admin

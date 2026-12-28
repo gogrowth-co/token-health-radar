@@ -34,9 +34,9 @@ export default function AgentSearchInput({ large }: AgentSearchInputProps) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex gap-2 w-full">
+    <form onSubmit={handleSubmit} className="flex w-full flex-wrap gap-2 sm:flex-nowrap">
       <Select value={chain} onValueChange={setChain}>
-        <SelectTrigger className={`w-[120px] ${large ? "h-12" : "h-10"}`}>
+        <SelectTrigger aria-label="Chain to scan on" className={`w-[120px] shrink-0 ${large ? "h-12" : "h-10"}`}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -45,16 +45,17 @@ export default function AgentSearchInput({ large }: AgentSearchInputProps) {
           ))}
         </SelectContent>
       </Select>
-      <div className="relative flex-1">
+      <div className="relative min-w-0 flex-1">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <Input
           value={query}
           onChange={e => setQuery(e.target.value)}
-          placeholder="Enter agent ID or search by name"
+          placeholder="Agent ID or name"
+          aria-label="Agent ID or name"
           className={`pl-9 ${large ? "h-12 text-base" : "h-10"}`}
         />
       </div>
-      <Button type="submit" className={large ? "h-12 px-6" : ""}>
+      <Button type="submit" className={`w-full sm:w-auto ${large ? "h-12 px-6" : ""}`}>
         Scan
       </Button>
     </form>

@@ -9,20 +9,20 @@ export default function AdminUserBadge({ status }: AdminUserBadgeProps) {
   switch (status) {
     case 'admin':
       return (
-        <Badge className="bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300">
+        <Badge className="bg-primary/10 text-primary ">
           <Crown className="w-3 h-3 mr-1" />
           Admin
         </Badge>
       );
     case 'active':
       return (
-        <Badge className="bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300">
+        <Badge className="bg-success/10 text-success ">
           Active
         </Badge>
       );
     case 'banned':
       return (
-        <Badge className="bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300">
+        <Badge className="bg-danger/10 text-danger ">
           <Ban className="w-3 h-3 mr-1" />
           Banned
         </Badge>

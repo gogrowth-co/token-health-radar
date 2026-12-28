@@ -25,27 +25,27 @@ export default function CategoryFeatureCard({
     const baseClasses = "text-xs font-medium px-2.5 py-0.5 rounded-full";
     
     const variantClasses = {
-      gray: "bg-gray-200 text-gray-700 dark:bg-gray-800 dark:text-gray-400",
-      blue: "bg-blue-100 text-blue-600 dark:bg-blue-900 dark:text-blue-300",
-      green: "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300",
-      red: "bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300", 
-      orange: "bg-orange-100 text-orange-700 dark:bg-orange-900 dark:text-orange-300",
-      yellow: "bg-yellow-100 text-yellow-700 dark:bg-yellow-900 dark:text-yellow-300"
+      gray: "bg-muted text-foreground  ",
+      blue: "bg-primary/10 text-primary  ",
+      green: "bg-success/10 text-success  ",
+      red: "bg-danger/10 text-danger  ", 
+      orange: "bg-warning/10 text-warning  ",
+      yellow: "bg-warning/10 text-warning  "
     };
     
     return cn(baseClasses, variantClasses[variant]);
   };
   
   return (
-    <div className="relative p-5 rounded-lg bg-white dark:bg-muted border border-gray-100 dark:border-gray-700 shadow-sm min-h-[140px] flex flex-col">
+    <div className="relative p-5 rounded-lg bg-card dark:bg-muted border border-border shadow-sm min-h-[140px] flex flex-col">
       <div className="flex items-center gap-2 mb-2">
-        <Icon className="h-5 w-5 text-gray-700 dark:text-gray-300" />
-        <h3 className="font-semibold text-lg text-gray-900 dark:text-white">
+        <Icon className="h-5 w-5 text-foreground " />
+        <h3 className="font-semibold text-lg text-foreground ">
           {title}
         </h3>
       </div>
       
-      <div className="text-sm text-gray-500 dark:text-gray-400 mb-3">
+      <div className="text-sm text-muted-foreground mb-3">
         {description}
       </div>
       
