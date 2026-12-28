@@ -55,17 +55,19 @@ jobs:
         uses: actions/upload-artifact@v7
         with: { name: 'shots-${{ matrix.browser }}-${{ matrix.sizes }}', path: shots, retention-days: 5 }
 
-  # GitHub is often short of Macs (a job that gets none in 15 minutes is dropped), so three Macs share the Apple devices
+  # One Mac per simulator. Desktop Safari on the Intel Mac: the others draw no canvas, or nothing at all, not even a bare test page.
+  # GitHub is often short of Macs and drops a job that got none in 15 minutes: "Re-run failed jobs" puts only those back in line.
   apple:
     needs: build
     strategy:
       fail-fast: false
       matrix:
         include:
-          # desktop Safari on macos-15: on macos-26 it draws an empty window (2026-12-28, also for a bare test page)
-          - { name: safari, os: macos-15, safari: 'yes', devices: '' }
-          - { name: apple-1, os: macos-26, safari: '', devices: 'iphone-17=iPhone 17;iphone-se=iPhone SE (3rd generation)' }
-          - { name: apple-2, os: macos-15, safari: '', devices: 'ipad-mini=iPad mini (A17 Pro);iphone-17-pro-max=iPhone 17 Pro Max' }
+          - { name: safari, os: macos-15-intel, safari: 'yes', devices: '' }
+          - { name: iphone-17, os: macos-26, safari: '', devices: 'iphone-17=iPhone 17' }
+          - { name: iphone-se, os: macos-26, safari: '', devices: 'iphone-se=iPhone SE (3rd generation)' }
+          - { name: iphone-17-pro-max, os: macos-26, safari: '', devices: 'iphone-17-pro-max=iPhone 17 Pro Max' }
+          - { name: ipad-mini, os: macos-26, safari: '', devices: 'ipad-mini=iPad mini (A17 Pro)' }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 110
     steps:

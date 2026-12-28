@@ -1,6 +1,6 @@
 import { AlertTriangle, Info } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { SCOPE_LINE, isLabelled, limitSummary, networkNote, noOverallText, type V3Score } from "../../supabase/functions/_shared/scoreText";
+import { SCOPE_LINE, hasDanger, isLabelled, limitSources, limitSummary, networkNote, noOverallText, type V3Score } from "../../supabase/functions/_shared/scoreText";
 
 /**
  * What holds the overall score down, right under it (scoring 3.x). One message, three cases: a stablecoin or wrapped token gets its
@@ -12,7 +12,7 @@ export default function ScoreFindings({ scoring }: { scoring: V3Score }) {
   const noOverall = typeof scoring.overall !== "number";
 
   if (labelled || noOverall || found) {
-    const danger = !!found;
+    const danger = hasDanger(scoring);
     return (
       <Alert className={danger ? "border-danger/50 bg-danger/10 " : "border-border bg-muted/40"} data-score-findings={labelled ? "label" : noOverall ? "no-overall" : "limit"}>
         {danger ? <AlertTriangle className="h-4 w-4 !text-danger dark:!text-danger" /> : <Info className="h-4 w-4" />}
@@ -34,6 +34,14 @@ export default function ScoreFindings({ scoring }: { scoring: V3Score }) {
             </div>
           )}
           {!noOverall && found?.held && <p>The five scores alone would average {scoring.average}. This finding sets the maximum.</p>}
+          {limitSources(scoring).length > 0 && (
+            <p data-score-sources>
+              {limitSources(scoring).length > 1 ? "Sources: " : "Source: "}
+              {limitSources(scoring).map((x, i) => (
+                <span key={x.url}>{i > 0 ? ", " : ""}<a href={x.url} target="_blank" rel="noopener noreferrer nofollow" className="underline">{x.site}</a></span>
+              ))}
+            </p>
+          )}
           {networkNote(scoring) && <p>{networkNote(scoring)}</p>}
           {!labelled && <p className="text-muted-foreground">{SCOPE_LINE}</p>}
         </AlertDescription>

@@ -190,7 +190,7 @@ async function refresh(ref: any, opts: { maxAge: number; noRescan: boolean; forc
       name: rc.metadata.tokenName, symbol: t.symbol, chainLabel: CHAIN_LABEL[t.chain] ?? t.chain, logo: await logoData(cache?.logo_url ?? null),
       overall: rc.metadata.overallScore ?? null, scores: rc.metadata.scores, partial: !!rc.metadata.partial, price: fmtPrice(cache?.current_price_usd ?? rc.metadata.currentPrice ?? null),
       mcap: fmtCap(cache?.market_cap_usd ?? rc.metadata.marketCap ?? null), date: at.slice(0, 10),
-      ...(rc.metadata.limits ? { finding: rc.metadata.limits[0]?.text ?? null, notEnoughData: rc.metadata.overallScore == null } : {}),
+      ...(rc.metadata.limits ? { finding: rc.metadata.limits.find((l) => l.max < 100)?.text ?? null, /* a notice or a caution (max 100) is not the card's red finding: it is too long for one line and it is not a danger */ notEnoughData: rc.metadata.overallScore == null } : {}),
     };
     // one image per request: an edge worker's CPU budget covers one rasterisation, not three (WORKER_RESOURCE_LIMIT, 2026-10-27)
     // one after the other, with one retry: three rasterising workers at once answered HTTP 546 (WORKER_LIMIT) for every image of

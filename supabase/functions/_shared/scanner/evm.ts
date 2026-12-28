@@ -23,13 +23,14 @@ interface EvmChain {
   honeypot: boolean;
   ethplorer: boolean;
   usdc: string;
+  usdcDecimals?: number; // 6 unless said: Binance-Peg USDC on BNB Chain has 18
   rpcs: Array<{ name: string; url: string }>;
 }
 
 // RPC endpoints verified 2026-09-24. bsc.drpc.org was ~150k blocks behind: last for BSC.
 export const EVM_CHAINS: Record<string, EvmChain> = {
   '0x1': { name: 'Ethereum', goplus: '1', cg: 'ethereum', nansen: 'ethereum', gecko: 'eth', kyber: 'ethereum', honeypot: true, ethplorer: true, usdc: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48', rpcs: [{ name: 'publicnode', url: 'https://ethereum-rpc.publicnode.com' }, { name: 'drpc', url: 'https://eth.drpc.org' }, { name: '1rpc', url: 'https://1rpc.io/eth' }] },
-  '0x38': { name: 'BSC', goplus: '56', cg: 'binance-smart-chain', nansen: 'bnb', gecko: 'bsc', kyber: 'bsc', honeypot: true, ethplorer: false, usdc: '0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d', rpcs: [{ name: 'publicnode', url: 'https://bsc-rpc.publicnode.com' }, { name: '1rpc', url: 'https://1rpc.io/bnb' }, { name: 'drpc', url: 'https://bsc.drpc.org' }] },
+  '0x38': { name: 'BSC', goplus: '56', cg: 'binance-smart-chain', nansen: 'bnb', gecko: 'bsc', kyber: 'bsc', honeypot: true, ethplorer: false, usdc: '0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d', usdcDecimals: 18, rpcs: [{ name: 'publicnode', url: 'https://bsc-rpc.publicnode.com' }, { name: '1rpc', url: 'https://1rpc.io/bnb' }, { name: 'drpc', url: 'https://bsc.drpc.org' }] },
   '0x2105': { name: 'Base', goplus: '8453', cg: 'base', nansen: 'base', gecko: 'base', kyber: 'base', honeypot: true, ethplorer: false, usdc: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', rpcs: [{ name: 'publicnode', url: 'https://base-rpc.publicnode.com' }, { name: 'base', url: 'https://mainnet.base.org' }, { name: 'drpc', url: 'https://base.drpc.org' }] },
   '0xa4b1': { name: 'Arbitrum', goplus: '42161', cg: 'arbitrum-one', nansen: 'arbitrum', gecko: 'arbitrum', kyber: 'arbitrum', honeypot: false, ethplorer: false, usdc: '0xaf88d065e77c8cC2239327C5EDb3A432268e5831', rpcs: [{ name: 'publicnode', url: 'https://arbitrum-one-rpc.publicnode.com' }, { name: 'arbitrum', url: 'https://arb1.arbitrum.io/rpc' }, { name: 'drpc', url: 'https://arbitrum.drpc.org' }] },
   '0x89': { name: 'Polygon', goplus: '137', cg: 'polygon-pos', nansen: 'polygon', gecko: 'polygon_pos', kyber: 'polygon', honeypot: false, ethplorer: false, usdc: '0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359', rpcs: [{ name: 'publicnode', url: 'https://polygon-bor-rpc.publicnode.com' }, { name: 'drpc', url: 'https://polygon.drpc.org' }] },
@@ -60,6 +61,15 @@ const VOTE_LOCKS: Record<string, string> = {
 const TREASURIES: Record<string, string> = {
   '0x1:0x677fd4ed8ae623f2f625deb2d64f2070e46ca1a1': 'Ondo Finance treasury', // etherscan: "Ondo Finance: Multisig 2"
   '0x1:0x78605df79524164911c144801f41e9811b7db73d': 'Mantle treasury', // etherscan: "Mantle: Treasury"
+};
+// Bridges and shared pool contracts, checked by hand 2026-12-28 (verified source name on Sourcify, quoted after each). Tokens in a
+// bridge live on another network, and one pool contract holds every pool's tokens: neither is a holder (MOG's "largest holder", 29.5%,
+// was the Base bridge). Never by the contract's own name alone.
+const SHARED_CONTRACTS: Record<string, { name: string; category: 'bridge' | 'dex_pool' }> = {
+  '0x1:0x3154cf16ccdb4c6d922629664174b904d80f2c35': { name: 'Base bridge', category: 'bridge' }, // Base L1StandardBridge ("L1ChugSplashProxy")
+  '0x1:0x3ee18b2214aff97000d974cf647e7c347e8fa585': { name: 'Wormhole bridge', category: 'bridge' }, // "TokenBridge" -> "BridgeImplementation"
+  '0x1:0x000000000004444c5dc75cb358380d2e3de08a90': { name: 'Uniswap v4 pools', category: 'dex_pool' }, // "PoolManager"
+  '0x2105:0x498581ff718922c3f8e6a244956af099b2652b2b': { name: 'Uniswap v4 pools', category: 'dex_pool' }, // "PoolManager"
 };
 // 0x…0001 is tagged "Burn" on Etherscan: SafeMoon's 71% there read as "one wallet we could not identify".
 const DEAD = new Set(['0x0000000000000000000000000000000000000000', '0x000000000000000000000000000000000000dead', '0x0000000000000000000000000000000000000001']);
@@ -123,7 +133,7 @@ const zeroAddr = (hex: string | null | undefined) => !hex || /^0x0*$/.test(hex);
 const addrFromWord = (hex: string) => '0x' + hex.slice(-40).toLowerCase();
 
 let goplusToken: { token: string; exp: number } | null = null;
-async function goplusAuth(ctx: ScanContext): Promise<Record<string, string>> {
+export async function goplusAuth(ctx: ScanContext): Promise<Record<string, string>> {
   const key = Deno.env.get('GOPLUS_APP_KEY');
   const secret = Deno.env.get('GOPLUS_APP_SECRET');
   if (!key || !secret) return {};
@@ -368,6 +378,14 @@ export const evmAdapter: ChainAdapter = {
           h.label_source = 'vote_lock_list';
           continue;
         }
+        const shared = SHARED_CONTRACTS[`${chainId}:${h.address}`];
+        if (shared) {
+          h.category = shared.category;
+          h.category_confidence = 'high';
+          h.label = shared.name;
+          h.label_source = 'shared_contract_list';
+          continue;
+        }
         const treasury = TREASURIES[`${chainId}:${h.address}`];
         if (treasury) {
           h.category = 'project_controlled';
@@ -377,7 +395,8 @@ export const evmAdapter: ChainAdapter = {
           continue;
         }
         const sym = market?.symbol && usable(market.symbol) ? String(market.symbol.value) : null;
-        const own = issuerExchangeOf(h.address, sym);
+        const cgId = market?.coingecko_id && usable(market.coingecko_id) ? String(market.coingecko_id.value) : null;
+        const own = issuerExchangeOf(h.address, sym, cgId);
         if (own) {
           h.category = 'project_controlled';
           h.category_confidence = 'high';
@@ -385,7 +404,7 @@ export const evmAdapter: ChainAdapter = {
           h.label_source = 'issuer_exchange';
           continue;
         }
-        const ex = exchangeOf(h.address, sym);
+        const ex = exchangeOf(h.address, sym, cgId);
         if (ex) {
           h.category = 'cex';
           h.category_confidence = 'high';
@@ -498,18 +517,18 @@ export const evmAdapter: ChainAdapter = {
     };
   },
 
-  async sellQuotes(ctx, address, decimals, priceUsd, chainId) {
+  async sellQuotes(ctx, address, decimals, priceUsd, chainId, side = false) {
     const chain = EVM_CHAINS[chainId];
     const quote = async (usd: number) => {
       const amount = BigInt(Math.floor((usd / priceUsd) * 10 ** Math.min(decimals, 18))) * 10n ** BigInt(Math.max(0, decimals - 18));
-      const r = await ctx.fetchJson('kyberswap_quote', `https://aggregator-api.kyberswap.com/${chain.kyber}/api/v1/routes?tokenIn=${address}&tokenOut=${chain.usdc}&amountIn=${amount}`, {
+      const r = await ctx.fetchJson(side ? 'kyberswap_quote_side' : 'kyberswap_quote', `https://aggregator-api.kyberswap.com/${chain.kyber}/api/v1/routes?tokenIn=${address}&tokenOut=${chain.usdc}&amountIn=${amount}`, {
         headers: { 'x-client-id': 'token-health-scan' },
         excerpt: (d) => ({ amountIn: d.data?.routeSummary?.amountIn, amountOut: d.data?.routeSummary?.amountOut }),
       });
       const rs = r.ok ? r.data?.data?.routeSummary : null;
-      return rs?.amountOut ? { ok: true as const, rate: Number(rs.amountOut) / 1e6 / (Number(amount) / 10 ** decimals), ref: r.ref } : { ok: false as const, reason: quoteReason(r), ref: r.ref };
+      return rs?.amountOut ? { ok: true as const, rate: Number(rs.amountOut) / 10 ** (chain.usdcDecimals ?? 6) / (Number(amount) / 10 ** decimals), ref: r.ref } : { ok: false as const, reason: quoteReason(r), ref: r.ref };
     };
-    return sellImpact(quote, address.toLowerCase() === chain.usdc.toLowerCase());
+    return sellImpact(quote, address.toLowerCase() === chain.usdc.toLowerCase(), side ? priceUsd : undefined);
   },
 };
 

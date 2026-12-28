@@ -49,6 +49,12 @@ for POL, whose code anyone can read; there it costs its 10 points and no more).
 - The supply on this network leaves out burn addresses, known pools, known locks (voting locks checked by hand included) and bridges.
   Contracts we cannot name stay in. Exchange balances stay in the supply too (customers' tokens are the easiest to sell), but an exchange
   is never one of the ten largest holders nor one of the "few wallets".
+- Exchange wallets are named on Solana too (since 2026-12-28, by the wallet that owns the token account): Binance's and Bybit's own
+  reserve files and DefiLlama's open adapters. Raydium's pool authority is a pool. Until then ZEREBRO read "ten wallets hold 76%" with
+  Bybit's 46% among them. Bridges and shared pool contracts checked by hand (evm.ts `SHARED_CONTRACTS`: Base bridge, Wormhole, Uniswap v4)
+  leave the supply on this network like any other bridge or pool.
+- When the issuing exchange's own wallets hold most of the ten wallets' share, the sentence says so (MX: "The exchange that issued it
+  holds 81%"), instead of "wallets we could not identify".
 - Total supply is taken with burned tokens out (a market total equal to the raw on-chain supply still counts them: Ocean).
 - The unlock share divides by the largest circulating figure, and never by less than what the schedule itself says is unlocked.
 - When one supply source did not answer, "nearly everything circulates" earns nothing and the score is partial.
@@ -70,6 +76,10 @@ for POL, whose code anyone can read; there it costs its 10 points and no more).
 | Cost of selling $100,000 | 15 | under 1%: 15; 3: 11; 10: 6; 30: 2; above: 0 |
 | Volume in 24 hours, exchanges included | 25 | under $10K: 0; 100K: 4; 1M: 10; 10M: 18; above: 25 |
 | Pools that trade (0.1% of their size a day or more) | 25 | under $10K: 0; 50K: 4; 250K: 9; 1M: 15; 10M: 20; above: 25 |
+
+The cost of selling is the best quote on any network the token lives on that we scan (CoinGecko's contract list): APR read 24% from its
+Ethereum pools while the same sale on BNB Chain lost 8%. The other networks are asked only when this network's quote does not already earn
+full points, and their failures are not counted as gaps in the scan.
 
 Limits: 20 when selling $10,000 loses 20% or more, unless the token trades $1 million a day or more on all venues (then the loss is shown
 for this network and caps nothing: MAGIC); 10 when it barely trades (known volume under $10K a day; pools are not asked, a dead token can
@@ -114,6 +124,17 @@ data", and the dangers we did find are still listed.
 | 25% or more of the circulating supply unlocks within 90 days | 40 |
 | The price fell 70% or more in 30 days | 40 |
 
+Findings that are shown beside the score and limit nothing (since 3.0.1, Gabriel 2026-12-28, after the fourth unseen test):
+
+| Finding | Why it limits nothing |
+|---|---|
+| A notice (issuers.ts `NOTICES`): a pending lawsuit, a regulator's charge or order, a published investigation, a bankruptcy of a company that is not the issuer. Always with its date and its source, "accuses" or "alleged" for anything undecided | An accusation is not a finding. A limit on one would punish anyone who gets sued. So a token with a pending fraud lawsuit can show a high score with the notice next to it |
+| No market site reports how many of these tokens circulate (`supply_unknown`) | There is no total in that case anyway; the caution replaces silence (LGNS had no total and no warning). Not shown when a source merely failed to answer |
+| Selling $10,000 on this network would lose about X% (`costly_exit_here`) | The token trades $1 million a day or more elsewhere |
+
+The failed-issuer list takes official pages only (court, regulator, bankruptcy administrator). MOVE is a notice, not a failed issuer: the
+bankrupt company is its former developer.
+
 Distance from the all-time high is not used: CRV, GRT and ICP are 96% or more below theirs, so it does not tell a bad token from a good one.
 
 ## Tokens that get a label and no scores
@@ -133,7 +154,7 @@ It cannot see fraud by an issuer before a court or regulator does. The page says
 
 - `overall`: number or null. `overall_reason`: why it is null.
 - `average`: the weighted average before limits.
-- `limits`: `[{ code, max, text }]`, strictest first. Present even when `overall` is null.
+- `limits`: `[{ code, max, text, source? }]`, strictest first. Present even when `overall` is null. `max` 100 = shown, limits nothing.
 - `token_class`: `{ class, label, note }`; `class` is `ordinary` for scored tokens.
 - `partial`: `[{ dimension, input, why }]`.
 - `dimensions.<name>`: `score`, `status`, `reason`, `inputs_used` (`{ value, points, max }`), `inputs_excluded`, `partial`, `limit`.

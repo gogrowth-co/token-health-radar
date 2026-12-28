@@ -1,6 +1,6 @@
 // @ts-nocheck: ported verbatim from token-health-scan scripts/regenerate-token-snapshots.mjs (2026-10-27): the bot-facing token page
 // (seo-snapshots/token/<symbol>/index.html) the site serves to crawlers and link previews, with the scan time in <time datetime>.
-import { SCOPE_LINE } from "../scoreText.ts";
+import { SCOPE_LINE, limitSources } from "../scoreText.ts";
 const SITE_URL = "https://tokenhealthscan.com";
 const SITE_NAME = "Token Health Scan";
 const TWITTER_HANDLE = "@tokenhealthscan";
@@ -230,7 +230,7 @@ export function renderTokenPage(t) {
       t.price_usd && !moved ? `Current price: <strong>$${Number(t.price_usd).toFixed(6)}</strong>.` : ""
     } ${t.scanned_at ? `${labelled ? "Read in" : "Scores from"} our scan of <time datetime="${esc(t.scanned_at)}">${esc(t.scanned_at.slice(0, 16).replace("T", " "))} UTC</time>.` : `Last updated ${(t.updated_at || new Date().toISOString()).split("T")[0]}.`}</p>
 
-    ${v3?.limitLine && !noScores ? `<p><strong>${esc(v3.limitLine)}</strong></p>` : ""}${v3 && !noScores ? `<p>${esc(SCOPE_LINE)}</p>` : ""}
+    ${v3?.limitLine && !noScores ? `<p><strong>${esc(v3.limitLine)}</strong></p>` : ""}${v3 && !moved && limitSources(v3).length ? `<p>${limitSources(v3).length > 1 ? "Sources" : "Source"}: ${limitSources(v3).map((x) => `<a href="${esc(x.url)}" rel="nofollow noopener">${esc(x.site)}</a>`).join(", ")}</p>` : ""}${v3 && !noScores ? `<p>${esc(SCOPE_LINE)}</p>` : ""}
     ${t.notice ? `<p><strong>${esc(t.notice.text)}</strong>${t.notice.newSymbol ? ` <a href="${SITE_URL}/token/${encodeURIComponent(t.notice.newSymbol.toLowerCase())}">See the ${esc(t.notice.newSymbol.toUpperCase())} report</a>.` : ""}${t.notice.sourceUrl ? ` <a href="${esc(t.notice.sourceUrl)}" rel="nofollow noopener">Official source</a>.` : ""}</p>` : ""}
     <div class="grid"${noScores ? " hidden" : ""} data-scores="${esc(JSON.stringify({ overall: t.overall_score ?? null, security: t.security_score ?? null, liquidity: t.liquidity_score ?? null, tokenomics: t.tokenomics_score ?? null, community: t.community_score ?? null, development: t.development_score ?? null }))}">
       <div class="card"><div class="score ${scoreClass(overall)}">${overall}</div><div class="label">Overall${!scored ? (v3 ? " (not enough data)" : " (not scored)") : t.partial?.length ? " (partial)" : ""}</div></div>

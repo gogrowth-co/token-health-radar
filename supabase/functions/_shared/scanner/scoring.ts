@@ -12,11 +12,11 @@
 // reason. `partial` names what a score had to do without.
 import { type Field, usable } from './field.ts';
 import { isRenounced } from './evm.ts';
-import { failedIssuer } from './issuers.ts';
+import { failedIssuer, noticeFor } from './issuers.ts';
 import type { TokenClass } from './token-class.ts';
 import type { ScanRecord } from './types.ts';
 
-export const SCORING_VERSION = '3.0.0';
+export const SCORING_VERSION = '3.0.1'; // 3.0.1 (2026-12-28): notices and the supply caution, which limit nothing; data fixes only otherwise
 
 export interface DimensionScore {
   score: number | null;
@@ -27,7 +27,7 @@ export interface DimensionScore {
   partial?: Record<string, { why: string; max: number }>; // what the score had to do without, or settled the cautious way
   limit?: { code: string; max: number; text: string }; // a finding that holds this score down
 }
-export interface Limit { code: string; max: number; text: string }
+export interface Limit { code: string; max: number; text: string; source?: string } // max 100: shown beside the score, limits nothing
 export interface ScoreResult {
   scoring_version: string;
   overall: number | null;
@@ -216,6 +216,9 @@ function fewText(rec: ScanRecord, one: number | null, ten: number | null): strin
   const who = rec.control?.unidentified;
   if (one !== null && one >= 50 && rec.control?.issuer_exchange) return `The exchange that issued it holds ${Math.round(one)}% of the supply on this network`;
   if (one !== null && one >= 50) return `One wallet${who?.top1 ? ' we could not identify' : ''} holds ${Math.round(one)}% of the supply on this network`;
+  // MX: five of the ten were MEXC's own published wallets with 81%. "Some we could not identify" hid the one thing we did know.
+  const own = rec.control?.issuer_exchange_top10_pct ?? 0;
+  if (ten !== null && ten >= 70 && own >= ten / 2) return `The exchange that issued it holds ${Math.round(own)}% of the supply on this network`;
   if (ten !== null && ten >= 70) return `Ten wallets${who?.top10 ? ', some we could not identify,' : ''} hold ${Math.round(ten)}% of the supply on this network`;
   return null;
 }
@@ -294,18 +297,29 @@ export function overallLimits(rec: ScanRecord): Limit[] {
   if (failed) out.push({ code: 'issuer_failed', max: 20, text: failed.what });
   if (barelyTrades(rec)) out.push({ code: 'barely_trades', max: 20, text: 'It barely trades' });
   const cost = val(rec.liquidity.slippage_10k_pct);
-  if (cost !== null && cost >= 20) out.push(busyElsewhere(rec) ? { code: 'costly_exit_here', max: 100, text: `Selling $10,000 on this network would lose about ${Math.round(cost)}%` } : { code: 'costly_exit', max: 35, text: `Selling $10,000 would lose about ${Math.round(cost)}%` });
+  // `cost` is the best quote on any network the token lives on; `here` is the scanned network's own, when that is a different figure.
+  // "On this network" always carries this network's number, never another one's (hostile review, 2026-12-28).
+  const here = val(rec.liquidity.slippage_10k_here_pct) ?? cost;
+  if (cost !== null && cost >= 20 && !busyElsewhere(rec)) out.push({ code: 'costly_exit', max: 35, text: `Selling $10,000 would lose about ${Math.round(cost)}%` });
+  else if (here !== null && here >= 20) out.push({ code: 'costly_exit_here', max: 100, text: `Selling $10,000 on this network would lose about ${Math.round(here)}%` });
   const few = fewWallets(rec);
   if (few) out.push({ code: 'few_wallets', max: few.max, text: few.text });
   const un = unlock90(rec);
   if (un && un.pct >= 25) out.push({ code: 'big_unlock', max: 40, text: `${un.least ? 'At least ' : ''}${Math.round(un.pct)}% of the circulating supply unlocks within 90 days` });
   const month = val(rec.market.price_change_30d_pct);
   if (month !== null && month <= -70) out.push({ code: 'crashed', max: 40, text: `The price fell ${Math.round(-month)}% in 30 days` });
+  // Shown, never a limit (max 100). No market site reports a circulating supply: nobody can say how much of it could be sold (LGNS had
+  // no total and no warning at all). Not when a source merely failed to answer: that is our gap, not a fact about the token.
+  const circ = rec.market.circulating_supply;
+  if (!usable(circ) && !positives(circ).length && !circ?.lost && !TRANSIENT.test(why(circ))) out.push({ code: 'supply_unknown', max: 100, text: 'No market site reports how many of these tokens circulate' });
+  const notice = noticeFor(val(rec.market.coingecko_id), rec.chain_id, rec.address_key ?? '');
+  if (notice) out.push({ code: 'notice', max: 100, text: notice.text, source: notice.source });
+  if (failed) out[out.findIndex((l) => l.code === 'issuer_failed')].source = failed.source;
   return out.sort((a, b) => a.max - b.max);
 }
 
 // A labelled token (stablecoin, wrapped...) has no scores, but these are true of any token and must be shown.
-const LABEL_LIMITS = new Set(['cannot_sell', 'issuer_failed', 'barely_trades']);
+const LABEL_LIMITS = new Set(['cannot_sell', 'issuer_failed', 'barely_trades', 'notice']);
 
 export function scoreRecord(rec: ScanRecord): ScoreResult {
   const cls = rec.token_class;
