@@ -408,11 +408,7 @@
           "rel": 0.01,
           "evidence": "sum of the three 2027-01-17 cliffs"
         },
-        "unlocks.unlock_90d_amount": {
-          "status": "unknown",
-          "reason": "no_data",
-          "evidence": "DeFiLlama emissions/ondo-finance: no dated events in the window, but 23.8% of supply (2,376,156,513) is unscheduled ('tbd'), so a 0 would be a lower bound presented as a measurement (checked 2026-09-25)"
-        },
+        "unlocks.unlock_90d_amount": {"approx": 1710101380, "rel": 0.01, "evidence": "3.0 (2026-12-27): the three 2027-01-17 cliffs fall inside the 90-day window; the schedule is incomplete (23.8% unscheduled), so the amount is reported as a minimum (bound lower), no longer as unknown"},
         "chain.mint_authority_active": {
           "status": "ok",
           "eq": true,
