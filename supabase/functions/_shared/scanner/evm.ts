@@ -123,7 +123,7 @@ const zeroAddr = (hex: string | null | undefined) => !hex || /^0x0*$/.test(hex);
 const addrFromWord = (hex: string) => '0x' + hex.slice(-40).toLowerCase();
 
 let goplusToken: { token: string; exp: number } | null = null;
-async function goplusAuth(ctx: ScanContext): Promise<Record<string, string>> {
+export async function goplusAuth(ctx: ScanContext): Promise<Record<string, string>> {
   const key = Deno.env.get('GOPLUS_APP_KEY');
   const secret = Deno.env.get('GOPLUS_APP_SECRET');
   if (!key || !secret) return {};
