@@ -11,6 +11,7 @@ if [ -n "$1" ]; then
 fi
 [ -z "$2" ] && exit $bad
 npm install -g appium@3 --no-audit --no-fund && appium driver install xcuitest || exit 1
+sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"; xcodebuild -version | head -1
 appium --port 4723 --log-level info > appium.log 2>&1 &
 for i in $(seq 30); do curl -sf http://127.0.0.1:4723/status > /dev/null && break; sleep 2; done
 RT=$(xcrun simctl list runtimes -j | python3 -c "import json,sys;r=[x for x in json.load(sys.stdin)['runtimes'] if x['isAvailable'] and x['platform']=='iOS'];r.sort(key=lambda x:[int(n) for n in x['version'].split('.')]);print(r[-1]['identifier'])")

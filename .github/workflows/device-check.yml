@@ -65,7 +65,7 @@ jobs:
           # desktop Safari on macos-15: on macos-26 it draws an empty window (2026-12-28, also for a bare test page)
           - { name: safari, os: macos-15, safari: 'yes', devices: '' }
           - { name: apple-1, os: macos-26, safari: '', devices: 'iphone-17=iPhone 17;iphone-se=iPhone SE (3rd generation)' }
-          - { name: apple-2, os: macos-26, safari: '', devices: 'ipad-mini=iPad mini (A17 Pro);iphone-17-pro-max=iPhone 17 Pro Max' }
+          - { name: apple-2, os: macos-15, safari: '', devices: 'ipad-mini=iPad mini (A17 Pro);iphone-17-pro-max=iPhone 17 Pro Max' }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 110
     steps:
