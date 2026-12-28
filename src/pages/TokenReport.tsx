@@ -623,7 +623,7 @@ export default function TokenReport() {
         {/* Scores Grid */}
         {!noScores && <section className="mb-8">
           <h2 className="text-2xl font-semibold mb-4">Risk Analysis Scores</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4 [&>*]:lg:col-span-2 [&>*:nth-last-child(-n+2)]:lg:col-span-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4 [&>*:last-child]:md:max-lg:col-span-2 [&>*]:lg:col-span-2 [&>*:nth-last-child(-n+2)]:lg:col-span-3">
             {([
               ["Security", "security", Shield, reportData.securityAnalysis],
               ["Tokenomics", "tokenomics", DollarSign, reportData.tokenomicsAnalysis],

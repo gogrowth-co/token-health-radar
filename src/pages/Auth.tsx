@@ -195,7 +195,7 @@ export default function Auth() {
       </Helmet>
       {/* Left panel with branding */}
       <div className="on-scene tone-brand relative isolate hidden overflow-hidden p-8 lg:flex lg:w-1/2 flex-col justify-center [--horizon:72%]">
-        <ScanScene />
+        <ScanScene boxed />
         <div className="relative max-w-md mx-auto">
           <p className="text-3xl font-bold mb-6">Token Health Scan</p>
           <p className="text-xl opacity-90 mb-6">

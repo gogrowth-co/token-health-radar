@@ -310,8 +310,12 @@
   }
   /* light theme: a short fade, so the night scene does not end on a hard straight edge against the light page */
   :root:not(.dark) .scene-fade {
-    height: 56px;
+    height: 28px;
     background: linear-gradient(180deg, transparent, hsl(var(--background)));
+  }
+  /* a card or a full screen ends on its own edge: a fade there reads as fog over the city lights */
+  :root:not(.dark) .scene-fade-boxed {
+    display: none;
   }
   @keyframes scene-sweep {
     to { transform: rotate(360deg); }
@@ -375,7 +379,7 @@
 
   /* still used by the comparison page: without it that title fell back to body size */
   .hero-title {
-    @apply text-4xl font-medium md:text-5xl;
+    @apply text-4xl font-bold md:text-5xl;
   }
   .hero-subtitle {
     @apply text-base leading-relaxed text-muted-foreground;

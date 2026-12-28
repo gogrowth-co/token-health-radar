@@ -7,6 +7,8 @@ interface ScanSceneProps {
   seed?: string;
   /** the verdict behind the light; the scene repaints when it changes (a fresh scan, a scan that just succeeded) */
   tone?: string;
+  /** the scene is a card or fills the screen, so there is no page under it to melt into (light theme) */
+  boxed?: boolean;
   children?: ReactNode;
 }
 
@@ -144,7 +146,7 @@ function draw(canvas: HTMLCanvasElement, seed: string) {
  * in the colour of the verdict (a tone-* class on an ancestor), the scan's signals on the ground in that colour. Painted once
  * on a canvas, no animation; it is a night scene in both themes, so text on it is always light.
  */
-export default function ScanScene({ horizon, seed = "token-health-scan", tone, children }: ScanSceneProps) {
+export default function ScanScene({ horizon, seed = "token-health-scan", tone, boxed = false, children }: ScanSceneProps) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = ref.current; if (!canvas?.parentElement) return;
@@ -160,7 +162,7 @@ export default function ScanScene({ horizon, seed = "token-health-scan", tone, c
     <div className="scene" style={style} aria-hidden="true">
       <canvas ref={ref} className="absolute inset-0 h-full w-full" />
       {children}
-      <div className="scene-fade" />
+      <div className={boxed ? "scene-fade scene-fade-boxed" : "scene-fade"} />
     </div>
   );
 }

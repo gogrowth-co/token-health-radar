@@ -138,8 +138,8 @@ export default function AgentDirectory() {
                   className="block"
                 >
                   <Card className="border-border bg-card hover:bg-accent/40 transition-colors cursor-pointer">
-                    <CardContent className="py-4 flex items-center gap-4">
-                      <span className="text-xs text-muted-foreground font-mono w-6 text-right">
+                    <CardContent className="flex items-center gap-3 px-4 py-4 sm:gap-4 sm:px-6">
+                      <span className="hidden w-6 text-right font-mono text-xs text-muted-foreground sm:block">
                         {(page - 1) * pageSize + i + 1}
                       </span>
                       <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-sm font-bold text-primary">
@@ -147,9 +147,9 @@ export default function AgentDirectory() {
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="font-semibold text-sm truncate">{agent.name}</p>
-                        <div className="flex items-center gap-2 mt-0.5">
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
                           <Badge variant="secondary" className="text-xs">{agent.chain}</Badge>
-                          <span className="text-xs text-muted-foreground">ID: {agent.agentId}</span>
+                          <span className="whitespace-nowrap text-xs text-muted-foreground">ID: {agent.agentId}</span>
                         </div>
                       </div>
                       <Button variant="outline" size="sm" className="text-xs h-7 shrink-0">

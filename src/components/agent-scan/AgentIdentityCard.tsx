@@ -39,7 +39,7 @@ export default function AgentIdentityCard({ data, score, label }: AgentIdentityC
 
   return (
     <div ref={sectionRef} className={`on-scene ${toneClass(tone)} relative isolate overflow-hidden rounded-xl border`}>
-      <ScanScene seed={`${data.agent.chain}:${data.agent.agentId}`} horizon={horizon} tone={tone} />
+      <ScanScene seed={`${data.agent.chain}:${data.agent.agentId}`} horizon={horizon} tone={tone} boxed />
 
       <div className="relative grid gap-8 p-6 md:grid-cols-2 md:items-end md:px-8 md:pb-24 md:pt-12">
         {/* the verdict */}

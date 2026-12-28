@@ -7,11 +7,11 @@ export default function Footer() {
     <footer className="border-t">
       <div className="container flex flex-col items-center py-10 space-y-6">
         {/* Footer Content */}
-        <div className="flex flex-col md:flex-row items-center justify-between w-full">
-          <p className="text-center text-sm text-muted-foreground md:text-left">
+        <div className="flex w-full flex-col items-center justify-between lg:flex-row lg:gap-x-8">
+          <p className="whitespace-nowrap text-center text-sm text-muted-foreground">
             &copy; {new Date().getFullYear()} Token Health Scan. All rights reserved.
           </p>
-          <nav className="mt-4 flex flex-col gap-0 text-center md:mt-0 md:flex-row md:flex-wrap md:justify-end md:gap-x-6 md:gap-y-2 md:text-left">
+          <nav className="mt-4 flex flex-col gap-0 text-center md:flex-row md:flex-wrap md:justify-center md:gap-x-6 md:gap-y-2 lg:mt-0 lg:justify-end">
             <Link to="/token-scan-guide" className="inline-flex min-h-[44px] items-center justify-center whitespace-nowrap text-sm text-muted-foreground underline-offset-4 hover:underline md:min-h-0">
               Token Scan Guide
             </Link>

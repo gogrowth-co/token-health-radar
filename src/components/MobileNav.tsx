@@ -38,12 +38,13 @@ export default function MobileNav() {
       </SheetTrigger>
       <SheetContent
         aria-describedby={undefined}
-        className="w-64 overflow-y-auto overscroll-contain p-0"
+        className="flex w-64 flex-col gap-0 p-0"
         // any link closes the menu, the sign up button included
         onClick={(e) => (e.target as HTMLElement).closest("a") && setIsOpen(false)}
       >
-        <SheetTitle className="flex min-h-[56px] items-center border-b px-7 text-base">Menu</SheetTitle>
-        <nav className="flex flex-col space-y-1 p-4">
+        <SheetTitle className="flex min-h-[56px] shrink-0 items-center border-b px-7 text-base">Menu</SheetTitle>
+        {/* only the links scroll: the title and the close button stay in sight on a phone held sideways */}
+        <nav className="flex min-h-0 flex-1 flex-col space-y-1 overflow-y-auto overscroll-contain p-4 [&>*]:shrink-0">
           {LINKS.map(([to, label]) => (
             <Link key={to} to={to} className="flex min-h-[44px] items-center rounded px-3 py-3 text-base font-medium hover:bg-accent">
               {label}
@@ -53,8 +54,8 @@ export default function MobileNav() {
             <span className="text-base font-medium">Light or dark</span>
             <ThemeToggle />
           </div>
-          <div className="border-t pt-4">
-            <AuthButton />
+          <div className="border-t px-3 pt-4">
+            <AuthButton showLogin />
           </div>
         </nav>
       </SheetContent>

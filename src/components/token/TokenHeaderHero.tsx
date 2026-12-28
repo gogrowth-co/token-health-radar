@@ -39,7 +39,7 @@ export default function TokenHeaderHero({ symbol, name, logoUrl, overallScore, c
   return (
     <header ref={sectionRef} className={`on-scene ${toneClass(tone)} relative isolate overflow-hidden rounded-xl border`} aria-label={`${symbol} hero header`}>
       {/* the scene, not the token's cover picture: the cover has its own score drawn in and would show the number twice */}
-      <ScanScene seed={symbol} horizon={horizon} tone={tone} />
+      <ScanScene seed={symbol} horizon={horizon} tone={tone} boxed />
       {/* scrim for legibility, lit from below in the colour of the verdict */}
 
       <div className="relative grid gap-8 p-6 md:grid-cols-2 md:items-end md:px-8 md:pb-24 md:pt-12">
