@@ -25,7 +25,7 @@ const ReportPreviewSection = memo(() => {
             </picture>
           </div>
           <p className="text-center text-sm text-muted-foreground mt-4">
-            Real report showing smart contract flags, liquidity, and token data
+            A real scan result: the score, its verdict and the five angles
           </p>
         </div>
       </div>

@@ -60,8 +60,11 @@ function draw(canvas: HTMLCanvasElement, seed: string) {
   // stars, fewer and fainter toward the horizon
   const stars = Math.min(260, Math.round((w * hy) / 5200));
   for (let i = 0; i < stars; i++) {
-    const x = rand() * w, y = rand() * rand() * hy * 0.95, r = 0.3 + rand() * rand() * 1.1;
-    ctx.fillStyle = `hsl(220 60% 92% / ${0.25 + rand() * 0.65})`;
+    const x = rand() * w, y = rand() * rand() * hy * 0.95;
+    // text sits on the left of every hero: stars there stay faint and small, so one never reads as a dot on a letter
+    const overText = x < w * 0.62;
+    const r = overText ? 0.3 + rand() * 0.25 : 0.3 + rand() * rand() * 1.1;
+    ctx.fillStyle = `hsl(220 60% 92% / ${overText ? 0.12 + rand() * 0.2 : 0.25 + rand() * 0.65})`;
     ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill();
   }
   // atmosphere: the light follows the curve of the ground and takes the colour of the verdict
