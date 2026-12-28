@@ -12,8 +12,8 @@ export default function HolderWarningBanner({ top10Pct, top10ExcludingKnownPct }
   if (!w) return null;
   const strong = w.tone === "warning";
   return (
-    <Alert className={`mt-8 ${strong ? "border-red-500/50 bg-red-50 dark:bg-red-950/30" : "border-amber-500/50 bg-amber-50 dark:bg-amber-950/30"}`}>
-      {strong ? <AlertTriangle className="h-4 w-4 !text-red-600 dark:!text-red-400" /> : <Info className="h-4 w-4 !text-amber-600 dark:!text-amber-400" />}
+    <Alert className={`mt-8 ${strong ? "border-danger/50 bg-danger/10 " : "border-warning/50 bg-warning/10 "}`}>
+      {strong ? <AlertTriangle className="h-4 w-4 !text-danger dark:!text-danger" /> : <Info className="h-4 w-4 !text-warning dark:!text-warning" />}
       <AlertTitle>{w.title}</AlertTitle>
       <AlertDescription>{w.detail}</AlertDescription>
     </Alert>

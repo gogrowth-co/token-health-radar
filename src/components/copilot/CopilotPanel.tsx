@@ -65,7 +65,11 @@ interface ChatMessage {
         address: string;
         percentage: number;
         balance?: number;
+        label?: string;
       }>;
+      network?: string;
+      source?: string;
+      top10OutsidePercentage?: number;
       top10Percentage: number;
       concentrationRisk: string;
       giniCoefficient?: number;
@@ -128,9 +132,11 @@ export default function CopilotPanel({ token, standalone = false }: CopilotPanel
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  // Auto-scroll to bottom when messages change
+  // Keep the newest message in sight inside the chat box only. scrollIntoView moved the whole page, so a scan result opened
+  // on this box with the score out of sight above it.
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const box = messagesEndRef.current?.closest('[data-radix-scroll-area-viewport]');
+    box?.scrollTo({ top: box.scrollHeight, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }, [messages]);
 
   // Connection status and greeting message on mount
@@ -385,7 +391,7 @@ export default function CopilotPanel({ token, standalone = false }: CopilotPanel
 
       <CardContent className="space-y-4 p-0">
         {/* Messages Area */}
-        <ScrollArea className={`${standalone ? 'h-[500px]' : 'h-96'} px-6 pt-6`}>
+        <ScrollArea className={`${standalone ? 'h-[500px]' : 'h-auto [&>[data-radix-scroll-area-viewport]]:max-h-96'} px-6 pt-6`}>
           <div className="space-y-4">
             {messages.map(renderMessageBubble)}
             <div ref={messagesEndRef} />

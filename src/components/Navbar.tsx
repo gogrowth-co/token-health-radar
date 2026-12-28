@@ -2,59 +2,64 @@
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import ThemeToggle from "./ThemeToggle";
-import { Search, Shield } from "lucide-react";
+import { Shield } from "lucide-react";
+import BrandMark from "./BrandMark";
 import { AuthButton } from "./auth/AuthButton";
 import MobileNav from "./MobileNav";
 
 export default function Navbar() {
   return (
-    <header className="sticky top-0 z-40 w-full border-b bg-background/95 backdrop-blur">
-      <div className="container flex h-14 sm:h-16 items-center justify-between px-3 sm:px-4 md:px-6">
+    <header className="sticky top-0 z-40 w-full border-b border-border/60 bg-background/70 backdrop-blur-xl">
+      <div className="container flex h-16 items-center justify-between px-4 md:px-6">
         <div className="flex items-center gap-4 sm:gap-6">
-          <Link to="/" className="flex items-center space-x-2">
-            <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-gradient-to-tr from-blue-500 to-purple-500 flex items-center justify-center">
-              <Search className="h-4 w-4 sm:h-5 sm:w-5 text-white" />
-            </div>
-            <span className="font-bold text-base sm:text-lg md:text-xl">
-              <span className="hidden sm:inline">TokenHealthScan</span>
-              <span className="sm:hidden">THS</span>
+          <Link to="/" className="flex min-h-[44px] items-center space-x-2">
+            <BrandMark className="h-8 w-8" />
+            <span className="whitespace-nowrap text-base font-semibold tracking-tight">
+              Token Health Scan
             </span>
           </Link>
           
           {/* Desktop navigation */}
-          <nav className="hidden lg:flex gap-3 xl:gap-6">
-            <Link to="/" className="text-sm font-medium transition-colors hover:text-primary">
+          <nav className="hidden xl:flex gap-6">
+            <Link to="/" className="flex min-h-[44px] items-center whitespace-nowrap text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
               Home
             </Link>
-            <Link to="/copilot" className="text-sm font-medium transition-colors hover:text-primary">
+            <Link to="/copilot" className="flex min-h-[44px] items-center whitespace-nowrap text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
               Copilot
             </Link>
-            <Link to="/ai-agents" className="text-sm font-medium transition-colors hover:text-primary">
+            <Link to="/ai-agents" className="flex min-h-[44px] items-center whitespace-nowrap text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
               AI Agents
             </Link>
-            <Link to="/agent-scan" className="text-sm font-medium transition-colors hover:text-primary flex items-center gap-1">
-              <Shield className="h-3.5 w-3.5" /> Agent Scan
+            <Link to="/agent-scan" className="flex min-h-[44px] items-center gap-1 whitespace-nowrap text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
+              <Shield className="h-4 w-4" /> Agent Scan
             </Link>
-            <Link to="/token" className="text-sm font-medium transition-colors hover:text-primary">
+            <Link to="/token" className="flex min-h-[44px] items-center whitespace-nowrap text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
               Token Reports
             </Link>
-            <Link to="/publications" className="text-sm font-medium transition-colors hover:text-primary">
+            <Link to="/publications" className="flex min-h-[44px] items-center whitespace-nowrap text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
               Publications
             </Link>
-            <Link to="/pricing" className="text-sm font-medium transition-colors hover:text-primary">
+            <Link to="/pricing" className="flex min-h-[44px] items-center whitespace-nowrap text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
               Pricing
             </Link>
           </nav>
         </div>
         
         <div className="flex items-center gap-1 sm:gap-2">
-          <ThemeToggle />
+          {/* on a phone the theme switch lives in the menu, so the full brand name fits beside the Scan button */}
+          <div className="hidden sm:block">
+            <ThemeToggle />
+          </div>
+          {/* the primary action stays visible below the full menu too */}
+          <Button asChild size="sm" className="h-9 px-4 xl:hidden">
+            <Link to="/">Scan</Link>
+          </Button>
           {/* Desktop scan CTA */}
-          <Button asChild size="sm" className="hidden lg:inline-flex">
+          <Button asChild size="sm" className="hidden xl:inline-flex">
             <Link to="/">Scan Your Token →</Link>
           </Button>
           {/* Desktop auth button */}
-          <div className="hidden lg:block">
+          <div className="hidden xl:block">
             <AuthButton />
           </div>
           {/* Mobile navigation */}

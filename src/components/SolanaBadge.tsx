@@ -21,7 +21,7 @@ export function SolanaBadge({ className, size = "md" }: SolanaBadgeProps) {
     <Badge 
       variant="secondary" 
       className={cn(
-        "bg-purple-500/20 text-purple-400 border-purple-500/30 font-medium",
+        "bg-primary/20 text-primary border-primary/30 font-medium",
         sizeClasses[size],
         className
       )}

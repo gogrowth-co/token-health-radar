@@ -1,10 +1,11 @@
 
+import ScanScene from "@/components/scene/ScanScene";
 import { useState, useEffect } from "react";
 import { Helmet } from "react-helmet-async";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
+import { Card, CardHeader, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
@@ -193,9 +194,10 @@ export default function Auth() {
         <meta name="robots" content="noindex, nofollow" />
       </Helmet>
       {/* Left panel with branding */}
-      <div className="hidden lg:flex lg:w-1/2 bg-primary text-primary-foreground p-8 flex-col justify-center">
-        <div className="max-w-md mx-auto">
-          <h1 className="text-3xl font-bold mb-6">Token Health Scan</h1>
+      <div className="on-scene tone-brand relative isolate hidden overflow-hidden p-8 lg:flex lg:w-1/2 flex-col justify-center [--horizon:72%]">
+        <ScanScene boxed />
+        <div className="relative max-w-md mx-auto">
+          <p className="text-3xl font-bold mb-6">Token Health Scan</p>
           <p className="text-xl opacity-90 mb-6">
             Scan any token and get a free health report across 5 key risk factors.
           </p>
@@ -228,7 +230,7 @@ export default function Auth() {
       <div className="w-full lg:w-1/2 p-8 flex items-center justify-center">
         <Card className="w-full max-w-md">
           <CardHeader>
-            <CardTitle>Welcome to Token Health Scan</CardTitle>
+            <h1 className="text-xl font-semibold leading-tight tracking-tight">Welcome to Token Health Scan</h1>
             <CardDescription>
               Sign in to your account or create a new one to start scanning tokens
             </CardDescription>

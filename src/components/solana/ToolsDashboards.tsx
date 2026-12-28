@@ -11,7 +11,7 @@ export default function ToolsDashboards() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 md:gap-8">
         <div className="bg-card p-4 md:p-6 rounded-lg border">
-          <h3 className="text-lg md:text-xl font-bold mb-3 md:mb-4 text-blue-600">Solscan: Watch the Tokens, Not Just the Platform</h3>
+          <h3 className="text-lg md:text-xl font-bold mb-3 md:mb-4 text-primary">Solscan: Watch the Tokens, Not Just the Platform</h3>
           <p className="text-xs md:text-sm text-muted-foreground mb-3 md:mb-4">
             Solscan remains one of the most flexible block explorers for tracking token-level activity across launchpads.
           </p>
@@ -26,7 +26,7 @@ export default function ToolsDashboards() {
         </div>
 
         <div className="bg-card p-4 md:p-6 rounded-lg border">
-          <h3 className="text-lg md:text-xl font-bold mb-3 md:mb-4 text-purple-600">Dune: Build the Dashboard You Wish You Had</h3>
+          <h3 className="text-lg md:text-xl font-bold mb-3 md:mb-4 text-primary">Dune: Build the Dashboard You Wish You Had</h3>
           <p className="text-xs md:text-sm text-muted-foreground mb-3 md:mb-4">
             Dune lets you turn blockchain data into powerful visualizations — if someone hasn't already.
           </p>
@@ -42,9 +42,9 @@ export default function ToolsDashboards() {
         </div>
 
         <div className="bg-card p-4 md:p-6 rounded-lg border">
-          <h3 className="text-lg md:text-xl font-bold mb-3 md:mb-4 text-green-600">TokenHealthScan: Score Before You Ape</h3>
+          <h3 className="text-lg md:text-xl font-bold mb-3 md:mb-4 text-success">Token Health Scan: Score Before You Ape</h3>
           <p className="text-xs md:text-sm text-muted-foreground mb-3 md:mb-4">
-            <Link to="/" className="text-blue-600 hover:underline">TokenHealthScan</Link> offers a layer of real-time token scanning built specifically for early-stage tokens — including those launched via Solana's new-gen platforms. <Link to="/token-scan-guide" className="text-blue-600 hover:underline">Learn how token scanning works</Link> or see how we <Link to="/token-sniffer-vs-tokenhealthscan" className="text-blue-600 hover:underline">compare to Token Sniffer</Link>.
+            <Link to="/" className="text-primary hover:underline">Token Health Scan</Link> offers a layer of real-time token scanning built specifically for early-stage tokens — including those launched via Solana's new-gen platforms. <Link to="/token-scan-guide" className="text-primary hover:underline">Learn how token scanning works</Link> or see how we <Link to="/token-sniffer-vs-tokenhealthscan" className="text-primary hover:underline">compare to Token Sniffer</Link>.
           </p>
           <div className="space-y-2 text-xs md:text-sm">
             <p><strong>What it adds:</strong></p>
@@ -58,10 +58,10 @@ export default function ToolsDashboards() {
         </div>
       </div>
 
-      <div className="bg-gradient-to-r from-green-500/10 to-blue-500/10 p-4 md:p-6 rounded-lg mt-6 md:mt-8">
+      <div className="bg-gradient-to-r from-success/10 to-primary/10 p-4 md:p-6 rounded-lg mt-6 md:mt-8">
         <h3 className="text-lg md:text-xl font-bold mb-3 md:mb-4">Pro Tip: Layer Your Analysis</h3>
         <p className="text-muted-foreground text-sm md:text-base">
-          Don't rely on just one tool. The best token analysts combine onchain data (Solscan), custom dashboards (Dune), and risk scoring (TokenHealthScan) to get a complete picture. Each tool reveals different aspects of token health and market dynamics.
+          Don't rely on just one tool. The best token analysts combine onchain data (Solscan), custom dashboards (Dune), and risk scoring (Token Health Scan) to get a complete picture. Each tool reveals different aspects of token health and market dynamics.
         </p>
       </div>
 

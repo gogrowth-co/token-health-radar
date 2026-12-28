@@ -1,0 +1,10 @@
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const { chromium } = require('/Users/gabrielmangabeira/Documents/Gabriel Mangabeira/marketing/node_modules/playwright/index.js');
+const NA = require('/Users/gabrielmangabeira/Documents/Gabriel Mangabeira/manga-os-v4/ops/lib/no_analytics.cjs');
+const b = await NA.launch(chromium, { headless: true });
+await Promise.all(process.argv.slice(2).map(async B => { const c = await b.newContext({ viewport: { width: 390, height: 844 } }); await c.addCookies([{ name: 'ths_consent', value: 'deny', url: B }]);
+  await c.route(/\/rest\/v1\/(?!rpc\/)/, r => ['GET', 'HEAD', 'OPTIONS'].includes(r.request().method()) ? r.fallback() : r.abort()); const p = await c.newPage();
+  await p.goto(B + '/', { waitUntil: 'networkidle' }).catch(() => {}); await p.evaluate(() => scrollTo(0, document.documentElement.scrollHeight)); await p.waitForTimeout(400); await p.locator('footer a', { hasText: 'Privacy' }).first().click(); await p.waitForTimeout(2000);
+  const a = await p.evaluate(() => [location.pathname, Math.round(scrollY)]); await p.goBack(); await p.waitForTimeout(1500); console.log(B, 'footer link ->', a.join(' at '), '| back ->', await p.evaluate(() => location.pathname + ' at ' + Math.round(scrollY))); }));
+await b.close();

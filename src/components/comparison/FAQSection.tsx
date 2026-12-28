@@ -8,15 +8,15 @@ export default function FAQSection() {
     "mainEntity": [
       {
         "@type": "Question",
-        "name": "Is Token Sniffer the same as TokenHealthScan?",
+        "name": "Is Token Sniffer the same as Token Health Scan?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "No. Token Sniffer checks for basic red flags. TokenHealthScan offers a full-spectrum health report, analyzing everything from liquidity and tokenomics to GitHub activity and social traction."
+          "text": "No. Token Sniffer checks for basic red flags. Token Health Scan offers a full-spectrum health report, analyzing everything from liquidity and tokenomics to GitHub activity and social traction."
         }
       },
       {
         "@type": "Question",
-        "name": "What is the main benefit of TokenHealthScan?",
+        "name": "What is the main benefit of Token Health Scan?",
         "acceptedAnswer": {
           "@type": "Answer",
           "text": "Depth and clarity. It answers not just 'Is this token safe?' but also 'Is this token strong, liquid, and credible?' It supports better long-term decisions — not just avoiding scams."
@@ -24,10 +24,10 @@ export default function FAQSection() {
       },
       {
         "@type": "Question",
-        "name": "Is TokenHealthScan free?",
+        "name": "Is Token Health Scan free?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Yes. You get 3 full scans for free. For ongoing monitoring and historical comparisons, TokenHealthScan offers a $20/month Pro tier."
+          "text": "Yes. You get 3 full scans for free. For ongoing monitoring and historical comparisons, Token Health Scan offers a $20/month Pro tier."
         }
       }
     ]
@@ -45,28 +45,28 @@ export default function FAQSection() {
       
       <div className="space-y-6">
         <div>
-          <h3 className="text-xl font-bold mb-3">Is Token Sniffer the same as TokenHealthScan?</h3>
+          <h3 className="text-xl font-bold mb-3">Is Token Sniffer the same as Token Health Scan?</h3>
           <p className="text-lg text-muted-foreground leading-relaxed">
-            No. Token Sniffer checks for basic red flags. TokenHealthScan offers a full-spectrum health report, analyzing everything from liquidity and tokenomics to GitHub activity and social traction.
+            No. Token Sniffer checks for basic red flags. Token Health Scan offers a full-spectrum health report, analyzing everything from liquidity and tokenomics to GitHub activity and social traction.
           </p>
         </div>
 
         <div>
-          <h3 className="text-xl font-bold mb-3">What is the main benefit of TokenHealthScan?</h3>
+          <h3 className="text-xl font-bold mb-3">What is the main benefit of Token Health Scan?</h3>
           <p className="text-lg text-muted-foreground leading-relaxed">
             Depth and clarity. It answers not just "Is this token safe?" but also "Is this token strong, liquid, and credible?" It supports better long-term decisions — not just avoiding scams.
           </p>
         </div>
 
         <div>
-          <h3 className="text-xl font-bold mb-3">Is TokenHealthScan free?</h3>
+          <h3 className="text-xl font-bold mb-3">Is Token Health Scan free?</h3>
           <p className="text-lg text-muted-foreground leading-relaxed">
-            Yes. You get 3 full scans for free. For ongoing monitoring and historical comparisons, TokenHealthScan offers a $20/month Pro tier.
+            Yes. You get 3 full scans for free. For ongoing monitoring and historical comparisons, Token Health Scan offers a $20/month Pro tier.
           </p>
         </div>
 
         <div>
-          <h3 className="text-xl font-bold mb-3">Who should use TokenHealthScan?</h3>
+          <h3 className="text-xl font-bold mb-3">Who should use Token Health Scan?</h3>
           <ul className="space-y-2">
             <li className="flex items-start">
               <span className="text-primary mr-2">•</span>

@@ -107,7 +107,7 @@ const highlightText = (text: string, searchTerm: string) => {
   
   return parts.map((part, index) => 
     regex.test(part) ? (
-      <mark key={index} className="bg-amber-100 dark:bg-amber-500/20 px-0.5 rounded">
+      <mark key={index} className="rounded bg-warning/25 px-0.5 text-inherit">
         {part}
       </mark>
     ) : part
@@ -348,15 +348,15 @@ export default function TokenSearchAutocomplete({
 
       {/* Enhanced Results dropdown with dual-logo display */}
       {isOpen && (
-        <div className="absolute top-full left-0 right-0 z-50 mt-2 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl shadow-lg max-h-80 overflow-y-auto">
+        <div className="off-scene absolute top-full left-0 right-0 z-50 mt-2 bg-card border border-border rounded-xl shadow-lg max-h-80 overflow-y-auto">
           {results.length > 0 ? (
             <div className="py-2">
               {results.map((token, index) => (
                 <button
                   key={token.id}
                   onClick={() => handleSelectToken(token)}
-                  className={`w-full px-4 py-3 text-left hover:bg-gray-50 dark:hover:bg-gray-800 transition-all duration-200 flex items-center gap-4 group border-b border-gray-100 dark:border-gray-800 last:border-b-0 hover:shadow-sm ${
-                    index === selectedIndex ? 'bg-gray-50 dark:bg-gray-800' : ''
+                  className={`w-full px-4 py-3 text-left hover:bg-muted  transition-all duration-200 flex items-center gap-4 group border-b border-border  last:border-b-0 hover:shadow-sm ${
+                    index === selectedIndex ? 'bg-muted ' : ''
                   }`}
                   role="option"
                   aria-selected={index === selectedIndex}
@@ -375,17 +375,17 @@ export default function TokenSearchAutocomplete({
                   {/* Token information with improved typography and alignment */}
                   <div className="flex-1 min-w-0 space-y-1 flex flex-col justify-center">
                     <div className="flex items-center gap-2">
-                      <span className="font-bold text-base text-gray-900 dark:text-gray-100">
+                      <span className="font-bold text-base text-foreground ">
                         {highlightText(token.symbol, searchTerm)}
                       </span>
                       {token.verified && (
-                        <CheckCircle className="w-4 h-4 text-blue-500 flex-shrink-0" />
+                        <CheckCircle className="w-4 h-4 text-primary flex-shrink-0" />
                       )}
                     </div>
-                    <div className="text-sm font-medium text-gray-600 dark:text-gray-400 truncate">
+                    <div className="text-sm font-medium text-muted-foreground truncate">
                       {highlightText(token.name, searchTerm)}
                     </div>
-                    <div className="text-xs font-mono text-gray-500 dark:text-gray-500 truncate bg-gray-50 dark:bg-gray-800 px-2 py-1 rounded max-w-full">
+                    <div className="text-xs font-mono text-muted-foreground truncate bg-muted  px-2 py-1 rounded max-w-full">
                       {token.address}
                     </div>
                   </div>
@@ -396,8 +396,8 @@ export default function TokenSearchAutocomplete({
                       variant={getChainBadgeVariant(token.chain)} 
                       className={`text-xs font-medium px-2 py-1 shadow-sm border ${
                         isSolanaChain(token.chain) 
-                          ? 'bg-purple-500/20 text-purple-400 border-purple-500/30' 
-                          : 'border-gray-200 dark:border-gray-600'
+                          ? 'bg-primary/20 text-primary border-primary/30' 
+                          : 'border-border '
                       }`}
                     >
                       {isSolanaChain(token.chain) && <span className="mr-1">◎</span>}
@@ -408,16 +408,16 @@ export default function TokenSearchAutocomplete({
               ))}
             </div>
           ) : searchMessage ? (
-            <div className="px-6 py-8 text-center text-gray-600 dark:text-gray-400">
+            <div className="px-6 py-8 text-center text-muted-foreground ">
               <div className="text-sm font-medium">{searchMessage}</div>
-              <div className="text-xs mt-2 text-gray-500 dark:text-gray-500">
+              <div className="text-xs mt-2 text-muted-foreground ">
                 Try searching by symbol (e.g., "ETH", "USDC") or paste a contract address
               </div>
             </div>
           ) : searchTerm.trim() && !isLoading ? (
-            <div className="px-6 py-8 text-center text-gray-600 dark:text-gray-400">
+            <div className="px-6 py-8 text-center text-muted-foreground ">
               <div className="text-sm font-medium">😕 No tokens found</div>
-              <div className="text-xs mt-2 text-gray-500 dark:text-gray-500">
+              <div className="text-xs mt-2 text-muted-foreground ">
                 Try searching by symbol or contract address
               </div>
             </div>

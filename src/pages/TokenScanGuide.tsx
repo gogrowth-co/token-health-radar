@@ -17,11 +17,11 @@ export default function TokenScanGuide() {
     "description": "Learn how to analyze crypto tokens for security, liquidity, and investment risks. Complete guide to token scanning tools and techniques.",
     "author": {
       "@type": "Organization",
-      "name": "TokenHealthScan"
+      "name": "Token Health Scan"
     },
     "publisher": {
       "@type": "Organization",
-      "name": "TokenHealthScan",
+      "name": "Token Health Scan",
       "logo": {
         "@type": "ImageObject",
         "url": "https://tokenhealthscan.com/lovable-uploads/token-health-scan-product.png"
@@ -44,7 +44,7 @@ export default function TokenScanGuide() {
     "mentions": [
       {
         "@type": "SoftwareApplication",
-        "name": "TokenHealthScan",
+        "name": "Token Health Scan",
         "url": "https://tokenhealthscan.com"
       }
     ]
@@ -66,10 +66,10 @@ export default function TokenScanGuide() {
         <meta property="og:image" content="https://tokenhealthscan.com/lovable-uploads/ths-cover-token-scan-guide.png" />
         <meta property="og:image:width" content="1200" />
         <meta property="og:image:height" content="630" />
-        <meta property="og:site_name" content="TokenHealthScan" />
+        <meta property="og:site_name" content="Token Health Scan" />
         <meta property="article:published_time" content="2025-06-19T17:58:00Z" />
         <meta property="article:modified_time" content="2025-06-19T17:58:00Z" />
-        <meta property="article:author" content="TokenHealthScan" />
+        <meta property="article:author" content="Token Health Scan" />
         <meta property="article:section" content="Cryptocurrency" />
         <meta property="article:tag" content="token scanning" />
         <meta property="article:tag" content="crypto analysis" />
@@ -87,7 +87,7 @@ export default function TokenScanGuide() {
         <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
         <meta name="googlebot" content="index, follow" />
         <meta name="language" content="en" />
-        <meta name="author" content="TokenHealthScan" />
+        <meta name="author" content="Token Health Scan" />
         <meta name="revisit-after" content="7 days" />
         
         <script type="application/ld+json">

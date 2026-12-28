@@ -11,23 +11,23 @@ export default function TokenSnifferSection() {
       
       <div className="grid gap-3 mb-6">
         <div className="flex items-center gap-2">
-          <Badge variant="default" className="bg-green-500">✅</Badge>
+          <Badge variant="default" className="bg-success">✅</Badge>
           <span>Smart Contract Risk Score (0–100) based on common vulnerabilities</span>
         </div>
         <div className="flex items-center gap-2">
-          <Badge variant="default" className="bg-green-500">✅</Badge>
+          <Badge variant="default" className="bg-success">✅</Badge>
           <span>Honeypot Detection — flags contracts that trap buyers</span>
         </div>
         <div className="flex items-center gap-2">
-          <Badge variant="default" className="bg-green-500">✅</Badge>
+          <Badge variant="default" className="bg-success">✅</Badge>
           <span>Buy/Sell Tax Analysis</span>
         </div>
         <div className="flex items-center gap-2">
-          <Badge variant="default" className="bg-green-500">✅</Badge>
+          <Badge variant="default" className="bg-success">✅</Badge>
           <span>Mint Function Detection</span>
         </div>
         <div className="flex items-center gap-2">
-          <Badge variant="default" className="bg-green-500">✅</Badge>
+          <Badge variant="default" className="bg-success">✅</Badge>
           <span>Free and Anonymous access — no login needed</span>
         </div>
       </div>

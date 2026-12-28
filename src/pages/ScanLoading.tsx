@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import Navbar from "@/components/Navbar";
+import ScanScene from "@/components/scene/ScanScene";
 import Footer from "@/components/Footer";
 import { Progress } from "@/components/ui/progress";
 import { Card, CardContent } from "@/components/ui/card";
@@ -267,8 +268,8 @@ export default function ScanLoading() {
         <main className="flex-1 container px-4 py-8 flex items-center justify-center">
           <div className="max-w-md w-full text-center space-y-6">
             <div className="flex flex-col items-center">
-              <div className="w-20 h-20 rounded-full bg-red-100 dark:bg-red-900 flex items-center justify-center mb-4">
-                <AlertCircle className="h-10 w-10 text-red-500" />
+              <div className="mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-destructive/15">
+                <AlertCircle className="h-10 w-10 text-destructive" />
               </div>
               <h1 className="text-2xl font-bold">Comprehensive Scan Failed</h1>
               <p className="text-muted-foreground mt-2">
@@ -307,59 +308,56 @@ export default function ScanLoading() {
     <div className="flex flex-col min-h-screen">
       <Navbar />
       
-      <main className="flex-1 container px-4 py-8">
-        <div className="max-w-2xl mx-auto">
-          <div className="text-center mb-8">
-            <h1 className="text-3xl font-bold mb-4">
-              {scanStatus === 'success' ? 'Comprehensive Analysis Complete!' : 'Comprehensive Token Health Analysis'}
-            </h1>
-            {normalizedChain && (address || token) && (
-              <div className="flex items-center justify-center gap-2 mb-4">
-                <Badge variant="secondary" className="font-mono text-sm">
-                  {getChainDisplayName(normalizedChain)}
-                </Badge>
-                <span className="text-muted-foreground text-sm font-mono">
-                  {(address || token)?.slice(0, 6)}...{(address || token)?.slice(-4)}
-                </span>
-              </div>
-            )}
-            <p className="text-muted-foreground">
-              {scanStatus === 'success' 
-                ? 'Multi-source analysis complete! Redirecting to comprehensive results...' 
-                : 'Performing comprehensive analysis using GoPlus, GeckoTerminal, and Etherscan APIs...'
-              }
-            </p>
-          </div>
-
-          <Card className="mb-8">
-            <CardContent className="p-6">
-              <div className="space-y-4">
-                <div className="flex justify-between items-center">
-                  <span className="text-sm font-medium">Analysis Progress</span>
-                  <span className="text-sm text-muted-foreground">{progress}%</span>
+      <main className={`on-scene ${scanStatus === 'success' ? 'tone-healthy' : 'tone-brand'} relative isolate flex-1 overflow-hidden [--horizon:66%]`}>
+        <ScanScene seed={String(address || token || 'scan')} tone={scanStatus} />
+        <div className="container relative px-4 py-12 md:py-16">
+          <div className="mx-auto max-w-2xl">
+            <div className="mb-8 text-center">
+              {normalizedChain && (address || token) && (
+                <div className="mb-8 flex items-center justify-center gap-2">
+                  <span className="glass data inline-flex h-8 items-center rounded-full px-4 text-sm">
+                    {getChainDisplayName(normalizedChain)}
+                  </span>
+                  <span className="glass data inline-flex h-8 items-center rounded-full px-4 text-sm">
+                    {(address || token)?.slice(0, 6)}...{(address || token)?.slice(-4)}
+                  </span>
                 </div>
-                
-                <Progress value={progress} className="h-3" />
-                
-                <div className="text-center">
-                  <p className="text-sm text-muted-foreground animate-pulse">
-                    {scanStatus === 'success' ? 'Comprehensive analysis complete!' : steps[currentStep]}
-                  </p>
-                </div>
+              )}
+              <p className="on-scene-muted text-sm">Analysis Progress</p>
+              <div className="relative mt-2 flex items-baseline justify-center gap-2">
+                <div className="scene-rings z-0" aria-hidden="true">{scanStatus === 'scanning' && <div className="scene-sweep" />}</div>
+                <span className="display-number relative z-10">{Math.round(progress)}</span>
+                <span className="display-unit relative z-10">%</span>
               </div>
-            </CardContent>
-          </Card>
+              <h1 className="mt-8 text-xl font-medium">
+                {scanStatus === 'success' ? 'Comprehensive Analysis Complete!' : 'Comprehensive Token Health Analysis'}
+              </h1>
+              <p className="on-scene-muted mx-auto mt-2 max-w-md text-sm">
+                {scanStatus === 'success' 
+                  ? 'Multi-source analysis complete! Redirecting to comprehensive results...' 
+                  : 'Performing comprehensive analysis using GoPlus, GeckoTerminal, and Etherscan APIs...'
+                }
+              </p>
+            </div>
 
-          {scanStatus === 'scanning' && (
-            <Card>
-              <CardContent className="p-6">
-                <h3 className="font-semibold mb-3 text-center">💡 Analysis Insights</h3>
-                <p className="text-sm text-muted-foreground text-center leading-relaxed">
+            <div className="glass mb-4 rounded-xl p-6">
+              <Progress value={progress} className="h-2 bg-white/15" aria-label="Analysis progress" />
+              {/* the steps loop every few seconds: only the start and the end are read out */}
+              <p className="sr-only" role="status">{scanStatus === 'success' ? 'Analysis complete' : 'Analysis running'}</p>
+              <p className="on-scene-muted mt-4 text-center text-sm" aria-hidden="true">
+                {scanStatus === 'success' ? 'Comprehensive analysis complete!' : steps[currentStep]}
+              </p>
+            </div>
+
+            {scanStatus === 'scanning' && (
+              <div className="glass rounded-xl p-6">
+                <h3 className="eyebrow mb-2 text-center">Analysis Insights</h3>
+                <p className="on-scene-muted text-center text-sm leading-relaxed">
                   {cryptoTrivia[currentStep % cryptoTrivia.length]}
                 </p>
-              </CardContent>
-            </Card>
-          )}
+              </div>
+            )}
+          </div>
         </div>
       </main>
       

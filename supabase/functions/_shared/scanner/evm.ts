@@ -148,6 +148,59 @@ export async function goplusAuth(ctx: ScanContext): Promise<Record<string, strin
   return { Authorization: goplusToken.token };
 }
 
+/** Names a holder we know for certain (burn address, voting lock, bridge, shared pool, treasury, exchange wallet: lists checked by hand).
+ *  True when it was named. Shared by the scan and by the site chat's holder answer (holder-list.ts). */
+export function nameKnownHolder(h: Holder, chainId: string, sym: string | null, cgId: string | null): boolean {
+  if (DEAD.has(h.address)) {
+    h.category = 'burn';
+    h.category_confidence = 'high';
+    h.label = 'burn address';
+    h.label_source = 'onchain';
+    return true;
+  }
+  const lock = VOTE_LOCKS[`${chainId}:${h.address}`];
+  if (lock) { // tokens locked by thousands of voters: not one holder (AERO scored 6 in Tokenomics for it)
+    h.category = 'lock_or_vesting';
+    h.category_confidence = 'high';
+    h.label = lock;
+    h.label_source = 'vote_lock_list';
+    return true;
+  }
+  const shared = SHARED_CONTRACTS[`${chainId}:${h.address}`];
+  if (shared) {
+    h.category = shared.category;
+    h.category_confidence = 'high';
+    h.label = shared.name;
+    h.label_source = 'shared_contract_list';
+    return true;
+  }
+  const treasury = TREASURIES[`${chainId}:${h.address}`];
+  if (treasury) {
+    h.category = 'project_controlled';
+    h.category_confidence = 'high';
+    h.label = treasury;
+    h.label_source = 'treasury_list';
+    return true;
+  }
+  const own = issuerExchangeOf(h.address, sym, cgId);
+  if (own) {
+    h.category = 'project_controlled';
+    h.category_confidence = 'high';
+    h.label = `${own}, the exchange that issued this token`;
+    h.label_source = 'issuer_exchange';
+    return true;
+  }
+  const ex = exchangeOf(h.address, sym, cgId);
+  if (ex) {
+    h.category = 'cex';
+    h.category_confidence = 'high';
+    h.label = `${ex} (published wallet)`;
+    h.label_source = 'exchange_list';
+    return true;
+  }
+  return false;
+}
+
 export const evmAdapter: ChainAdapter = {
   family: 'evm',
   cgPlatform: (c) => EVM_CHAINS[c]?.cg ?? null,
@@ -362,56 +415,10 @@ export const evmAdapter: ChainAdapter = {
     const secondTop10F: Field<number> = secondTop10 ?? unknown('no_data', 'no second holder source on this chain', [], { unit: 'pct' });
     if (primary) {
       const gpBy = new Map((gpHolders ?? []).map((h: any) => [h.address, h]));
+      const sym = market?.symbol && usable(market.symbol) ? String(market.symbol.value) : null;
+      const cgId = market?.coingecko_id && usable(market.coingecko_id) ? String(market.coingecko_id.value) : null;
       for (const h of primary) {
-        if (DEAD.has(h.address)) {
-          h.category = 'burn';
-          h.category_confidence = 'high';
-          h.label = 'burn address';
-          h.label_source = 'onchain';
-          continue;
-        }
-        const lock = VOTE_LOCKS[`${chainId}:${h.address}`];
-        if (lock) { // tokens locked by thousands of voters: not one holder (AERO scored 6 in Tokenomics for it)
-          h.category = 'lock_or_vesting';
-          h.category_confidence = 'high';
-          h.label = lock;
-          h.label_source = 'vote_lock_list';
-          continue;
-        }
-        const shared = SHARED_CONTRACTS[`${chainId}:${h.address}`];
-        if (shared) {
-          h.category = shared.category;
-          h.category_confidence = 'high';
-          h.label = shared.name;
-          h.label_source = 'shared_contract_list';
-          continue;
-        }
-        const treasury = TREASURIES[`${chainId}:${h.address}`];
-        if (treasury) {
-          h.category = 'project_controlled';
-          h.category_confidence = 'high';
-          h.label = treasury;
-          h.label_source = 'treasury_list';
-          continue;
-        }
-        const sym = market?.symbol && usable(market.symbol) ? String(market.symbol.value) : null;
-        const cgId = market?.coingecko_id && usable(market.coingecko_id) ? String(market.coingecko_id.value) : null;
-        const own = issuerExchangeOf(h.address, sym, cgId);
-        if (own) {
-          h.category = 'project_controlled';
-          h.category_confidence = 'high';
-          h.label = `${own}, the exchange that issued this token`;
-          h.label_source = 'issuer_exchange';
-          continue;
-        }
-        const ex = exchangeOf(h.address, sym, cgId);
-        if (ex) {
-          h.category = 'cex';
-          h.category_confidence = 'high';
-          h.label = `${ex} (published wallet)`;
-          h.label_source = 'exchange_list';
-          continue;
-        }
+        if (nameKnownHolder(h, chainId, sym, cgId)) continue;
         const gh: any = gpBy.get(h.address);
         if (gh?._locked) {
           h.category = 'lock_or_vesting';

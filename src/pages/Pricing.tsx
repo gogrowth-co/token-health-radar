@@ -119,7 +119,7 @@ export default function Pricing() {
       <Navbar />
       
       <main className="flex-1">
-        <section className="py-12 md:py-24 bg-muted">
+        <section className="py-12 md:py-24">
           <div className="container px-4 md:px-6">
             <div className="mx-auto max-w-3xl text-center mb-12">
               <h1 className="text-3xl md:text-4xl font-bold mb-4">
@@ -194,7 +194,7 @@ export default function Pricing() {
                 price="99"
                 interval="per month"
                 badge="API ACCESS"
-                className="md:col-span-3 border-blue-500 shadow-lg shadow-blue-500/20"
+                className="md:col-span-3 border-primary shadow-lg shadow-primary/20"
                 features={[
                   "1,000 token scans per month",
                   "5-dimension JSON response per scan",
@@ -233,7 +233,7 @@ export default function Pricing() {
           </div>
         </section>
         
-        <section className="py-16 bg-muted">
+        <section className="py-16">
           <div className="container px-4 md:px-6 text-center">
             <div className="mx-auto max-w-3xl">
               <h2 className="text-2xl md:text-3xl font-bold mb-4">

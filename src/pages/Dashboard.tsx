@@ -1,7 +1,9 @@
+import { useHorizonUnder } from "@/components/scene/useHorizonUnder";
+import ScanScene from "@/components/scene/ScanScene";
 import { scoreLabel } from "@/utils/scoreDisplay";
 import { trackPurchaseOnce } from "@/lib/analytics";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Helmet } from "react-helmet-async";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -12,8 +14,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUserRole } from "@/hooks/useUserRole";
 import { Link } from "react-router-dom";
-import { AlertCircle, ArrowRight, Loader2, Shield } from "lucide-react";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { ArrowRight, Loader2, Shield } from "lucide-react";
 
 type ScanHistory = {
   id: string;
@@ -22,6 +23,30 @@ type ScanHistory = {
   scanned_at: string;
   token_name?: string;
   token_symbol?: string;
+}
+
+/** What a visitor without a session sees: the way in, on the scene. */
+function SignedOutHero() {
+  const sectionRef = useRef<HTMLElement>(null);
+  const textRef = useRef<HTMLDivElement>(null);
+  const horizon = useHorizonUnder(sectionRef, textRef, 32);
+  return (
+    <main ref={sectionRef} className="on-scene tone-brand relative isolate flex flex-1 items-center justify-center overflow-hidden px-4 pb-40 pt-24">
+      <ScanScene seed="dashboard" horizon={horizon} />
+      <div ref={textRef} className="relative max-w-xl text-center">
+        <h1 className="text-4xl font-medium">Welcome to Token Health Scan</h1>
+        <p className="on-scene-muted mt-4 text-base">
+          Sign in to track your token scans and manage your subscription.
+        </p>
+        <div className="mt-8 flex flex-wrap justify-center gap-2">
+          <Button asChild size="lg">
+            <Link to="/auth">Sign In</Link>
+          </Button>
+          <Link to="/" className="glass-chip px-6">Back to Home</Link>
+        </div>
+      </div>
+    </main>
+  );
 }
 
 export default function Dashboard() {
@@ -88,26 +113,7 @@ export default function Dashboard() {
     return (
       <div className="flex flex-col min-h-screen">
         <Navbar />
-        <main className="flex-1 container px-4 py-8">
-          <div className="max-w-3xl mx-auto">
-            <Alert className="mb-6">
-              <AlertCircle className="h-4 w-4" />
-              <AlertTitle>Authentication Required</AlertTitle>
-              <AlertDescription>
-                Please log in or sign up to access your dashboard.
-              </AlertDescription>
-            </Alert>
-            <div className="text-center mt-8">
-              <h1 className="text-3xl font-bold mb-4">Welcome to TokenHealthScan</h1>
-              <p className="text-lg text-muted-foreground mb-6">
-                Sign in to track your token scans and manage your subscription.
-              </p>
-              <Button asChild>
-                <Link to="/">Back to Home</Link>
-              </Button>
-            </div>
-          </div>
-        </main>
+        <SignedOutHero />
         <Footer />
       </div>
     );

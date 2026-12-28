@@ -25,20 +25,20 @@ export default function WebacyRiskFlags({
   
   if (!webacyFlags || webacyFlags.length === 0) {
     return (
-      <div className="relative p-5 rounded-lg bg-white dark:bg-muted border border-gray-100 dark:border-gray-700 shadow-sm min-h-[140px] flex flex-col">
+      <div className="relative p-5 rounded-lg bg-card dark:bg-muted border border-border shadow-sm min-h-[140px] flex flex-col">
         <div className="flex items-center gap-2 mb-2">
-          <Shield className="h-5 w-5 text-gray-700 dark:text-gray-300" />
-          <h3 className="font-semibold text-lg text-gray-900 dark:text-white">
+          <Shield className="h-5 w-5 text-foreground " />
+          <h3 className="font-semibold text-lg text-foreground ">
             Smart Contract Risk Flags (via Webacy)
           </h3>
         </div>
         
-        <div className="text-sm text-gray-500 dark:text-gray-400 mb-3">
+        <div className="text-sm text-muted-foreground mb-3">
           No significant risk flags detected or data unavailable
         </div>
         
         <div className="mt-auto">
-          <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300">
+          <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-success/10 text-success ">
             Clean
           </span>
         </div>
@@ -49,13 +49,13 @@ export default function WebacyRiskFlags({
   const getSeverityColor = (severity?: string) => {
     switch (severity?.toLowerCase()) {
       case 'critical':
-        return 'bg-red-500 hover:bg-red-600';
+        return 'bg-danger text-white hover:bg-danger/90';
       case 'warning':
-        return 'bg-yellow-500 hover:bg-yellow-600';
+        return 'bg-warning text-black hover:bg-warning/90';
       case 'info':
-        return 'bg-blue-500 hover:bg-blue-600';
+        return 'bg-primary text-white hover:bg-primary/90';
       default:
-        return 'bg-gray-500 hover:bg-gray-600';
+        return 'bg-secondary text-secondary-foreground hover:bg-secondary';
     }
   };
 
@@ -85,7 +85,7 @@ export default function WebacyRiskFlags({
               </Badge>
               {webacySeverity && (
                 <Badge 
-                  className={`text-white ${getSeverityColor(webacySeverity)}`}
+                  className={`${getSeverityColor(webacySeverity)}`}
                 >
                   {webacySeverity.toUpperCase()}
                 </Badge>
@@ -109,7 +109,7 @@ export default function WebacyRiskFlags({
                       <h4 className="font-medium text-sm">{flag.name}</h4>
                       {flag.severity && (
                       <Badge 
-                        className={`text-white ${getSeverityColor(flag.severity)}`}
+                        className={`${getSeverityColor(flag.severity)}`}
                       >
                         {flag.severity}
                       </Badge>

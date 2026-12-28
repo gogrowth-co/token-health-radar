@@ -40,7 +40,7 @@ export default function Copilot() {
   return (
     <>
       <Helmet>
-        <title>Token Copilot | TokenHealthScan</title>
+        <title>Token Copilot | Token Health Scan</title>
         <meta name="description" content="Chat with AI about any cryptocurrency token. Get real-time price data, trends, and liquidity insights powered by CoinGecko." />
       </Helmet>
 
@@ -52,7 +52,7 @@ export default function Copilot() {
             {/* Hero Section */}
             <div className="text-center space-y-4 mb-8">
               <div className="flex items-center justify-center gap-2">
-                <div className="p-3 rounded-full bg-gradient-to-tr from-blue-500 to-purple-500">
+                <div className="p-3 rounded-full bg-gradient-to-tr from-primary to-primary">
                   <MessageSquare className="h-6 w-6 text-white" />
                 </div>
               </div>
@@ -77,7 +77,7 @@ export default function Copilot() {
                 <CardContent className="pb-8">
                   <div className="flex justify-center">
                     <TokenSearchAutocomplete
-                      placeholder="Search by name, symbol, or address..."
+                      placeholder="Name, symbol or address"
                       onSelect={handleTokenSelect}
                       className="max-w-md"
                     />

@@ -12,7 +12,7 @@ export default function TypesOfScansSection() {
           <h3 className="text-2xl font-bold mb-4">Smart Contract Security Scans</h3>
           <img 
             src="/lovable-uploads/ths-smart-contract-security-risks.png" 
-            alt="Screenshot of TokenHealthScan security analysis showing red warning flags for a risky token including honeypot detection, mint function risks, and ownership concerns"
+            alt="Screenshot of Token Health Scan security analysis showing red warning flags for a risky token including honeypot detection, mint function risks, and ownership concerns"
             className="w-full mb-6 rounded-lg shadow-lg"
             loading="lazy"
           />
@@ -21,19 +21,19 @@ export default function TypesOfScansSection() {
           </p>
           <ul className="space-y-2 mb-6">
             <li className="flex items-start">
-              <span className="text-red-500 mr-2">🍯</span>
+              <span className="text-danger mr-2">🍯</span>
               <span><strong>Honeypot mechanisms</strong> – Can you actually sell, or only buy?</span>
             </li>
             <li className="flex items-start">
-              <span className="text-orange-500 mr-2">🔨</span>
+              <span className="text-warning mr-2">🔨</span>
               <span><strong>Mint functions</strong> – Can the creator print unlimited tokens?</span>
             </li>
             <li className="flex items-start">
-              <span className="text-yellow-500 mr-2">⚠️</span>
+              <span className="text-warning mr-2">⚠️</span>
               <span><strong>Ownership renouncement</strong> – Has the creator given up control?</span>
             </li>
             <li className="flex items-start">
-              <span className="text-purple-500 mr-2">❄️</span>
+              <span className="text-primary mr-2">❄️</span>
               <span><strong>Freeze functions</strong> – Can your tokens be locked?</span>
             </li>
           </ul>
@@ -46,7 +46,7 @@ export default function TypesOfScansSection() {
           <h3 className="text-2xl font-bold mb-4">Liquidity Verification</h3>
           <img 
             src="/lovable-uploads/ths-liquidity-verification.png" 
-            alt="TokenHealthScan liquidity analysis dashboard showing liquidity pool health, trading volume metrics, and holder distribution charts for comprehensive token assessment"
+            alt="Token Health Scan liquidity analysis dashboard showing liquidity pool health, trading volume metrics, and holder distribution charts for comprehensive token assessment"
             className="w-full mb-6 rounded-lg shadow-lg"
             loading="lazy"
           />
@@ -71,15 +71,15 @@ export default function TypesOfScansSection() {
           </p>
           <ul className="space-y-2 mb-6">
             <li className="flex items-start">
-              <span className="text-blue-500 mr-2">👥</span>
+              <span className="text-primary mr-2">👥</span>
               <span><strong>Team transparency</strong> – Are the founders public and doxxed?</span>
             </li>
             <li className="flex items-start">
-              <span className="text-green-500 mr-2">🔒</span>
+              <span className="text-success mr-2">🔒</span>
               <span><strong>Token distribution</strong> – Do insiders hold too much?</span>
             </li>
             <li className="flex items-start">
-              <span className="text-purple-500 mr-2">📈</span>
+              <span className="text-primary mr-2">📈</span>
               <span><strong>Vesting schedules</strong> – When can team tokens be sold?</span>
             </li>
           </ul>

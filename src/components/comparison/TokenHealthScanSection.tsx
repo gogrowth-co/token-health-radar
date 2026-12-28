@@ -5,16 +5,16 @@ import { Link } from "react-router-dom";
 export default function TokenHealthScanSection() {
   return (
     <section className="mb-12">
-      <h2 className="text-2xl md:text-3xl font-bold mb-6">TokenHealthScan: Multi-Dimensional Token Due Diligence</h2>
+      <h2 className="text-2xl md:text-3xl font-bold mb-6">Token Health Scan: Multi-Dimensional Token Due Diligence</h2>
       
-      <h3 className="text-xl font-bold mb-4">What Is TokenHealthScan?</h3>
+      <h3 className="text-xl font-bold mb-4">What Is Token Health Scan?</h3>
       <p className="text-lg text-muted-foreground mb-6 leading-relaxed">
-        <Link to="/" className="text-primary hover:underline font-medium">TokenHealthScan</Link> is a comprehensive scanner designed to evaluate a token's long-term viability, moving beyond merely assessing immediate contract safety. It provides an in-depth analysis of various crucial aspects that contribute to a token's sustainable success and investment potential.
+        <Link to="/" className="text-primary hover:underline font-medium">Token Health Scan</Link> is a comprehensive scanner designed to evaluate a token's long-term viability, moving beyond merely assessing immediate contract safety. It provides an in-depth analysis of various crucial aspects that contribute to a token's sustainable success and investment potential.
       </p>
 
       <img 
-        src="/lovable-uploads/token-health-scan-product.png" 
-        alt="TokenHealthScan dashboard interface showing token risk analysis, liquidity data, community metrics, and token health scores" 
+        src="/lovable-uploads/token-health-scan-product.webp" 
+        alt="Token Health Scan dashboard interface showing token risk analysis, liquidity data, community metrics, and token health scores" 
         className="w-full max-w-4xl h-auto rounded-lg shadow-lg mb-6 mx-auto"
         loading="lazy"
       />
@@ -43,7 +43,7 @@ export default function TokenHealthScanSection() {
       </div>
 
       <p className="text-lg text-muted-foreground mb-6 leading-relaxed italic">
-        Analogy: <a href="https://tokensniffer.com/" target="_blank" rel="nofollow noopener noreferrer" className="text-primary hover:underline font-medium">Token Sniffer</a> is a smoke detector. TokenHealthScan is a full home inspection.
+        Analogy: <a href="https://tokensniffer.com/" target="_blank" rel="nofollow noopener noreferrer" className="text-primary hover:underline font-medium">Token Sniffer</a> is a smoke detector. Token Health Scan is a full home inspection.
       </p>
 
       <h3 className="text-xl font-bold mb-4">Verified Data Sources</h3>

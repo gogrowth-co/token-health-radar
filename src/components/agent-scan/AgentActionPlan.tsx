@@ -8,18 +8,18 @@ interface AgentActionPlanProps {
 }
 
 const PRIORITY_STYLES: Record<string, { bg: string; text: string; border: string }> = {
-  high: { bg: "bg-red-500/15", text: "text-red-600 dark:text-red-400", border: "border-red-500/30" },
-  medium: { bg: "bg-amber-500/15", text: "text-amber-600 dark:text-amber-400", border: "border-amber-500/30" },
+  high: { bg: "bg-danger/15", text: "text-danger ", border: "border-danger/30" },
+  medium: { bg: "bg-warning/15", text: "text-warning ", border: "border-warning/30" },
   low: { bg: "bg-muted", text: "text-muted-foreground", border: "border-border" },
 };
 
 export default function AgentActionPlan({ actions }: AgentActionPlanProps) {
   if (actions.length === 0) {
     return (
-      <Card className="border-green-500/30 bg-green-500/5 rounded-xl">
+      <Card className="border-success/30 bg-success/5 rounded-xl">
         <CardContent className="py-6 flex items-center gap-3 justify-center">
-          <CheckCircle2 className="h-5 w-5 text-green-500" />
-          <span className="text-sm font-medium text-green-500">All checks passed — no actions needed!</span>
+          <CheckCircle2 className="h-5 w-5 text-success" />
+          <span className="text-sm font-medium text-success">All checks passed — no actions needed!</span>
         </CardContent>
       </Card>
     );
@@ -29,13 +29,13 @@ export default function AgentActionPlan({ actions }: AgentActionPlanProps) {
     <Card className="border-border bg-card rounded-xl hover:shadow-md transition-shadow">
       <CardHeader className="pb-3">
         <CardTitle className="text-base flex items-center gap-2">
-          <AlertTriangle className="h-4 w-4 text-amber-500" />
+          <AlertTriangle className="h-4 w-4 text-warning" />
           Action Plan ({actions.length} items)
         </CardTitle>
       </CardHeader>
       <CardContent>
         <ol className="space-y-3">
-          {actions.slice(0, 8).map((action, i) => {
+          {actions.map((action, i) => {
             const priority = action.priority || "low";
             const styles = PRIORITY_STYLES[priority] || PRIORITY_STYLES.low;
             return (
@@ -47,7 +47,7 @@ export default function AgentActionPlan({ actions }: AgentActionPlanProps) {
                   <div className="flex items-center gap-2">
                     <span className="font-medium">{action.name}</span>
                     {action.priority && (
-                      <Badge className={`text-[10px] px-1.5 py-0 border ${styles.bg} ${styles.text} ${styles.border}`}>
+                      <Badge className={`text-xs px-1.5 py-0 border ${styles.bg} ${styles.text} ${styles.border}`}>
                         {action.priority}
                       </Badge>
                     )}

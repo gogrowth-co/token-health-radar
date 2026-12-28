@@ -1,0 +1,116 @@
+# Opens every public screen in real browsers and phone simulators: Safari and Firefox on desktop, Safari on simulated iPhones and an
+# iPad, Chrome on an Android emulator. The site is built here and served locally with all trackers blocked and all writes refused
+# (design/tools/devices/serve.mjs), so a run never counts as a visitor. Screenshots and measurements are kept for 5 days.
+name: device-check
+on:
+  workflow_dispatch:
+  push:
+    branches: ['design/look-feel-92471', 'release/ths-consolidation-74055']
+    paths: ['src/**', 'index.html', 'tailwind.config.ts', 'design/tools/devices/**', '.github/workflows/device-check.yml']
+permissions:
+  contents: read
+# bash with pipefail: a check that crashes must fail the job, not hide behind `tee`
+defaults:
+  run:
+    shell: bash
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      # not `npm ci`: package-lock.json is behind package.json (Lovable installs from bun.lock)
+      - run: npm install --no-save --no-audit --no-fund
+      - run: npm run build
+      - uses: actions/upload-artifact@v7
+        with: { name: dist, path: dist, retention-days: 1 }
+
+  desktop:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { browser: firefox, os: ubuntu-latest, sizes: '1440x900', driver: geckodriver --port 4444 }
+          - { browser: firefox, os: ubuntu-latest, sizes: '768x1024', driver: geckodriver --port 4444 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v8
+        with: { name: dist, path: dist }
+      - name: Check every screen
+        run: |
+          node design/tools/devices/serve.mjs dist 5394 > serve.log 2>&1 &
+          ${{ matrix.driver }} > driver.log 2>&1 &
+          sleep 4
+          node design/tools/devices/devices.mjs ${{ matrix.browser }} shots --name ${{ matrix.browser }} --sizes ${{ matrix.sizes }} | tee check.log
+      - if: always()
+        run: mkdir -p shots; cp *.log shots/ || true
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: 'shots-${{ matrix.browser }}-${{ matrix.sizes }}', path: shots, retention-days: 5 }
+
+  # One Mac per simulator. Desktop Safari on the Intel Mac: the others draw no canvas, or nothing at all, not even a bare test page.
+  # GitHub is often short of Macs and drops a job that got none in 15 minutes: "Re-run failed jobs" puts only those back in line.
+  apple:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: safari, os: macos-15-intel, safari: 'yes', devices: '' }
+          - { name: iphone-17, os: macos-26, safari: '', devices: 'iphone-17=iPhone 17' }
+          - { name: iphone-se, os: macos-26, safari: '', devices: 'iphone-se=iPhone SE (3rd generation)' }
+          - { name: iphone-17-pro-max, os: macos-26, safari: '', devices: 'iphone-17-pro-max=iPhone 17 Pro Max' }
+          - { name: ipad-mini, os: macos-26, safari: '', devices: 'ipad-mini=iPad mini (A17 Pro)' }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v8
+        with: { name: dist, path: dist }
+      - name: Check every screen
+        run: bash design/tools/devices/apple.sh '${{ matrix.safari }}' '${{ matrix.devices }}'
+      - if: always()
+        run: mkdir -p shots; (head -c 500000 appium.log; echo; echo ==== CUT ====; tail -c 400000 appium.log) > shots/driver.log 2>/dev/null || true; cp check.log serve.log net.log shots/ || true
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: 'shots-${{ matrix.name }}', path: shots, retention-days: 5 }
+
+  android:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v8
+        with: { name: dist, path: dist }
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          ram-size: 4096M
+          disable-animations: true
+          # swangle: with the default software graphics the emulator itself dies while Chrome draws (2026-12-28, 6 setups tried)
+          emulator-options: -no-window -gpu swangle_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash design/tools/devices/android.sh
+      - if: always()
+        run: mkdir -p shots; cp *.log shots/ || true
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: shots-android, path: shots, retention-days: 5 }

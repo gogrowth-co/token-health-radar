@@ -13,7 +13,7 @@ export default function CategoryTabsErrorBoundary({ children }: CategoryTabsErro
     <Card>
       <CardHeader>
         <div className="flex items-center gap-2">
-          <AlertTriangle className="h-5 w-5 text-yellow-500" />
+          <AlertTriangle className="h-5 w-5 text-warning" />
           <h3 className="text-lg font-semibold">Category Data Loading</h3>
         </div>
       </CardHeader>

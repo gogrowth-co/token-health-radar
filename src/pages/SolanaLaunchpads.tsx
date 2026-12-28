@@ -39,12 +39,12 @@ export default function SolanaLaunchpads() {
     "image": "https://tokenhealthscan.com/lovable-uploads/solana-launchpads2.png",
     "author": {
       "@type": "Organization",
-      "name": "TokenHealthScan",
+      "name": "Token Health Scan",
       "url": "https://tokenhealthscan.com"
     },
     "publisher": {
       "@type": "Organization",
-      "name": "TokenHealthScan",
+      "name": "Token Health Scan",
       "logo": {
         "@type": "ImageObject",
         "url": "https://tokenhealthscan.com/lovable-uploads/tokenhealthscan-og.png"
@@ -155,7 +155,7 @@ export default function SolanaLaunchpads() {
         "name": "What tools can I use to track new token launches?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "You can use: Solscan to monitor token creation and activity, Dune Analytics to visualize trends across launchpads, TokenHealthScan (THS) to analyze token safety and legitimacy. These tools help filter signal from noise in a chaotic ecosystem."
+          "text": "You can use: Solscan to monitor token creation and activity, Dune Analytics to visualize trends across launchpads, Token Health Scan (THS) to analyze token safety and legitimacy. These tools help filter signal from noise in a chaotic ecosystem."
         }
       },
       {
@@ -171,7 +171,7 @@ export default function SolanaLaunchpads() {
         "name": "How can I avoid rug pulls when investing in new Solana tokens?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Look for these red flags: No liquidity pool locks, Anonymous teams with no social presence, Excessive token allocations to creators, No renounced mint authority, Suspicious trading patterns or bot activity. Use tools like TokenHealthScan to get automated risk assessments before investing."
+          "text": "Look for these red flags: No liquidity pool locks, Anonymous teams with no social presence, Excessive token allocations to creators, No renounced mint authority, Suspicious trading patterns or bot activity. Use tools like Token Health Scan to get automated risk assessments before investing."
         }
       }
     ]
@@ -180,7 +180,7 @@ export default function SolanaLaunchpads() {
   return (
     <div className="min-h-screen bg-background">
       <Helmet>
-        <title>Solana Launchpads Guide 2025: From Pump.fun to MetaDAO | TokenHealthScan</title>
+        <title>Solana Launchpads Guide 2025: From Pump.fun to MetaDAO | Token Health Scan</title>
         <meta name="description" content="Discover and compare the best Solana launchpads for your token. From Pump.fun's viral memes to MetaDAO's governance-first approach - find the perfect platform for your project." />
         <meta name="keywords" content="Solana launchpads, Pump.fun, MetaDAO, token launch, meme coins, crypto launchpad, Solana tokens, DeFi launch, bonding curves, token distribution" />
         <meta name="author" content="Token Health Scan Editors" />
@@ -190,13 +190,13 @@ export default function SolanaLaunchpads() {
         <meta name="article:tag" content="Solana" />
         <meta name="article:tag" content="Launchpads" />
         <meta name="article:tag" content="Token Launch" />
-        <meta property="og:title" content="Complete Guide to Solana Launchpads 2025 - TokenHealthScan" />
+        <meta property="og:title" content="Complete Guide to Solana Launchpads 2025 - Token Health Scan" />
         <meta property="og:description" content="Discover and compare the best Solana launchpads for your token. From Pump.fun's viral memes to MetaDAO's governance-first approach - find the perfect platform for your project." />
         <meta property="og:image" content="https://tokenhealthscan.com/lovable-uploads/solana-launchpads2.png" />
         <meta property="og:image:alt" content="Comprehensive overview of Solana launchpad ecosystem showing Pump.fun, MetaDAO, Boop.fun, and other major platforms" />
         <meta property="og:type" content="article" />
         <meta property="og:url" content="https://tokenhealthscan.com/solana-launchpads" />
-        <meta property="og:site_name" content="TokenHealthScan" />
+        <meta property="og:site_name" content="Token Health Scan" />
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:title" content="Complete Guide to Solana Launchpads 2025" />
         <meta name="twitter:description" content="Discover and compare the best Solana launchpads for your token." />

@@ -257,7 +257,7 @@ export default function EthereumLaunchpads(): JSX.Element {
       <div className="min-h-screen bg-background">
         <Navbar />
         
-        <main className="pt-16">
+        <main>
           <EthereumLaunchpadsHero />
           <EthereumIntroSection />
           <EthereumWhyMattersSection />
