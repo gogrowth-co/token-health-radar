@@ -38,7 +38,12 @@ export default function MobileNav() {
       </SheetTrigger>
       <SheetContent
         aria-describedby={undefined}
-        className="flex w-64 flex-col gap-0 p-0"
+        // focus starts on the panel itself, so a tap does not light up the close button; the next Tab goes to the first control
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          (e.currentTarget as HTMLElement).focus();
+        }}
+        className="outline-none focus-visible:outline-none flex w-64 flex-col gap-0 p-0"
         // any link closes the menu, the sign up button included
         onClick={(e) => (e.target as HTMLElement).closest("a") && setIsOpen(false)}
       >

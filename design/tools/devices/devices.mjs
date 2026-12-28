@@ -27,7 +27,7 @@ async function wd(method, path, body, timeout = 90000) {
 const caps = {
   safari: { browserName: 'safari' },
   firefox: { browserName: 'firefox', 'moz:firefoxOptions': { args: ['-headless'], prefs: { 'privacy.trackingprotection.enabled': false } } },
-  ios: { platformName: 'iOS', browserName: 'Safari', 'appium:automationName': 'XCUITest', 'appium:udid': UDID, 'appium:nativeWebTap': true, 'appium:wdaLaunchTimeout': 900000, 'appium:wdaConnectionTimeout': 900000, 'appium:webviewConnectTimeout': 90000, 'appium:newCommandTimeout': 600, 'appium:safariIgnoreFraudWarning': true },
+  ios: { platformName: 'iOS', browserName: 'Safari', 'appium:automationName': 'XCUITest', 'appium:udid': UDID, 'appium:nativeWebTap': true, 'appium:simulatorStartupTimeout': 900000, 'appium:wdaLaunchTimeout': 900000, 'appium:wdaConnectionTimeout': 900000, 'appium:webviewConnectTimeout': 90000, 'appium:newCommandTimeout': 600, 'appium:safariIgnoreFraudWarning': true },
   android: { browserName: 'chrome', 'goog:chromeOptions': { androidPackage: 'com.android.chrome', androidUseRunningApp: true } },
 }[kind];
 const made = await wd('POST', '/session', { capabilities: { alwaysMatch: caps } }, 1500000); const S = '/session/' + made.sessionId;
@@ -78,20 +78,17 @@ async function screens(tag) {
 }
 async function drive(tag) {
   await guard(tag + 'footer link', async () => { await go('/', 'dark'); await sleep(2500); await js('window.scrollTo(0,document.documentElement.scrollHeight)'); await sleep(900); await tap('//footer//a[normalize-space()="Privacy"]'); await sleep(2500); const m = await js('return {path:location.pathname,y:Math.round(scrollY)}'); verdict(tag + 'footer link', m.path === '/privacy' && m.y < 5, m); });
-  await guard(tag + 'chat box', async () => { await go(SCREENS['scan-result'], 'dark'); await sleep(5000); const id = await find('//textarea'); await js('document.querySelector("textarea").scrollIntoView({block:"center"})'); await sleep(900); await wd('POST', `${S}/element/${id}/click`, {}); await sleep(1500); const m = await js('return {scale:window.visualViewport?Math.round(visualViewport.scale*100)/100:1,focus:document.activeElement.tagName}'); verdict(tag + 'chat box', m.scale < 1.02 && m.focus === 'TEXTAREA', m); await shot(tag + 'chat'); });
+  await guard(tag + 'chat box', async () => { await go(SCREENS['scan-result'], 'dark'); await sleep(5000); const id = await find('//textarea'); await js('document.querySelector("textarea").scrollIntoView({block:"center"})'); await sleep(900); await wd('POST', `${S}/element/${id}/click`, {}); await sleep(1500); const m = await js('return {scale:String(Math.round(100*document.documentElement.clientWidth/visualViewport.width)/100),focus:document.activeElement.tagName}'); verdict(tag + 'chat box', +m.scale < 1.02 && m.focus === 'TEXTAREA', m); await shot(tag + 'chat'); });
   await guard(tag + 'search', async () => { await go('/', 'dark'); await sleep(2500); const id = await find('(//main//input | //section//input)[1]'); await wd('POST', `${S}/element/${id}/click`, {}); await sleep(900); await wd('POST', `${S}/element/${id}/value`, { text: 'pepe' }); await sleep(6000);
-    const z = await js(`var o=document.querySelector('.off-scene');return {scale:window.visualViewport?visualViewport.scale:1,rows:o?o.innerText.replace(/\\s+/g,' ').slice(0,80):null}`); verdict(tag + 'search', !!z.rows && z.scale < 1.02, z); await shot(tag + 'search'); });
+    const z = await js(`var o=document.querySelector('.off-scene');return {scale:String(Math.round(100*document.documentElement.clientWidth/visualViewport.width)/100),rows:o?o.innerText.replace(/\\s+/g,' ').slice(0,80):null}`); verdict(tag + 'search', !!z.rows && +z.scale < 1.02, z); await shot(tag + 'search'); });
   await guard(tag + 'menu', async () => { await go('/', 'dark'); await sleep(2500); if (await js('return innerWidth>=1280')) return; await tap('//button[@aria-label="Open menu"]'); await sleep(900); await shot(tag + 'menu');
     const m = await js(`var d=document.querySelector('[role=dialog]');if(!d)return null;var r=d.getBoundingClientRect(),a=[].slice.call(d.querySelectorAll('a')).pop().getBoundingClientRect();return {right:Math.round(innerWidth-r.right),h:Math.round(r.height),win:innerHeight,last:Math.round(a.bottom)}`);
     await tap('//*[@role="dialog"]//a[normalize-space()="Pricing"]'); await sleep(2500); const p = await js('return {path:location.pathname,open:!!document.querySelector("[role=dialog]")}'); verdict(tag + 'menu', !!m && Math.abs(m.right) < 2 && p.path === '/pricing' && !p.open, { ...m, ...p }); });
   await guard(tag + 'row', async () => { await go(SCREENS['scan-result'], 'dark'); await sleep(6000); await tap('(//section//button[contains(.,"Development")])[1]'); await sleep(2200); const m = await js(`var t=document.querySelector('[role=tab][data-state=active]'),l=t.closest('[role=tablist]').getBoundingClientRect(),r=t.getBoundingClientRect();return {tab:t.textContent.trim(),inStrip:r.left>=l.left-2&&r.right<=l.right+2,onScreen:r.top>=0&&r.bottom<=innerHeight,tooltip:!!document.querySelector('[role=tooltip]')}`);
     verdict(tag + 'row', m.tab === 'Development' && m.inStrip && m.onScreen && !m.tooltip, m); await shot(tag + 'row'); });
 }
-if (kind === 'ios') await guard('safari tip', async () => { // Safari's own welcome tip covers the page and eats the first tap
-  await go('/', 'dark'); await sleep(8000); await wd('POST', S + '/context', { name: 'NATIVE_APP' });
-  try { for (let i = 0; i < 3; i++) { const id = await find('//XCUIElementTypeButton[contains(translate(@name,"CLOSE","close"),"close") or contains(translate(@label,"CLOSE","close"),"close")]').catch(() => null); if (!id) break; await wd('POST', `${S}/element/${id}/click`, {}); console.log('tip closed'); await sleep(1500); } }
-  finally { const all = await wd('GET', S + '/contexts'); await wd('POST', S + '/context', { name: all.find(c => String(c.id || c).startsWith('WEBVIEW')) }); }
-  await shot('start'); });
+if (kind === 'ios') await guard('safari tip', async () => { // Safari's own welcome tip covers the page and swallows the first tap: spend that tap on the title
+  await go('/', 'dark'); await sleep(8000); for (let i = 0; i < 2; i++) { await tap('//h1'); await sleep(1500); } await shot('start'); });
 if (PHONE) {
   await screens(''); await drive('');
   await guard('landscape', async () => { if (kind === 'ios') await wd('POST', S + '/orientation', { orientation: 'LANDSCAPE' }); else { execFileSync('adb', ['shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0']); execFileSync('adb', ['shell', 'settings', 'put', 'system', 'user_rotation', '1']); } await sleep(2500);

@@ -37,7 +37,8 @@ interface TokenProfileProps {
   agentToken?: { category: string; agent_framework: string; coingecko_id: string } | null;
   /** the five angles, shown inside the hero: they are the product */
   categories?: ProfileCategory[];
-  onCategoryClick?: (key: string) => void;
+  /** `byKeyboard`: opened with Enter or Space, or by a screen reader */
+  onCategoryClick?: (key: string, byKeyboard: boolean) => void;
   /** the stored 3.x result; null for scans of 2.x, which keep their old words */
   scoring?: V3Score | null;
   /** one line under the verdict: when it was scanned, with which scoring */
@@ -236,7 +237,7 @@ export default function TokenProfile({
                     <li key={c.key} className={toneClass(a.tone)}>
                       <button
                         type="button"
-                        onClick={() => onCategoryClick?.(c.key)}
+                        onClick={(e) => onCategoryClick?.(c.key, e.detail === 0)}
                         className="group w-full py-2 text-left text-sm"
                         aria-label={[`${c.label}: ${c.score === null ? a.word : `${c.score} out of 100, ${a.word}`}`, ...more].join(". ")}
                       >
