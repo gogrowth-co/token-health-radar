@@ -2,6 +2,8 @@ import { serviceKey } from '../_shared/keys.ts';
 import { corsHeaders } from '../_shared/cors.ts';
 import { checkRateLimit, createRateLimitError } from '../_shared/rateLimit.ts';
 import { getClientIp, verifyJwt } from '../_shared/authGuard.ts';
+import { ScanContext } from '../_shared/scanner/http.ts';
+import { fetchHolderList, holderText, sourceNotice } from '../_shared/scanner/holder-list.ts';
 
 interface ChatMessage {
   role: 'user' | 'assistant';
@@ -72,7 +74,10 @@ interface ChatResponse {
     categories?: string[];
     holders?: {
       totalHolders: number;
-      topHolders: Array<{ address: string; percentage: number; balance?: number }>;
+      topHolders: Array<{ address: string; percentage: number; balance?: number; label?: string }>;
+      network?: string;
+      source?: string;
+      top10OutsidePercentage?: number;
       top10Percentage: number;
       concentrationRisk: string;
       giniCoefficient?: number;
@@ -319,7 +324,8 @@ Respond naturally and conversationally. Be concise but informative.
 Include relevant data points from the provided data.
 Use $ for prices and % for percentages.
 Don't be overly formal - be friendly and direct.
-Always mention the data source at the end (CoinGecko, GeckoTerminal, GoPlus, GitHub, or social APIs).
+Always mention the data source at the end (CoinGecko, GeckoTerminal, GoPlus, GitHub, or social APIs). For holders, name the source given in holders.source.
+When holders.network is given, holder percentages are shares of the supply on that network. Without it they are shares of the few accounts that were read: never call them a share of the supply, and never give totalHolders as the number of holders. Use a holder's label when it has one, and never guess who owns an address without a label. top10OutsidePercentage leaves out known exchanges, pools, bridges, locks and burned tokens.
 Keep responses under 100 words unless specifically asked for details.`;
 
     const userPrompt = `User asked: "${userMessage}"
@@ -1204,109 +1210,6 @@ async function fetchSolanaHolders(mintAddress: string): Promise<{
   }
 }
 
-// Fetch token holders - routes to Helius for Solana, Moralis for EVM
-async function fetchHolders(address: string, chain: string): Promise<{
-  totalHolders: number;
-  topHolders: Array<{ address: string; percentage: number; balance: number }>;
-  top10Percentage: number;
-  concentrationRisk: string;
-  giniCoefficient: number;
-} | null> {
-  const solanaChains = ['solana', 'sol', 'spl'];
-  if (solanaChains.includes(chain.toLowerCase())) {
-    console.log('[MCP-CHAT] Routing to Helius for Solana holders');
-    return fetchSolanaHolders(address);
-  }
-
-  try {
-    const MORALIS_API_KEY = Deno.env.get('MORALIS_API_KEY');
-    if (!MORALIS_API_KEY) {
-      console.log('[MCP-CHAT] No MORALIS_API_KEY configured');
-      return null;
-    }
-
-    const chainMap: Record<string, string> = {
-      'eth': '0x1',
-      'ethereum': '0x1',
-      '0x1': '0x1',
-      'polygon': '0x89',
-      '0x89': '0x89',
-      'bsc': '0x38',
-      '0x38': '0x38',
-      'arbitrum': '0xa4b1',
-      '0xa4b1': '0xa4b1',
-      'base': '0x2105',
-      '0x2105': '0x2105',
-    };
-
-    const moralisChain = chainMap[chain.toLowerCase()] || '0x1';
-    console.log(`[MCP-CHAT] Fetching EVM holders for ${address} on chain: ${moralisChain}`);
-    
-    const ownersUrl = `https://deep-index.moralis.io/api/v2.2/erc20/${address}/owners?chain=${moralisChain}&limit=50&order=DESC`;
-    
-    const ownersRes = await fetch(ownersUrl, {
-      headers: { 'X-API-Key': MORALIS_API_KEY },
-      signal: AbortSignal.timeout(10000)
-    });
-
-    if (!ownersRes.ok) {
-      console.log('[MCP-CHAT] Moralis owners fetch failed:', ownersRes.status);
-      return null;
-    }
-
-    const ownersData = await ownersRes.json();
-    
-    if (!ownersData.result || !Array.isArray(ownersData.result)) {
-      console.log('[MCP-CHAT] No holder data returned from Moralis');
-      return null;
-    }
-
-    const holders = ownersData.result;
-    const totalHolders = ownersData.page_size || holders.length;
-    
-    let totalSupply = 0;
-    holders.forEach((h: any) => {
-      const balance = parseFloat(h.balance_formatted || h.balance || '0');
-      totalSupply += balance;
-    });
-
-    const topHolders = holders.slice(0, 10).map((h: any) => {
-      const balance = parseFloat(h.balance_formatted || h.balance || '0');
-      const percentage = totalSupply > 0 ? (balance / totalSupply) * 100 : 0;
-      return {
-        address: h.owner_address,
-        percentage,
-        balance
-      };
-    });
-
-    const top10Percentage = topHolders.reduce((sum: number, h: any) => sum + h.percentage, 0);
-
-    const balances = holders.map((h: any) => parseFloat(h.balance_formatted || h.balance || '0')).filter((b: number) => b > 0);
-    const giniCoefficient = calculateGiniCoefficient(balances);
-
-    let concentrationRisk = 'Low';
-    if (top10Percentage > 80 || giniCoefficient > 0.9) {
-      concentrationRisk = 'High';
-    } else if (top10Percentage > 50 || giniCoefficient > 0.7) {
-      concentrationRisk = 'Medium';
-    }
-
-    console.log('[MCP-CHAT] Holders data fetched:', { totalHolders, top10Percentage, giniCoefficient, concentrationRisk });
-
-    return {
-      totalHolders,
-      topHolders,
-      top10Percentage,
-      concentrationRisk,
-      giniCoefficient
-    };
-  } catch (err) {
-    console.log('[MCP-CHAT] Holders fetch failed:', err);
-    return null;
-  }
-}
-
 // Calculate Gini coefficient for wealth distribution
 function calculateGiniCoefficient(values: number[]): number {
   if (values.length === 0) return 0;
@@ -1757,9 +1660,11 @@ Deno.serve(async (req) => {
         }
 
         case 'holders': {
-          const [price, holders] = await Promise.all([
+          const isSolana = ['solana', 'sol', 'spl'].includes(String(token.chain).toLowerCase());
+          const [price, solana, answer] = await Promise.all([
             fetchPrice(coingeckoId),
-            fetchHolders(token.address, token.chain)
+            isSolana ? fetchSolanaHolders(token.address) : null,
+            isSolana ? null : fetchHolderList(new ScanContext(), String(token.chain), String(token.address), coingeckoId)
           ]);
 
           if (price) {
@@ -1767,18 +1672,31 @@ Deno.serve(async (req) => {
             response.available.push('price');
           }
 
-          if (holders) {
-            response.data.holders = holders;
+          if (solana) {
+            response.data.holders = solana;
             response.available.push('holders');
 
             const naturalResponse = await generateNaturalResponse(intent, response.data, tokenSymbol, lastMessage);
-            if (naturalResponse) {
-              response.text = naturalResponse;
-            } else {
-              response.text = `${tokenSymbol} has ${holders.totalHolders.toLocaleString()} holders. Top 10 wallets hold ${holders.top10Percentage.toFixed(1)}% of supply. Concentration risk: ${holders.concentrationRisk}. Source: Moralis.`;
+            response.text = naturalResponse || `The top 10 wallets we could read hold ${solana.top10Percentage.toFixed(1)}% between them. Source: Helius.`;
+          } else if (answer?.status === 'ok') {
+            const { list } = answer;
+            console.log('[MCP-CHAT] Holders from', list.source, '- down:', answer.down, '- notes:', answer.notes);
+            response.available.push('holders');
+            // The table needs the count (pages already open crash without it): with no count, the list goes in the text.
+            let naturalResponse: string | null = null;
+            if (list.totalHolders !== null) {
+              response.data.holders = { ...list, totalHolders: list.totalHolders };
+              naturalResponse = await generateNaturalResponse(intent, response.data, tokenSymbol, lastMessage);
             }
+            const notice = sourceNotice(answer);
+            response.text = (naturalResponse || holderText(tokenSymbol, answer)) + (notice ? `\n\n${notice}` : '');
+            response.errors.push(...answer.down.map((name) => `${name} did not answer`));
           } else {
-            response.text = `Unable to fetch holder data for ${tokenSymbol}. The Moralis API may be unavailable or the token may not be indexed.`;
+            console.log('[MCP-CHAT] No holder list:', answer?.status ?? 'solana', '- down:', answer?.down ?? ['Helius']);
+            response.text = answer
+              ? holderText(tokenSymbol, answer)
+              : `I can't show the holders of ${tokenSymbol} right now: our Solana holder source gave no answer. Please try again in a few minutes.`;
+            response.errors.push(...(answer?.down ?? ['Helius']).map((name) => `${name} did not answer`));
             response.limited = true;
           }
           break;

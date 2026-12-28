@@ -65,7 +65,11 @@ interface ChatMessage {
         address: string;
         percentage: number;
         balance?: number;
+        label?: string;
       }>;
+      network?: string;
+      source?: string;
+      top10OutsidePercentage?: number;
       top10Percentage: number;
       concentrationRisk: string;
       giniCoefficient?: number;
