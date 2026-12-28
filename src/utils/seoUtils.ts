@@ -82,7 +82,7 @@ export const generateOrganizationSchema = () => {
     "@type": "Organization",
     "name": "Token Health Scan",
     "url": "https://tokenhealthscan.com",
-    "logo": "https://tokenhealthscan.com/tokenhealthscan-og.png",
+    "logo": "https://tokenhealthscan.com/logo-512.png",
     "description": "AI-powered cryptocurrency risk analysis platform providing comprehensive token security and risk assessments.",
     "foundingDate": "2024",
     "sameAs": [

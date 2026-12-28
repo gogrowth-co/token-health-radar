@@ -24,7 +24,7 @@ export default function TokenScanGuide() {
       "name": "Token Health Scan",
       "logo": {
         "@type": "ImageObject",
-        "url": "https://tokenhealthscan.com/lovable-uploads/token-health-scan-product.png"
+        "url": "https://tokenhealthscan.com/logo-512.png"
       }
     },
     "datePublished": "2025-06-19",

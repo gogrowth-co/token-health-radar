@@ -42,7 +42,7 @@ export default function EthereumLaunchpads(): JSX.Element {
       "name": "Token Health Scan",
       "logo": {
         "@type": "ImageObject",
-        "url": "https://tokenhealthscan.com/lovable-uploads/tokenhealthscan-og.png"
+        "url": "https://tokenhealthscan.com/logo-512.png"
       }
     },
     "datePublished": publishDate,
