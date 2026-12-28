@@ -1,3 +1,4 @@
+import { scoreTone, toneClass } from "@/lib/scoreBand";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Code, GitCommit, Users, Star, GitFork, Clock, ExternalLink, Archive } from "lucide-react";
@@ -59,7 +60,7 @@ export function DevelopmentCard({ development }: DevelopmentCardProps) {
           </div>
           <div className="flex items-center gap-2">
             {development.score !== undefined && (
-              <Badge variant={development.score >= 80 ? "default" : development.score >= 60 ? "secondary" : "destructive"}>
+              <Badge variant="outline" className={`${toneClass(scoreTone(development.score))} border-tone/50 text-tone`}>
                 Score: {development.score}
               </Badge>
             )}

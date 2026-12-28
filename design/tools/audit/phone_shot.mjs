@@ -12,7 +12,8 @@ const mk = async (w, h, mobile) => { const ctx = await b.newContext({ viewport: 
 let p = await mk(1280, 800, false); let box = await p.locator('section[aria-label$="scan result"]').boundingBox();
 await p.screenshot({ path: 'product.png', clip: { x: 0, y: box.y, width: 1280, height: Math.min(640, box.height) } });
 p = await mk(390, 844, true); box = await p.locator('section[aria-label$="scan result"]').boundingBox();
-await p.screenshot({ path: 'product-phone.png', clip: { x: 0, y: box.y, width: 390, height: Math.min(760, box.height) } });
+const card = await p.locator('section[aria-label$="scan result"] .glass.rounded-xl').first().boundingBox();
+await p.screenshot({ path: 'product-phone.png', clip: { x: 0, y: box.y, width: 390, height: Math.round(card.y + card.height + 24 - box.y) } });
 // 2. proof of the signup bar: absent at the top, present after the hero has scrolled away, absent again at the top
 const bar = () => p.evaluate(() => [...document.querySelectorAll('div.fixed.bottom-0')].filter(e => /Create Free Account|Upgrade to Pro/.test(e.textContent)).map(e => Math.round(e.getBoundingClientRect().height)));
 const atTop = await bar(); await p.screenshot({ path: 'bar-top.jpg', type: 'jpeg', quality: 70 });

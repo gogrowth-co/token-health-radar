@@ -46,10 +46,11 @@ function draw(canvas: HTMLCanvasElement, seed: string) {
   const cs = getComputedStyle(host);
   const tone = cs.getPropertyValue("--tone").trim() || "227 100% 62%";
   const warm = "34 100% 72%";
-  const horizon = (parseFloat(cs.getPropertyValue("--horizon")) || 60) / 100;
+  const hv = cs.getPropertyValue("--horizon").trim();
+  const horizonY = hv.endsWith("px") ? parseFloat(hv) : h * ((parseFloat(hv) || 60) / 100);
   const rand = rng(seed);
   const R = Math.max(w * 1.25, 1100);            // the ground is one very large sphere, the camera is low above it
-  const cx = w / 2, hy = h * horizon, cy = hy + R;
+  const cx = w / 2, hy = horizonY, cy = hy + R;
   const limbY = (x: number) => cy - Math.sqrt(Math.max(0, R * R - (x - cx) * (x - cx)));
 
   // sky
@@ -76,18 +77,21 @@ function draw(canvas: HTMLCanvasElement, seed: string) {
   const depthPx = Math.max(h - hy, 80);
   if (groundImage) {
     const tw = groundImage.naturalWidth, th = groundImage.naturalHeight;
-    const shift = rand() * 0.3;                       // each token looks down on a slightly different stretch
+    const span = 0.86, shift = rand() * (1 - span);   // each token looks down on a slightly different stretch
     ctx.save();
     ctx.beginPath(); ctx.arc(cx, cy, R - 1, 0, 6.2832); ctx.clip();
     ctx.globalCompositeOperation = "lighter";
     const top = Math.max(0, Math.floor(hy)), rows = Math.ceil(h - top);
+    const DEPTH = 1.55;                                // lower = less squeeze at the horizon, so cities stay points
     for (let i = 0; i < rows; i++) {
-      const t = Math.pow(Math.min(1, (i + 0.5) / (depthPx * 1.05)), 1 / 1.9);      // inverse of place()
-      const t2 = Math.pow(Math.min(1, (i + 1.5) / (depthPx * 1.05)), 1 / 1.9);
+      const t = Math.pow(Math.min(1, (i + 0.5) / (depthPx * 1.05)), 1 / DEPTH);
+      const t2 = Math.pow(Math.min(1, (i + 1.5) / (depthPx * 1.05)), 1 / DEPTH);
       const sy = t * th * 0.92, sh = Math.max(1, (t2 - t) * th * 0.92);
-      const dw = 2.2 * (w * 0.62) * (0.7 + 0.5 * t) * 1.25;
-      ctx.globalAlpha = Math.min(1, 0.2 + 1.1 * t);
-      ctx.drawImage(groundImage, tw * shift, sy, tw * 0.7, sh, cx - dw / 2, top + i, dw, 1);
+      const dw = Math.max(w * 1.1, tw * span * 0.62) * (0.8 + 0.35 * t);
+      for (const a of [Math.min(1, 0.35 + 1.1 * t), 0.55 * t]) {   // second pass lifts the near ground
+        ctx.globalAlpha = a;
+        ctx.drawImage(groundImage, tw * shift, sy, tw * span, sh, cx - dw / 2, top + i, dw, 1);
+      }
     }
     ctx.restore();
   }

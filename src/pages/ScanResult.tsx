@@ -666,6 +666,8 @@ export default function ScanResult() {
       />
 
       <Footer />
+      {/* room for the fixed signup bar, so the last lines of the footer can scroll clear of it */}
+      {!isPro() && pastHero && <div className="h-20" aria-hidden="true" />}
     </div>
   );
 }

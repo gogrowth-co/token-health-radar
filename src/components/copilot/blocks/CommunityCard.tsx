@@ -1,3 +1,4 @@
+import { scoreTone, toneClass } from "@/lib/scoreBand";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Users, Heart, Activity, TrendingUp, Hash, MessageCircle, Info } from "lucide-react";
@@ -50,7 +51,7 @@ export function CommunityCard({ community }: CommunityCardProps) {
             <CardDescription className="text-xs">Social Sentiment Data</CardDescription>
           </div>
           {community.score !== undefined && (
-            <Badge variant={community.score >= 80 ? "default" : community.score >= 60 ? "secondary" : "destructive"}>
+            <Badge variant="outline" className={`${toneClass(scoreTone(community.score))} border-tone/50 text-tone`}>
               Score: {community.score}
             </Badge>
           )}

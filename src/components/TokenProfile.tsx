@@ -119,7 +119,7 @@ export default function TokenProfile({
 
   return (
     <section
-      className={`on-scene ${toneClass(tone)} relative isolate overflow-hidden [--horizon:30%] md:[--horizon:62%]`}
+      className={`on-scene ${toneClass(tone)} relative isolate overflow-hidden [--horizon:236px] md:[--horizon:52%]`}
       aria-label={`${name} scan result`}
     >
       <ScanScene seed={`${chainId}:${address}`} />
@@ -145,9 +145,7 @@ export default function TokenProfile({
               </div>
             )}
 
-            <p className="on-scene-muted text-sm">
-              {name} {partial && scored ? "partial score" : "health score"}
-            </p>
+            <p className="on-scene-muted text-sm">{name} health score</p>
             {scored ? (
               <>
                 <div className="mt-2 flex items-baseline gap-2">
@@ -157,6 +155,7 @@ export default function TokenProfile({
                 <div className="mt-4 flex items-center gap-2 text-xl font-medium">
                   <span className="h-2 w-2 rounded-full bg-tone shadow-[0_0_12px_hsl(var(--tone))]" />
                   <span style={{ color: "hsl(var(--tone))" }}>{scoreBand(overallScore)}</span>
+                  {partial && <span className="on-scene-muted text-sm font-normal">· Partial score</span>}
                 </div>
               </>
             ) : (
@@ -166,7 +165,7 @@ export default function TokenProfile({
           </div>
 
           {/* the token, its five angles and its market facts on glass */}
-          <div className="glass relative min-w-0 rounded-xl p-6 md:col-start-2 md:row-span-2 md:row-start-1 md:self-center">
+          <div className="glass relative min-w-0 rounded-xl p-6 max-md:mt-[clamp(1rem,calc((100svh_-_800px)*1.5_+_1rem),5rem)] md:col-start-2 md:row-span-2 md:row-start-1 md:self-center">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <OptimizedTokenLogo
                 logo={logo}
@@ -237,14 +236,18 @@ export default function TokenProfile({
           </div>
 
           {/* the scan date and the actions: under the verdict on desktop, after the card on a phone */}
-          <div className="min-w-0 md:col-start-1 md:row-start-2 md:self-start">
-            {meta && <p className="on-scene-muted text-sm">{meta}</p>}
-            <div className="mt-4 flex flex-wrap items-center gap-2">
-              {socials.map(({ label, href, Icon }) => (
-                <a key={label} href={href} target="_blank" rel="noopener noreferrer" className="glass-chip !px-0 w-11" aria-label={label}>
-                  <Icon className="h-5 w-5" />
-                </a>
-              ))}
+          <div className="min-w-0 max-md:rounded-xl max-md:bg-[hsl(222_40%_5%/0.6)] max-md:p-4 max-md:backdrop-blur-md md:col-start-1 md:row-start-2 md:self-start">
+            {meta && <p className="on-scene-muted text-sm [text-shadow:0_0_12px_hsl(222_40%_4%)]">{meta}</p>}
+            {socials.length > 0 && (
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                {socials.map(({ label, href, Icon }) => (
+                  <a key={label} href={href} target="_blank" rel="noopener noreferrer" className="glass-chip !px-0 w-11" aria-label={label}>
+                    <Icon className="h-5 w-5" />
+                  </a>
+                ))}
+              </div>
+            )}
+            <div className="mt-2 flex flex-wrap items-center gap-2">
               <ShareScanResult tokenAddress={address} chainId={chainId} tokenName={name} tokenSymbol={symbol} />
               {action}
             </div>

@@ -1,3 +1,4 @@
+import { scoreTone, toneColor } from "@/lib/scoreBand";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
@@ -8,10 +9,9 @@ interface AgentDimensionCardProps {
   dimension: DimensionScore;
 }
 
+// the same colour scale as every other score on the site (lib/scoreBand.ts)
 function getScoreColor(pct: number): string {
-  if (pct >= 80) return "#10b981";
-  if (pct >= 40) return "#f59e0b";
-  return "#ef4444";
+  return toneColor(scoreTone(pct));
 }
 
 export default function AgentDimensionCard({ dimension }: AgentDimensionCardProps) {

@@ -31,20 +31,20 @@ export default function AgentIdentityCard({ data, score, label }: AgentIdentityC
   const tone = scoreTone(score);
 
   return (
-    <div className={`on-scene ${toneClass(tone)} relative isolate overflow-hidden rounded-xl border [--horizon:88%]`}>
+    <div className={`on-scene ${toneClass(tone)} relative isolate overflow-hidden rounded-xl border [--horizon:56%] md:[--horizon:92%]`}>
       <ScanScene seed={`${data.agent.chain}:${data.agent.agentId}`} />
 
       <div className="relative grid gap-8 p-6 md:grid-cols-2 md:items-end md:p-8">
         {/* the verdict */}
         <div className="min-w-0">
-          <span className="glass inline-flex h-8 items-center gap-2 rounded-full px-4 text-sm font-medium">
-            <span className="h-2 w-2 rounded-full bg-tone shadow-[0_0_12px_hsl(var(--tone))]" />
-            {label}
-          </span>
-          <p className="on-scene-muted mt-8 text-sm">{data.agent.name} trust score</p>
+          <p className="on-scene-muted text-sm">{data.agent.name} trust score</p>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="display-number">{Math.round(score)}</span>
             <span className="display-unit">/100</span>
+          </div>
+          <div className="mt-4 flex items-center gap-2 text-xl font-medium">
+            <span className="h-2 w-2 rounded-full bg-tone shadow-[0_0_12px_hsl(var(--tone))]" />
+            <span style={{ color: "hsl(var(--tone))" }}>{label}</span>
           </div>
         </div>
 

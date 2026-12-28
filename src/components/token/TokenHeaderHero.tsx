@@ -17,21 +17,21 @@ export default function TokenHeaderHero({ symbol, name, logoUrl, overallScore, c
   const tone = scoreTone(overallScore)
 
   return (
-    <header className={`on-scene ${toneClass(tone)} relative isolate overflow-hidden rounded-xl border [--horizon:88%]`} aria-label={`${symbol} hero header`}>
+    <header className={`on-scene ${toneClass(tone)} relative isolate overflow-hidden rounded-xl border [--horizon:56%] md:[--horizon:92%]`} aria-label={`${symbol} hero header`}>
       {/* the scene, not the token's cover picture: the cover has its own score drawn in and would show the number twice */}
       <ScanScene seed={symbol} />
       {/* scrim for legibility, lit from below in the colour of the verdict */}
 
       <div className="relative grid gap-8 p-6 md:grid-cols-2 md:items-end md:p-8">
         <div className="min-w-0">
-          <span className="glass inline-flex h-8 items-center gap-2 rounded-full px-4 text-sm font-medium">
-            <span className="h-2 w-2 rounded-full bg-tone shadow-[0_0_12px_hsl(var(--tone))]" />
-            {scored ? scoreBand(overallScore) : "Score not available"}
-          </span>
-          <p className="on-scene-muted mt-8 text-sm">{name} overall score</p>
+          <p className="on-scene-muted text-sm">{name} overall score</p>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="display-number">{scored ? overallScore : "\u2014"}</span>
             {scored && <span className="display-unit">/100</span>}
+          </div>
+          <div className="mt-4 flex items-center gap-2 text-xl font-medium">
+            <span className="h-2 w-2 rounded-full bg-tone shadow-[0_0_12px_hsl(var(--tone))]" />
+            <span style={{ color: "hsl(var(--tone))" }}>{scored ? scoreBand(overallScore) : "Score not available"}</span>
           </div>
         </div>
 
