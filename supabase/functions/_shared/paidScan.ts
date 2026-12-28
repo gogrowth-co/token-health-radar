@@ -71,7 +71,7 @@ export interface ScanResult {
   chain: string;
   overall_score: number | null;
   overall_reason: string | null;
-  /** Checks that earned no points because no agreed answer exists: the score is real but partial, is never sold and never clears a rule. */
+  /** What was missing or came from one source. 3.x: the scan is still sold unless a data source was down (isFullScore). */
   partial: Array<{ dimension: string; input: string; why: string }> | null;
   scores: Record<string, number | null>;
   /** 3.x: the weighted average before any limit. The overall is this, or the strictest limit when that is lower. */
@@ -123,14 +123,22 @@ async function loadEvidence(scanId: string | null, address: string, chainId: str
   }
 }
 
-/** Only a full score is a verdict to pay for (Gabriel 2026-12-26: partial results stay free). */
-export const isFullScore = (r: { overall_score: number | null; partial?: unknown[] | null }): boolean => typeof r.overall_score === "number" && !r.partial?.length;
+/**
+ * What is a verdict to pay for. 2.x: only a full score (Gabriel 2026-12-26: partial results stay free). 3.x (Gabriel 2026-12-28, "ok,
+ * follow your recommendation"): any scan with an overall score, unless a data source was down for one of its checks. A 3.x score is
+ * "partial" for most tokens only because nobody publishes their unlock schedule, or because one source lists the holders: those are
+ * facts about the token and the result is still a verdict. X not being read does not void it either (40% of a 7.5% category).
+ */
+const SOURCE_DOWN = /did not answer|provider_failed|timeout|rate_limited|circuit_open|budget_exhausted/;
+export const sourceDown = (partial: unknown[] | null | undefined): boolean => (partial ?? []).some((p: any) => SOURCE_DOWN.test(String(p?.why ?? "")));
+export const isFullScore = (r: { overall_score: number | null; partial?: unknown[] | null; scoring_version?: string | null }): boolean =>
+  typeof r.overall_score === "number" && (Number(String(r.scoring_version ?? "").split(".")[0]) >= 3 ? !sourceDown(r.partial) : !r.partial?.length);
 
 /** Why a scan is not sold, in words the payer can act on. One text for the HTTP endpoint, the MCP tool and the partner endpoint. */
 export function notChargedText(r: ScanResult): string {
   if (r.token_class && r.token_class.class !== "ordinary") return `Not scored: ${r.token_class.label.toLowerCase()}. The scores are for ordinary tokens.`;
   if (typeof r.overall_score !== "number") return `Not scored: not enough verified data for a verdict.${r.limits.length ? " The dangers we did find are in limits." : ""}`;
-  return Number(String(r.scoring_version).split(".")[0]) >= 3 ? "Partial score only: part of the data was missing or came from one source. The partial list names it." : "Partial score only: a security check has no agreed answer.";
+  return Number(String(r.scoring_version).split(".")[0]) >= 3 ? "Partial score only: a data source did not answer during this scan. The partial list names it. Try again in a few minutes." : "Partial score only: a security check has no agreed answer.";
 }
 
 function verdictFor(scores: Record<string, number | null>, overall: number | null, reason: string | null, partial: ScanResult["partial"] = null): string {

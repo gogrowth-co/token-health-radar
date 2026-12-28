@@ -137,3 +137,13 @@ Deno.test("loadX402Config offers each configured rail", () => {
   assertEquals(loadX402Config(), null);
   Deno.env.delete("X402_PAYEE_MONAD");
 });
+
+// Scoring 3.x (Gabriel 2026-12-28): a scan with a total is sold unless a data source was down for one of its checks.
+Deno.test("paid scans 3.x: a missing unlock schedule is still a verdict, a source that did not answer is not; 2.x keeps 'partial is free'", async () => {
+  const { isFullScore } = await import("./paidScan.ts");
+  const p = (why: string) => [{ dimension: "tokenomics", input: "x", why }];
+  const v3 = (partial: unknown[] | null, overall: number | null = 70) => isFullScore({ overall_score: overall, partial, scoring_version: "3.0.0" });
+  if (!v3(null) || !v3(p("unlock schedule not found")) || !v3(p("only one source lists the holders")) || !v3(p("X was not read"))) throw new Error("a verdict was not sold");
+  if (v3(p("a data source did not answer")) || v3(p("rate_limited (a source did not answer)")) || v3(null, null)) throw new Error("a scan with a source down, or without a total, was sold");
+  if (isFullScore({ overall_score: 70, partial: p("unlock schedule not found"), scoring_version: "2.5.0" }) || !isFullScore({ overall_score: 70, partial: null, scoring_version: "2.5.0" })) throw new Error("2.x changed");
+});
