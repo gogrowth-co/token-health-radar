@@ -1,3 +1,4 @@
+import { PLANS } from "@/lib/plans";
 import { trackBeginCheckout } from "@/lib/analytics";
 
 import { useState, useEffect } from "react";
@@ -141,16 +142,11 @@ export default function Pricing() {
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-8 max-w-5xl mx-auto">
               <PricingCard 
-                name="Free"
-                price="0"
-                interval="forever"
-                features={[
-                  "3 lifetime Pro Scans",
-                  "Basic token security checks",
-                  "Token metadata analysis",
-                  "Shareable scan results"
-                ]}
-                limitation="Limited to 3 total Pro Scans"
+                name={PLANS.free.name}
+                price={PLANS.free.price}
+                interval={PLANS.free.interval}
+                features={[...PLANS.free.features]}
+                limitation={PLANS.free.limitation}
                 cta={isLoading && processingPlan === "free" ? "Processing..." : "Get Started Free"}
                 popular={false}
                 onCtaClick={() => {
@@ -166,18 +162,10 @@ export default function Pricing() {
                 }}
               />
               <PricingCard 
-                name="Pro Monthly"
-                price="20"
-                interval="per month"
-                features={[
-                  "10 Pro Scans per month",
-                  "Advanced security analysis",
-                  "Tokenomics deep dive",
-                  "Community signal tracking",
-                  "Developer activity checks",
-                  "Liquidity analysis",
-                  "Download reports as PDF"
-                ]}
+                name={PLANS.proMonthly.name}
+                price={PLANS.proMonthly.price}
+                interval={PLANS.proMonthly.interval}
+                features={[...PLANS.proMonthly.features]}
                 popular={true}
                 cta={isLoading && processingPlan === "monthly" ? (
                   <>
@@ -188,20 +176,11 @@ export default function Pricing() {
                 onCtaClick={() => handleUpgrade(pricePlans.monthly, "monthly")}
               />
               <PricingCard 
-                name="Pro Annual"
-                price="120"
-                interval="per year"
-                discount="Save $120 (50%)"
-                features={[
-                  "10 Pro Scans per month",
-                  "Advanced security analysis",
-                  "Tokenomics deep dive",
-                  "Community signal tracking",
-                  "Developer activity checks",
-                  "Liquidity analysis",
-                  "Download reports as PDF",
-                  "Priority support"
-                ]}
+                name={PLANS.proAnnual.name}
+                price={PLANS.proAnnual.price}
+                interval={PLANS.proAnnual.interval}
+                discount={PLANS.proAnnual.discount}
+                features={[...PLANS.proAnnual.features]}
                 cta={isLoading && processingPlan === "annual" ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />

@@ -1,4 +1,5 @@
 
+import { FREE_SCANS, PRO_SCANS_PER_MONTH } from "@/lib/plans";
 import {
   Dialog,
   DialogContent,
@@ -52,9 +53,9 @@ export default function UpgradeModal({
           </DialogTitle>
           <DialogDescription>
             {isAnonymous ? (
-              "Create a free account to get 3 Pro-quality token scans with full risk analysis and detailed insights."
+              `Create a free account to get ${FREE_SCANS} Pro-quality token scans with full risk analysis and detailed insights.`
             ) : plan === 'free' ? (
-              `You've used ${scansUsed} of ${scanLimit} free Pro scans. Upgrade to Pro for unlimited scans and advanced features.`
+              `You've used ${scansUsed} of ${scanLimit} free Pro scans. Upgrade to Pro for ${PRO_SCANS_PER_MONTH} Pro scans a month and advanced features.`
             ) : (
               `You've reached your scan limit of ${scanLimit} this month. Your limit will reset with your next billing cycle.`
             )}
@@ -78,7 +79,7 @@ export default function UpgradeModal({
             {!isAnonymous && (
               <div className="flex items-center gap-2">
                 <span className="text-green-500">✓</span>
-                <span className="text-sm">Unlimited monthly scans</span>
+                <span className="text-sm">{PRO_SCANS_PER_MONTH} Pro scans per month</span>
               </div>
             )}
           </div>

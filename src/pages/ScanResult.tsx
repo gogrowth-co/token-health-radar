@@ -1,3 +1,4 @@
+import { PRO_SCANS_PER_MONTH } from "@/lib/plans";
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -654,7 +655,7 @@ export default function ScanResult() {
                 <p className={`${isMobile ? 'text-sm' : 'text-sm'} font-medium text-gray-900 dark:text-white`}>
                   {!isAuthenticated 
                     ? "Want the full picture? Create a free account to unlock detailed risk insights."
-                    : "Upgrade to Pro for unlimited detailed scans and advanced features."
+                    : `Upgrade to Pro for ${PRO_SCANS_PER_MONTH} detailed scans a month and advanced features.`
                   }
                 </p>
               </div>

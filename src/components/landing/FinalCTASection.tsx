@@ -1,4 +1,5 @@
 
+import { PLAN_LINE } from "@/lib/plans";
 import { memo } from "react";
 import { Button } from "@/components/ui/button";
 
@@ -19,7 +20,7 @@ const FinalCTASection = memo(() => {
             </a>
           </Button>
           <p className="text-sm opacity-80 mt-4">
-            Free: 1 scan/day · Pro: $20/month or $100/year — full report + historical tracking
+            {PLAN_LINE}
           </p>
         </div>
       </div>
