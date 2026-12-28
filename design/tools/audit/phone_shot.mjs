@@ -9,11 +9,11 @@ const mk = async (w, h, mobile) => { const ctx = await b.newContext({ viewport: 
   await ctx.route(/\/rest\/v1\/(?!rpc\/)/, r => ['GET', 'HEAD', 'OPTIONS'].includes(r.request().method()) ? r.fallback() : r.abort());
   const p = await ctx.newPage(); await p.goto('http://localhost:5391/scan-result?chain=0x1&address=0x808507121b80c02388fad14726482e061b8da827', { waitUntil: 'networkidle' }); await p.waitForTimeout(5000); await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(600); return p; };
 // 1. product pictures for the home page: desktop hero and phone hero
-let p = await mk(1280, 800, false); let box = await p.locator('section[aria-label$="scan result"]').boundingBox();
-await p.screenshot({ path: 'product.png', clip: { x: 0, y: box.y, width: 1280, height: Math.min(700, box.height) } });
+let p = await mk(1024, 800, false); let box = await p.locator('section[aria-label$="scan result"]').boundingBox();
+await p.screenshot({ path: 'product.png', fullPage: true, clip: { x: 0, y: box.y, width: 1024, height: Math.round(box.height) } });
 p = await mk(390, 844, true); box = await p.locator('section[aria-label$="scan result"]').boundingBox();
 const card = await p.locator('section[aria-label$="scan result"] .glass.rounded-xl').first().boundingBox();
-await p.screenshot({ path: 'product-phone.png', clip: { x: 0, y: box.y, width: 390, height: Math.round(card.y + card.height + 24 - box.y) } });
+await p.screenshot({ path: 'product-phone.png', fullPage: true, clip: { x: 0, y: box.y, width: 390, height: Math.round(card.y + card.height + 24 - box.y) } });
 // 2. proof of the signup bar: absent at the top, present after the hero has scrolled away, absent again at the top
 const bar = () => p.evaluate(() => [...document.querySelectorAll('div.fixed.bottom-0')].filter(e => /Create Free Account|Upgrade to Pro/.test(e.textContent)).map(e => Math.round(e.getBoundingClientRect().height)));
 const atTop = await bar(); await p.screenshot({ path: 'bar-top.jpg', type: 'jpeg', quality: 70 });

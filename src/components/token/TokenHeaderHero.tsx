@@ -1,4 +1,6 @@
 "use client"
+import { useRef } from "react"
+import { useHorizonUnder } from "@/components/scene/useHorizonUnder"
 import ScanScene from "@/components/scene/ScanScene"
 import { reportLook, toneClass, type ScoreTone } from "@/lib/scoreBand"
 import { scoreBand } from "@/utils/scoreDisplay"
@@ -29,14 +31,19 @@ export default function TokenHeaderHero({ symbol, name, logoUrl, overallScore, c
   const word = v3Look?.word ?? legacyWord
   const tone: ScoreTone = v3Look?.tone ?? legacyTone
 
+  // the horizon sits 32 px under the verdict, measured: it never runs through the words
+  const sectionRef = useRef<HTMLElement & HTMLDivElement>(null)
+  const textRef = useRef<HTMLDivElement>(null)
+  const horizon = useHorizonUnder(sectionRef, textRef, 32)
+
   return (
-    <header className={`on-scene ${toneClass(tone)} relative isolate overflow-hidden rounded-xl border [--horizon:56%] md:[--horizon:78%]`} aria-label={`${symbol} hero header`}>
+    <header ref={sectionRef} className={`on-scene ${toneClass(tone)} relative isolate overflow-hidden rounded-xl border`} aria-label={`${symbol} hero header`}>
       {/* the scene, not the token's cover picture: the cover has its own score drawn in and would show the number twice */}
-      <ScanScene seed={symbol} />
+      <ScanScene seed={symbol} horizon={horizon} />
       {/* scrim for legibility, lit from below in the colour of the verdict */}
 
-      <div className="relative grid gap-8 p-6 md:grid-cols-2 md:items-end md:px-8 md:py-12">
-        <div className="min-w-0">
+      <div className="relative grid gap-8 p-6 md:grid-cols-2 md:items-end md:px-8 md:pb-24 md:pt-12">
+        <div ref={textRef} className="min-w-0">
           <p className="on-scene-muted text-sm">{name} overall score</p>
           {scored ? (
             <>
@@ -54,7 +61,7 @@ export default function TokenHeaderHero({ symbol, name, logoUrl, overallScore, c
           )}
         </div>
 
-        <div className="glass rounded-xl p-6">
+        <div className="glass rounded-xl p-6 max-md:mt-8">
           <div className="flex items-center gap-4">
             <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-white/90">
               {logoUrl

@@ -1,3 +1,5 @@
+import { useRef } from "react"
+import { useHorizonUnder } from "@/components/scene/useHorizonUnder"
 import { Copy, ExternalLink } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import type { AgentScanData } from "@/lib/agent-scoring";
@@ -30,13 +32,18 @@ export default function AgentIdentityCard({ data, score, label }: AgentIdentityC
   // colour on the same scale as token scores, so amber and red mean the same on every result; the word is the agent's own band
   const tone = scoreTone(score);
 
-  return (
-    <div className={`on-scene ${toneClass(tone)} relative isolate overflow-hidden rounded-xl border [--horizon:56%] md:[--horizon:78%]`}>
-      <ScanScene seed={`${data.agent.chain}:${data.agent.agentId}`} />
+  // the horizon sits 32 px under the verdict, measured: it never runs through the words
+  const sectionRef = useRef<HTMLElement & HTMLDivElement>(null)
+  const textRef = useRef<HTMLDivElement>(null)
+  const horizon = useHorizonUnder(sectionRef, textRef, 32)
 
-      <div className="relative grid gap-8 p-6 md:grid-cols-2 md:items-end md:px-8 md:py-12">
+  return (
+    <div ref={sectionRef} className={`on-scene ${toneClass(tone)} relative isolate overflow-hidden rounded-xl border`}>
+      <ScanScene seed={`${data.agent.chain}:${data.agent.agentId}`} horizon={horizon} />
+
+      <div className="relative grid gap-8 p-6 md:grid-cols-2 md:items-end md:px-8 md:pb-24 md:pt-12">
         {/* the verdict */}
-        <div className="min-w-0">
+        <div ref={textRef} className="min-w-0">
           <p className="on-scene-muted text-sm">{data.agent.name} trust score</p>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="display-number">{Math.round(score)}</span>
@@ -49,7 +56,7 @@ export default function AgentIdentityCard({ data, score, label }: AgentIdentityC
         </div>
 
         {/* who the agent is, on glass */}
-        <div className="glass min-w-0 space-y-4 rounded-xl p-6">
+        <div className="glass min-w-0 space-y-4 rounded-xl p-6 max-md:mt-8">
           <div className="flex items-center gap-4">
             <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/15 text-xl font-semibold">
               {data.agent.name.charAt(0)}
