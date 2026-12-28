@@ -9,5 +9,10 @@ adb reverse tcp:5394 tcp:5394
 node design/tools/devices/serve.mjs dist 5394 > serve.log 2>&1 &
 ./chromedriver-linux64/chromedriver --port=4444 > driver.log 2>&1 &
 sleep 3
+# Chrome is opened the way a person does it, on the page itself: started by chromedriver it stayed on the tab overview
+adb shell "echo '_ --disable-fre --no-first-run --no-default-browser-check' > /data/local/tmp/chrome-command-line"
+adb shell am set-debug-app --persistent com.android.chrome
+adb shell am start -W -a android.intent.action.VIEW -d http://localhost:5394/ -n com.android.chrome/com.google.android.apps.chrome.Main
+sleep 15; mkdir -p shots; adb exec-out screencap -p > shots/start.png
 node design/tools/devices/devices.mjs android shots --name android-pixel-7 --driver http://127.0.0.1:4444 | tee check.log
 kill %1 %2 || true

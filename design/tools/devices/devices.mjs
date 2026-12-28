@@ -1,6 +1,7 @@
 // Every public screen in a real browser or a simulator, over WebDriver: Safari, Firefox, Mobile Safari (Appium), Chrome on Android.
 // Usage: node devices.mjs <safari|firefox|ios|android> <outDir> --driver http://localhost:4444 [--name iphone-17] [--udid X] [--sizes 1440x900,768x1024]
 import fs from 'node:fs';
+import http from 'node:http';
 import { execFileSync } from 'node:child_process';
 const [kind, out] = process.argv.slice(2); const arg = (n, d) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d; };
 const DRIVER = arg('--driver', 'http://127.0.0.1:4444'), NAME = arg('--name', kind), UDID = arg('--udid'), BASE = arg('--base', 'http://localhost:5394');
@@ -16,17 +17,20 @@ const SCREENS = { home: '/', pricing: '/pricing', auth: '/auth', 'reset-password
   'ethereum-launchpads': '/ethereum-launchpads', privacy: '/privacy', terms: '/terms', unsubscribe: '/unsubscribe', 'not-found': '/this-page-does-not-exist' };
 const LIGHT = PHONE ? ['home', 'scan-result', 'scan-result-limited', 'token-report', 'token-directory', 'agent-scan-result', 'dashboard', 'pricing'] : Object.keys(SCREENS);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// node:http, not fetch: fetch gives up after 5 minutes without an answer, and the first iPhone session builds Apple's helper for longer
+const send = (method, path, body, timeout) => new Promise((ok, no) => { const data = body === undefined ? '' : JSON.stringify(body);
+  const r = http.request(DRIVER + path, { method, headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(data) }, agent: false }, res => { const c = []; res.on('data', d => c.push(d)); res.on('end', () => { try { ok(JSON.parse(Buffer.concat(c).toString())); } catch (e) { no(e); } }); });
+  r.setTimeout(timeout, () => r.destroy(new Error('no answer in ' + timeout / 1000 + ' s'))); r.on('error', no); r.end(data); });
 async function wd(method, path, body, timeout = 90000) {
-  const r = await fetch(DRIVER + path, { method, headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(timeout) });
-  const j = await r.json(); if (j.value && j.value.error) throw new Error(j.value.error + ': ' + String(j.value.message).slice(0, 300)); return j.value;
+  const j = await send(method, path, body, timeout); if (j.value && j.value.error) throw new Error(j.value.error + ': ' + String(j.value.message).slice(0, 300)); return j.value;
 }
 const caps = {
   safari: { browserName: 'safari' },
   firefox: { browserName: 'firefox', 'moz:firefoxOptions': { args: ['-headless'], prefs: { 'privacy.trackingprotection.enabled': false } } },
   ios: { platformName: 'iOS', browserName: 'Safari', 'appium:automationName': 'XCUITest', 'appium:udid': UDID, 'appium:nativeWebTap': true, 'appium:wdaLaunchTimeout': 900000, 'appium:wdaConnectionTimeout': 900000, 'appium:webviewConnectTimeout': 90000, 'appium:newCommandTimeout': 600, 'appium:safariIgnoreFraudWarning': true },
-  android: { browserName: 'chrome', 'goog:chromeOptions': { androidPackage: 'com.android.chrome', args: ['--no-first-run', '--disable-fre'] } },
+  android: { browserName: 'chrome', 'goog:chromeOptions': { androidPackage: 'com.android.chrome', androidUseRunningApp: true } },
 }[kind];
-const made = await wd('POST', '/session', { capabilities: { alwaysMatch: caps } }, 1200000); const S = '/session/' + made.sessionId;
+const made = await wd('POST', '/session', { capabilities: { alwaysMatch: caps } }, 1500000); const S = '/session/' + made.sessionId;
 console.log('session', NAME, made.capabilities.browserVersion || made.capabilities.platformVersion || '', made.capabilities.platformName || '');
 const js = (src, ...a) => wd('POST', S + '/execute/sync', { script: src, args: a });
 const go = async (p, theme) => { await wd('POST', S + '/url', { url: BASE + p + (p.includes('?') ? '&' : '?') + '__theme=' + theme }).catch(e => console.log('   slow load', p, e.message.slice(0, 80))); };
@@ -41,17 +45,20 @@ const PROBE = `
   var all=[].slice.call(document.body.querySelectorAll('*'));
   var inScroller=function(e){for(var p=e.parentElement;p&&p!==document.body;p=p.parentElement){var o=getComputedStyle(p).overflowX;if(o!=='visible')return true}return false};
   var over=all.filter(function(e){var r=e.getBoundingClientRect();return vis(e)&&(r.right>W+2||r.left<-2)&&r.width>8&&!inScroller(e)}).slice(0,4).map(function(e){return e.tagName+'.'+String(e.className&&e.className.baseVal===undefined?e.className:'').slice(0,60)+' '+(e.textContent||'').trim().slice(0,30)});
-  var cut=all.filter(function(e){return /^(BUTTON|A|H1|H2|H3)$/.test(e.tagName)&&vis(e)&&e.scrollWidth>e.clientWidth+3&&getComputedStyle(e).display!=='inline'&&getComputedStyle(e).textOverflow!=='ellipsis'}).slice(0,4).map(function(e){return e.tagName+' '+(e.textContent||'').trim().slice(0,40)+' '+e.scrollWidth+'>'+e.clientWidth});
+  var cut=all.filter(function(e){return /^(BUTTON|A|H1|H2|H3)$/.test(e.tagName)&&vis(e)&&!e.querySelector('.sr-only')&&e.scrollWidth>e.clientWidth+3&&getComputedStyle(e).display!=='inline'&&getComputedStyle(e).textOverflow!=='ellipsis'}).slice(0,4).map(function(e){return e.tagName+' '+(e.textContent||'').trim().slice(0,40)+' '+e.scrollWidth+'>'+e.clientWidth});
   var g=document.querySelector('.glass'),gc=g&&getComputedStyle(g);
   var zoom=[].slice.call(document.querySelectorAll('input,select,textarea')).filter(function(e){return vis(e)&&parseFloat(getComputedStyle(e).fontSize)<16&&!/checkbox|radio|range|hidden/.test(e.type)}).slice(0,4).map(function(e){return (e.placeholder||e.name||e.tagName)+' '+getComputedStyle(e).fontSize});
   var cv=document.querySelector('.scene canvas'),px=null; if(cv){try{var x=cv.getContext('2d'),d=x.getImageData(0,Math.floor(cv.height*0.9),cv.width,1).data,s=0;for(var i=0;i<d.length;i+=4)s+=d[i]+d[i+1]+d[i+2];px=Math.round(s/(d.length/4))}catch(e){px='err '+e.message}}
-  return {w:innerWidth,h:innerHeight,docW:document.documentElement.scrollWidth,H:document.documentElement.scrollHeight,h1:[].slice.call(document.querySelectorAll('h1')).filter(vis).length,over:over,cut:cut,
+  return {seen:document.visibilityState,y:Math.round(scrollY),w:innerWidth,h:innerHeight,docW:document.documentElement.scrollWidth,H:document.documentElement.scrollHeight,h1:[].slice.call(document.querySelectorAll('h1')).filter(vis).length,over:over,cut:cut,
     blur:gc?(gc.backdropFilter||gc.webkitBackdropFilter||'none'):null,zoom:zoom,scene:px,font:document.fonts?document.fonts.check('16px Archivo'):null,
     broken:[].slice.call(document.images).filter(function(i){return i.complete&&!i.naturalWidth&&vis(i)}).map(function(i){return i.src.slice(0,90)}).slice(0,3),
     dark:document.documentElement.classList.contains('dark'),errs:(window.__errs||[]).slice(0,6)}`;
 const rows = []; const found = {};
-const note = (n, m) => { const bad = []; if (m.docW > m.w + 1 && m.docW > 0) bad.push('scrolls sideways ' + m.docW + '>' + m.w); if (m.h1 !== 1 && m.h1 !== undefined) bad.push('h1=' + m.h1); if (m.over?.length) bad.push('over ' + m.over[0]); if (m.cut?.length) bad.push('cut ' + m.cut.join(' | ')); if (m.blur === 'none') bad.push('no blur'); if (m.zoom?.length && kind === 'ios') bad.push('zooms on focus ' + m.zoom.join(' | ')); if (m.broken?.length) bad.push('broken img ' + m.broken[0]); if (m.font === false) bad.push('font missing');
-  const real = (m.errs || []).filter(e => !/Content.Security|blocked by the test server|Refused to|gpteng/i.test(e)); if (real.length) bad.push('errors ' + real.slice(0, 2).join(' | ').slice(0, 260)); if (typeof m.scene === 'string') bad.push(m.scene);
+if (kind === 'android') { // the tab that is really on the screen, not one in the background
+  for (const h of await wd('GET', S + '/window/handles')) { await wd('POST', S + '/window', { handle: h }); if (await js('return document.visibilityState') === 'visible') break; }
+  console.log('tab', await js('return document.visibilityState+" "+location.href')); }
+const note = (n, m) => { const bad = []; if (m.seen !== 'visible') bad.push('PAGE NOT ON SCREEN'); if (m.y > 5) bad.push('opens scrolled to ' + m.y); if (m.docW > m.w + 1 && m.docW > 0) bad.push('scrolls sideways ' + m.docW + '>' + m.w); if (m.h1 !== 1 && m.h1 !== undefined) bad.push('h1=' + m.h1); if (m.over?.length) bad.push('over ' + m.over[0]); if (m.cut?.length) bad.push('cut ' + m.cut.join(' | ')); if (m.blur === 'none') bad.push('no blur'); if (m.zoom?.length && kind === 'ios') bad.push('zooms on focus ' + m.zoom.join(' | ')); if (m.broken?.length) bad.push('broken img ' + m.broken[0]); if (m.font === false) bad.push('font missing');
+  const real = (m.errs || []).filter(e => !/404 Error: User attempted|Content.Security|blocked by the test server|Refused to|gpteng/i.test(e)); if (real.length) bad.push('errors ' + real.slice(0, 2).join(' | ').slice(0, 260)); if (typeof m.scene === 'string') bad.push(m.scene);
   rows.push({ n, ...m, bad }); console.log(bad.length ? 'BAD ' : 'ok  ', NAME, n, `${m.w}x${m.h}`, m.scene ?? '', bad.join(' ; ')); };
 const guard = async (n, f) => { try { await f(); } catch (e) { rows.push({ n, failed: e.message }); console.log('FAIL', NAME, n, e.message.slice(0, 200)); } };
 const resolve = async (slug, theme) => { const p = SCREENS[slug]; if (typeof p === 'string') return p; if (!found[slug]) { await go(p[0], theme); await sleep(5000); found[slug] = await js(`var re=new RegExp(arguments[0]);var a=[].slice.call(document.querySelectorAll('a[href]')).map(function(x){return x.getAttribute('href')}).filter(function(h){return re.test(h)});return a[0]||null`, p[1]); } if (!found[slug]) throw new Error('no link found'); return found[slug]; };

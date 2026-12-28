@@ -12,6 +12,10 @@ permissions:
 concurrency:
   group: device-check-${{ github.ref }}
   cancel-in-progress: true
+# bash with pipefail: a check that crashes must fail the job, not hide behind `tee`
+defaults:
+  run:
+    shell: bash
 jobs:
   build:
     runs-on: ubuntu-latest
