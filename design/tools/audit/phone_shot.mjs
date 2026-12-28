@@ -7,10 +7,10 @@ const mk = async (w, h, mobile) => { const ctx = await b.newContext({ viewport: 
   await ctx.addCookies([{ name: 'ths_consent', value: 'deny', url: 'http://localhost:5391' }]);
   await ctx.route(/\/functions\/v1\/run-token-scan/, () => new Promise(() => {}));
   await ctx.route(/\/rest\/v1\/(?!rpc\/)/, r => ['GET', 'HEAD', 'OPTIONS'].includes(r.request().method()) ? r.fallback() : r.abort());
-  const p = await ctx.newPage(); await p.goto('http://localhost:5391/scan-result?chain=0x1&address=0x514910771af9ca656af840dff83e8264ecf986ca', { waitUntil: 'networkidle' }); await p.waitForTimeout(5000); await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(600); return p; };
+  const p = await ctx.newPage(); await p.goto('http://localhost:5391/scan-result?chain=0x1&address=0x808507121b80c02388fad14726482e061b8da827', { waitUntil: 'networkidle' }); await p.waitForTimeout(5000); await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(600); return p; };
 // 1. product pictures for the home page: desktop hero and phone hero
 let p = await mk(1280, 800, false); let box = await p.locator('section[aria-label$="scan result"]').boundingBox();
-await p.screenshot({ path: 'product.png', clip: { x: 0, y: box.y, width: 1280, height: Math.min(640, box.height) } });
+await p.screenshot({ path: 'product.png', clip: { x: 0, y: box.y, width: 1280, height: Math.min(700, box.height) } });
 p = await mk(390, 844, true); box = await p.locator('section[aria-label$="scan result"]').boundingBox();
 const card = await p.locator('section[aria-label$="scan result"] .glass.rounded-xl').first().boundingBox();
 await p.screenshot({ path: 'product-phone.png', clip: { x: 0, y: box.y, width: 390, height: Math.round(card.y + card.height + 24 - box.y) } });

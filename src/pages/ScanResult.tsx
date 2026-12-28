@@ -612,7 +612,7 @@ export default function ScanResult() {
             <p className="max-w-3xl text-base leading-relaxed text-muted-foreground">{displayDescription}</p>
           )}
 
-          {scoring && <ScoreFindings scoring={scoring} />}
+          {scoring && !labelled && <ScoreFindings scoring={scoring} />}
 
           {/* 3.x says who holds the supply in its own findings and in Tokenomics: one message, not two */}
           {!scoring && <HolderWarningBanner top10Pct={scanData.top10Pct ?? null} top10ExcludingKnownPct={scanData.top10KnownPct ?? null} />}

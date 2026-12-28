@@ -541,6 +541,7 @@ export default function TokenReport() {
             emptyText={metadata.notice?.label ? `${metadata.notice.label}: no score` : v3 ? "Not enough data" : "Score not available"}
             partial={!!metadata.partial?.length}
             limited={!!metadata.limitLine}
+            v3={!!v3}
           />
         </section>
 

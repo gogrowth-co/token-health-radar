@@ -31,10 +31,10 @@ export default function AgentIdentityCard({ data, score, label }: AgentIdentityC
   const tone = scoreTone(score);
 
   return (
-    <div className={`on-scene ${toneClass(tone)} relative isolate overflow-hidden rounded-xl border [--horizon:56%] md:[--horizon:92%]`}>
+    <div className={`on-scene ${toneClass(tone)} relative isolate overflow-hidden rounded-xl border [--horizon:56%] md:[--horizon:78%]`}>
       <ScanScene seed={`${data.agent.chain}:${data.agent.agentId}`} />
 
-      <div className="relative grid gap-8 p-6 md:grid-cols-2 md:items-end md:p-8">
+      <div className="relative grid gap-8 p-6 md:grid-cols-2 md:items-end md:px-8 md:py-12">
         {/* the verdict */}
         <div className="min-w-0">
           <p className="on-scene-muted text-sm">{data.agent.name} trust score</p>

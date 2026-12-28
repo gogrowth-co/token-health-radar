@@ -1,6 +1,6 @@
 "use client"
 import ScanScene from "@/components/scene/ScanScene"
-import { toneClass, type ScoreTone } from "@/lib/scoreBand"
+import { reportLook, toneClass, type ScoreTone } from "@/lib/scoreBand"
 import { scoreBand } from "@/utils/scoreDisplay"
 
 type Props = {
@@ -14,22 +14,28 @@ type Props = {
   emptyText?: string // what stands where the score would be: "Stablecoin: no score", "Not enough data"
   partial?: boolean
   limited?: boolean // 3.x: a finding sets the maximum of this score
+  v3?: boolean // a report of scoring 3.x
 }
 
-export default function TokenHeaderHero({ symbol, name, logoUrl, overallScore, currentPrice, marketCap, emptyText = "Score not available", partial = false, limited = false }: Props) {
+export default function TokenHeaderHero({ symbol, name, logoUrl, overallScore, currentPrice, marketCap, emptyText = "Score not available", partial = false, limited = false, v3 = false }: Props) {
   const scored = typeof overallScore === "number"
   // the same bands and words as the category cards of this page; a finding that limits the score turns the light red
   const band = scoreBand(overallScore)
-  const tone: ScoreTone = limited ? "critical" : ({ good: "healthy", medium: "risk", bad: "critical", none: "none" } as const)[band]
-  const word = limited ? "High Risk" : ({ good: "Excellent", medium: "Moderate", bad: "High Risk", none: emptyText } as const)[band]
+  const legacyTone: ScoreTone = limited ? "critical" : ({ good: "healthy", medium: "risk", bad: "critical", none: "none" } as const)[band]
+  const scoredNow = typeof overallScore === "number"
+  const legacyWord = limited ? "High Risk" : ({ good: "Excellent", medium: "Moderate", bad: "High Risk", none: emptyText } as const)[band]
+  // a 3.x report reads the same verdict as the scan page (Healthy, Moderate risk, Elevated risk, High risk)
+  const v3Look = v3 && scoredNow ? reportLook(overallScore, limited) : null
+  const word = v3Look?.word ?? legacyWord
+  const tone: ScoreTone = v3Look?.tone ?? legacyTone
 
   return (
-    <header className={`on-scene ${toneClass(tone)} relative isolate overflow-hidden rounded-xl border [--horizon:56%] md:[--horizon:92%]`} aria-label={`${symbol} hero header`}>
+    <header className={`on-scene ${toneClass(tone)} relative isolate overflow-hidden rounded-xl border [--horizon:56%] md:[--horizon:78%]`} aria-label={`${symbol} hero header`}>
       {/* the scene, not the token's cover picture: the cover has its own score drawn in and would show the number twice */}
       <ScanScene seed={symbol} />
       {/* scrim for legibility, lit from below in the colour of the verdict */}
 
-      <div className="relative grid gap-8 p-6 md:grid-cols-2 md:items-end md:p-8">
+      <div className="relative grid gap-8 p-6 md:grid-cols-2 md:items-end md:px-8 md:py-12">
         <div className="min-w-0">
           <p className="on-scene-muted text-sm">{name} overall score</p>
           {scored ? (

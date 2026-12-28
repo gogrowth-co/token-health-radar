@@ -51,13 +51,20 @@ export interface OverallLook {
   word: string;
   /** scored: the finding that holds the score down. no number: why there is none. */
   detail?: string;
+  /** no number, but a danger was found: it is what makes the light red, so the hero says it */
+  finding?: string;
 }
 const VERDICT_TONE: Record<string, ScoreTone> = { "Healthy": "healthy", "Moderate risk": "risk", "Elevated risk": "risk", "High risk": "critical" };
 /** The overall score. 3.x: the same verdict word the API and the MCP tool give (verdictText), never a second rule here. */
 export function overallLook(score: number | null | undefined, scoring: V3Score | null | undefined): OverallLook {
   if (!scoring) return isScore(score) ? { kind: "scored", tone: scoreTone(score), word: scoreBand(score) } : { kind: "none", tone: "none", word: "Not scored" };
   if (isLabelled(scoring)) return { kind: "labelled", tone: "none", word: scoring.token_class!.label, detail: scoring.token_class!.note };
-  if (!isScore(scoring.overall)) return { kind: "no-data", tone: limitSummary(scoring) ? "critical" : "none", word: "Not enough data", detail: noOverallText(scoring) };
+  if (!isScore(scoring.overall)) return { kind: "no-data", tone: limitSummary(scoring) ? "critical" : "none", word: "Not enough data", detail: noOverallText(scoring), finding: limitSummary(scoring)?.headline };
   const word = verdictText(scoring).match(/(Healthy|Moderate risk|Elevated risk|High risk) token/)?.[1] ?? scoreBand(score);
   return { kind: "scored", tone: VERDICT_TONE[word] ?? scoreTone(score), word, detail: limitSummary(scoring)?.headline };
+}
+
+/** A token report knows its overall score and whether a finding limits it, not the whole result: the same 3.x verdict from those two. */
+export function reportLook(score: number | null | undefined, limited: boolean): OverallLook {
+  return overallLook(score, { scoring_version: "3", overall: isScore(score) ? score : null, limits: limited ? [{ code: "report", max: 0, text: "" }] : [], dimensions: {} });
 }

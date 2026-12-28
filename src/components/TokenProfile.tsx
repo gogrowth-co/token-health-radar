@@ -85,6 +85,28 @@ export default function TokenProfile({
   const tone = look.tone;
   const scored = look.kind === "scored";
   const showAngles = look.kind !== "labelled" && categories.length > 0;
+  const hasPrice = typeof price === "number" && price > 0;
+
+  // The horizon is placed by what is on the screen, never by a fixed number: on a phone just under the verdict (and the
+  // finding, when there is one), on desktop under the whole left column, so the lit line never runs through a sentence.
+  const sectionRef = React.useRef<HTMLElement>(null);
+  const verdictRef = React.useRef<HTMLDivElement>(null);
+  const actionsRef = React.useRef<HTMLDivElement>(null);
+  const [horizon, setHorizon] = React.useState<string | undefined>(undefined);
+  React.useLayoutEffect(() => {
+    const section = sectionRef.current, verdict = verdictRef.current, actions = actionsRef.current;
+    if (!section || !verdict || !actions) return;
+    const place = () => {
+      const top = section.getBoundingClientRect().top;
+      const desktop = window.matchMedia("(min-width: 768px)").matches;
+      const under = desktop ? actions.getBoundingClientRect().bottom + 32 : verdict.getBoundingClientRect().bottom + 44;
+      setHorizon(`${Math.round(under - top)}px`);
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(section); ro.observe(verdict); ro.observe(actions);
+    return () => ro.disconnect();
+  }, [look.kind, look.detail, look.finding, partial, meta, name]);
 
   const shortenAddress = (addr: string) => `${addr.slice(0, 6)}...${addr.slice(-4) || ""}`;
   const copyAddress = async () => {
@@ -126,16 +148,17 @@ export default function TokenProfile({
 
   return (
     <section
-      className={`on-scene ${toneClass(tone)} relative isolate overflow-hidden ${agentToken ? "[--horizon:304px]" : "[--horizon:236px]"} md:[--horizon:52%]`}
+      ref={sectionRef}
+      className={`on-scene ${toneClass(tone)} relative isolate overflow-hidden`}
       aria-label={`${name} scan result`}
     >
-      <ScanScene seed={`${chainId}:${address}`} />
+      <ScanScene seed={`${chainId}:${address}`} horizon={horizon} />
 
       {/* the same column as the page below, so the hero and the body share their edges */}
       <div className="container relative px-4">
-        <div className="mx-auto grid max-w-6xl gap-x-12 gap-y-6 pb-12 pt-8 md:grid-cols-2 md:grid-rows-[auto_auto] md:pb-16 md:pt-12 lg:gap-x-16">
+        <div className="mx-auto grid max-w-6xl gap-x-12 gap-y-6 pb-12 pt-8 md:grid-cols-2 md:grid-rows-[auto_auto] md:pb-40 md:pt-12 lg:gap-x-16">
           {/* the verdict */}
-          <div className="min-w-0 md:self-end">
+          <div ref={verdictRef} className="min-w-0 md:self-end">
             {agentToken && (
               <div className="mb-6 flex flex-wrap items-center gap-2">
                 <span className="glass inline-flex h-8 items-center rounded-full px-4 text-sm font-medium">
@@ -152,7 +175,7 @@ export default function TokenProfile({
               </div>
             )}
 
-            <p className="on-scene-muted text-sm">{name} health score</p>
+            <p className="on-scene-muted text-sm">{scored ? `${name} health score` : name}</p>
             {scored ? (
               <>
                 <div className="mt-2 flex items-baseline gap-2">
@@ -171,13 +194,14 @@ export default function TokenProfile({
               /* no number is a state of its own (a label, not enough data, not scored), never a dash the size of a score */
               <>
                 <p className="mt-2 text-3xl font-medium">{look.word}</p>
+                {look.finding && <p className="mt-2 max-w-md text-base font-medium leading-snug" style={{ color: "hsl(var(--tone))" }}>{look.finding}</p>}
                 {look.detail && <p className="on-scene-muted mt-2 max-w-md text-base leading-snug [text-shadow:0_0_12px_hsl(222_40%_4%)]">{look.detail}</p>}
               </>
             )}
           </div>
 
           {/* the token, its five angles and its market facts on glass */}
-          <div className="glass relative min-w-0 rounded-xl p-6 max-md:mt-[clamp(1rem,calc((100svh_-_800px)*1.5_+_1rem),5rem)] md:col-start-2 md:row-span-2 md:row-start-1 md:self-center">
+          <div className="glass relative min-w-0 rounded-xl p-6 max-md:mt-16 md:col-start-2 md:row-span-2 md:row-start-1 md:self-center">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <OptimizedTokenLogo
                 logo={logo}
@@ -190,11 +214,13 @@ export default function TokenProfile({
                 <span className="data on-scene-muted text-sm">${symbol.toUpperCase()}</span>
               </div>
               <div className="flex flex-shrink-0 items-baseline gap-2 max-[479px]:w-full max-[479px]:pl-16 min-[480px]:block min-[480px]:text-right">
-                <div className="data text-xl font-medium">${formatPrice(price)}</div>
-                <div className="data text-sm" style={{ color: priceChange >= 0 ? "hsl(142 71% 62%)" : "hsl(0 92% 78%)" }}>
-                  {priceChange >= 0 ? "+" : ""}
-                  {priceChange.toFixed(2)}%
-                </div>
+                <div className="data text-xl font-medium">{hasPrice ? `$${formatPrice(price)}` : "\u2014"}</div>
+                {hasPrice && (
+                  <div className="data text-sm" style={{ color: priceChange >= 0 ? "hsl(142 71% 62%)" : "hsl(0 92% 78%)" }}>
+                    {priceChange >= 0 ? "+" : ""}
+                    {priceChange.toFixed(2)}%
+                  </div>
+                )}
               </div>
             </div>
 
@@ -256,7 +282,7 @@ export default function TokenProfile({
           </div>
 
           {/* the scan date and the actions: under the verdict on desktop, after the card on a phone */}
-          <div className="min-w-0 max-md:rounded-xl max-md:bg-[hsl(222_40%_5%/0.6)] max-md:p-4 max-md:backdrop-blur-md md:col-start-1 md:row-start-2 md:self-start">
+          <div ref={actionsRef} className="min-w-0 max-md:rounded-xl max-md:bg-[hsl(222_40%_5%/0.6)] max-md:p-4 max-md:backdrop-blur-md md:col-start-1 md:row-start-2 md:self-start">
             {meta && <p className="on-scene-muted text-sm [text-shadow:0_0_12px_hsl(222_40%_4%)]">{meta}</p>}
             {socials.length > 0 && (
               <div className="mt-4 flex flex-wrap items-center gap-2">
