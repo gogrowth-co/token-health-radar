@@ -5,7 +5,7 @@ name: device-check
 on:
   workflow_dispatch:
   push:
-    branches: ['design/look-feel-92471']
+    branches: ['design/look-feel-92471', 'release/ths-consolidation-74055']
     paths: ['src/**', 'index.html', 'tailwind.config.ts', 'design/tools/devices/**', '.github/workflows/device-check.yml']
 permissions:
   contents: read
