@@ -1951,3 +1951,12 @@ Deno.test('3.0 second look: burned supply is not "not circulating" (Ocean), the 
   try { const m = await fetchMarketData(new ScanContext(), 'ethereum', '0x1', '0x1', '0x1'); assertEquals([m.volume_24h_usd.status, m.volume_24h_usd.value], ['ok', 0]); } finally { restore(); }
   assert(failedIssuer('terrausd-wormhole', '0x1', '0x0'));
 });
+
+Deno.test('http: a website that blocks bots keeps answering "blocked", it never opens the breaker (KAITO)', async () => {
+  stubFetch(() => ({ status: 403, text: 'forbidden' } as any));
+  try {
+    const ctx = new ScanContext(); const seen: string[] = [];
+    for (let i = 0; i < 5; i++) seen.push((await ctx.fetchJson('website:wall.example', 'https://wall.example/', { asText: true, retries: 0 }) as any).reason as string);
+    assertEquals(seen, ['blocked', 'blocked', 'blocked', 'blocked', 'blocked']);
+  } finally { restore(); }
+});

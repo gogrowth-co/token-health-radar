@@ -140,7 +140,9 @@ export class ScanContext {
         clearTimeout(timer);
       }
     }
-    if (last.ok === false && last.reason !== 'not_found') {
+    // A site that refuses automated reads has answered: it is not down, and three refusals must not open the breaker. With it open the
+    // next scan read "circuit open", a failure to retry, and KAITO's page was held (2026-12-28).
+    if (last.ok === false && last.reason !== 'not_found' && last.reason !== 'blocked') {
       st.failures++;
       st.last_reason = last.reason;
       const cur = breaker.get(provider) ?? { fails: 0, openUntil: 0 };
