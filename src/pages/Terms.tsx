@@ -1,4 +1,5 @@
 
+import { FREE_SCANS, PRO_ANNUAL_USD, PRO_MONTHLY_USD, PRO_SCANS_PER_MONTH } from "@/lib/plans";
 import { Helmet } from "react-helmet-async";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -40,8 +41,8 @@ export default function Terms() {
 
             <h2 className="text-2xl font-semibold mt-8 mb-4">3. Subscription Plans</h2>
             <ul className="list-disc pl-6 mb-4 space-y-1">
-              <li><strong>Free Plan:</strong> Includes 3 lifetime Pro scans.</li>
-              <li><strong>Pro Plan:</strong> Subscription-based access with 10 scans/month.</li>
+              <li><strong>Free Plan:</strong> Includes {FREE_SCANS} lifetime Pro scans.</li>
+              <li><strong>Pro Plan:</strong> Subscription-based access with {PRO_SCANS_PER_MONTH} scans/month, at ${PRO_MONTHLY_USD} per month or ${PRO_ANNUAL_USD} per year.</li>
             </ul>
             <p className="mb-6">
               All payments are securely handled by Stripe. You agree to Stripe's Terms of Service and our Subscription Policy when purchasing.

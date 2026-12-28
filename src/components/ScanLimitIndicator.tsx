@@ -1,4 +1,5 @@
 
+import { PRO_SCANS_PER_MONTH } from "@/lib/plans";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Card, CardContent } from "@/components/ui/card";
@@ -64,7 +65,7 @@ export default function ScanLimitIndicator({
           {remaining > 0 ? (
             `${remaining} Pro scans remaining`
           ) : (
-            plan === 'free' ? 'Upgrade for unlimited Pro scans' : 'Limit reached'
+            plan === 'free' ? `Upgrade for ${PRO_SCANS_PER_MONTH} Pro scans a month` : 'Limit reached'
           )}
         </div>
       </CardContent>
