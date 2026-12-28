@@ -28,10 +28,13 @@ export function githubOwner(url: string | null | undefined): string | null {
 /**
  * @param unread a source that could have listed the code but did not answer this time. Then "none found" is not a fact (LEO, 2026-12-27:
  *        its website timed out and it read as "no public code").
+ * @param blocked a source that refuses automated reads (a website behind a bot wall). It will refuse next time too, so this is not a
+ *        failure to retry: KAITO's page was held for it and rescanned every hour (2026-12-28). Development is then not scored.
  * @param urls GitHub links in trust order; the first account that exists is read, a later one only when it shows more people at work. */
-export async function collectTeam(ctx: ScanContext, urls: string[], now: Date = new Date(), unread: string | null = null): Promise<TeamFacts> {
+export async function collectTeam(ctx: ScanContext, urls: string[], now: Date = new Date(), unread: string | null = null, blocked: string | null = null): Promise<TeamFacts> {
   const owners = [...new Set(urls.map(githubOwner).filter((o): o is string => !!o).map((o) => o.toLowerCase()))].slice(0, 2);
-  const nothing = (detail: string) => (unread ? emptyTeam('provider_failed', `no code found yet, but ${unread} could not be read this time`) : emptyTeam('not_found', detail));
+  const nothing = (detail: string) => (unread ? emptyTeam('provider_failed', `no code found yet, but ${unread} could not be read this time`)
+    : blocked ? emptyTeam('blocked', `no code link found, and the project's ${blocked} blocks automated reads`) : emptyTeam('not_found', detail));
   if (!owners.length) return nothing(NO_CODE);
   const reads: TeamFacts[] = [];
   for (const o of owners) {

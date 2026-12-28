@@ -264,7 +264,8 @@ function development(rec: ScanRecord): DimensionScore {
       return { ...s.done(), reason: 'no public code found' };
     }
     s.skip('people_90d', r);
-    return s.none('GitHub could not be checked');
+    // a bot wall is permanent: not scored, and not a gap that holds the page for a retry
+    return s.none(r === 'blocked' ? 'website blocks automated reads' : 'GitHub could not be checked');
   }
   s.read('people_90d', t.people_90d, 40, (v) => atLeast(v, [[20, 40], [10, 32], [5, 22], [2, 12], [1, 5]]));
   s.read('weeks_active_13', t.weeks_active_13, 35, (v) => atLeast(v, [[12, 35], [9, 26], [5, 15], [1, 6]]));

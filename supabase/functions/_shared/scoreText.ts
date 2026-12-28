@@ -139,7 +139,7 @@ export const partialNotes = (d: V3Dimension | undefined): string[] => Object.ent
 
 const NOT_SCORED: Record<string, string> = {
   "not read": "Not checked in this scan", "no usable inputs": "No data to score", "no holder list to read": "We could not read a holder list", "holder list incomplete": "The holder list we could read is incomplete",
-  "no source reports the circulating supply": "No source reports the circulating supply", "no pool data": "No pool data found", "GitHub could not be checked": "GitHub did not answer",
+  "no source reports the circulating supply": "No source reports the circulating supply", "no pool data": "No pool data found", "GitHub could not be checked": "GitHub did not answer", "website blocks automated reads": "The project's website blocks automated reads, so we could not look for its code",
   "fewer than two contract checks answered": "Too few contract checks answered", "fewer than two community checks answered": "Too few community checks answered",
 };
 /** Why a category has no score, as a plain sentence without a full stop. */

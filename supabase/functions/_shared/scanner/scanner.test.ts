@@ -1762,6 +1762,11 @@ Deno.test('3.0 development and community: no public code is 0, GitHub down is no
   const down = unknown<any>('rate_limited');
   rec.social!.team = { owner: down, people_90d: down, weeks_active_13: down, commits_90d: down, bot_commits_90d: down, active_repos_90d: down };
   assertEquals(scoreRecord(rec).dimensions.development.score, null);
+  const wall = unknown<any>('blocked', "no code link found, and the project's website blocks automated reads");
+  rec.social!.team = { owner: wall, people_90d: wall, weeks_active_13: wall, commits_90d: wall, bot_commits_90d: wall, active_repos_90d: wall };
+  const dev = scoreRecord(rec).dimensions.development; // KAITO: not a zero, and not a failure to retry every hour
+  assertEquals([dev.score, dev.reason, dev.inputs_excluded.people_90d, scoreRecord(rec).overall !== null], [null, 'website blocks automated reads', 'blocked', true]);
+  rec.social!.team = { owner: down, people_90d: down, weeks_active_13: down, commits_90d: down, bot_commits_90d: down, active_repos_90d: down };
   rec.social!.community.x_people_per_day = unknown('x_unavailable' as any);
   const c = scoreRecord(rec).dimensions.community;
   assertEquals([c.score, c.inputs_excluded.x_people_per_day, c.partial?.x_people_per_day.why], [100, 'x_unavailable', 'X was not read']);
