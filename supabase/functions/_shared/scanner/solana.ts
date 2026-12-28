@@ -174,12 +174,14 @@ export const solanaAdapter: ChainAdapter = {
       const holders: Holder[] = accts.map((a) => ({ address: a.address, amount: Number(BigInt(a.amount)) / 10 ** a.decimals, pct: round((Number(BigInt(a.amount)) / 10 ** a.decimals / totalOnchain.value) * 100), category: 'unknown' }));
       const refs: SourceRef[] = [largest.ref, supplyRes.ref];
       // Owners of the token accounts, then the program that owns each owner.
+      let ownersRead = false;
       const tok = await rpc('getMultipleAccounts', [holders.map((h) => h.address), { encoding: 'jsonParsed' }]);
       if (tok.ok) {
         (tok.data?.value ?? []).forEach((v: any, i: number) => (holders[i].owner = v?.data?.parsed?.info?.owner));
         const owners = [...new Set(holders.map((h) => h.owner).filter(Boolean))] as string[];
         const own = owners.length ? await rpc('getMultipleAccounts', [owners, { encoding: 'base64', dataSlice: { offset: 0, length: 0 } }]) : null;
         if (own?.ok) {
+          ownersRead = true;
           const progOf = new Map(owners.map((o, i) => [o, own.data?.value?.[i]?.owner as string | undefined]));
           for (const h of holders) {
             const p = h.owner ? progOf.get(h.owner) : undefined;
@@ -194,6 +196,8 @@ export const solanaAdapter: ChainAdapter = {
           refs.push(tok.ref, own.ref);
         }
       }
+      // without the owners and their programs a pool or a lock looks like a wallet
+      if (!ownersRead) for (const h of holders) h.unchecked = true;
       // Labels (paid, small): Nansen labels wallet OWNERS on Solana.
       const nl = await fetchNansenLabels(ctx, 'solana', mint);
       for (const h of holders) applyLabel(h, h.owner ? nl.labels.get(h.owner.toLowerCase()) : undefined, 'nansen');

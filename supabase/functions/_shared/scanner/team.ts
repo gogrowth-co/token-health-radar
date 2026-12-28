@@ -66,6 +66,12 @@ async function readOwner(ctx: ScanContext, owner: string, now: Date): Promise<Te
   const active = list.data.filter((r: any) => r && !r.fork && !r.archived && Date.parse(r.pushed_at) >= Date.parse(since));
   const read = active.slice(0, REPOS);
   const got = await Promise.all(read.map((r: any) => ctx.fetchJson('github', `https://api.github.com/repos/${owner}/${encodeURIComponent(r.name)}/commits?since=${since}&per_page=100`, { headers, retries: 1, excerpt: (d) => ({ repo: r.name, commits: Array.isArray(d) ? d.length : null }) })));
+  // A busy repository fills the first page (100 commits) in days, and would read as one active week: read up to three more pages.
+  await Promise.all(got.map(async (g, i) => {
+    if (!g.ok || !Array.isArray(g.data) || g.data.length < 100) return;
+    const more = await Promise.all([2, 3, 4].map((p) => ctx.fetchJson('github', `https://api.github.com/repos/${owner}/${encodeURIComponent(read[i].name)}/commits?since=${since}&per_page=100&page=${p}`, { headers, retries: 1 })));
+    for (const m of more) if (m.ok && Array.isArray(m.data)) g.data.push(...m.data);
+  }));
   // an empty repository answers 409: nothing written there, not a failure
   const failed = got.filter((g) => !g.ok && g.status !== 409 && g.status !== 204);
   if (failed.length && failed.length * 2 > got.length) return emptyTeam(failed[0].ok ? 'provider_failed' : failed[0].reason, `github.com/${owner}: ${failed.length} of ${got.length} repositories did not answer`, [list.ref, failed[0].ref]);

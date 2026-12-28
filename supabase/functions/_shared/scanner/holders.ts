@@ -11,6 +11,7 @@ export type HolderCategory = 'project_controlled' | 'dex_pool' | 'bonding_curve'
 export interface Holder {
   address: string; // token account (Solana) or holder address (EVM)
   owner?: string; // Solana: wallet/program that owns the token account
+  unchecked?: boolean; // the lookup that tells a wallet from a contract failed for this holder
   amount: number; // decimal-adjusted
   pct: number; // of on-chain total supply
   label?: string | null;

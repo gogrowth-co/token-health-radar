@@ -30,6 +30,7 @@ export function buildControl(holders: Field<Holder[]> | undefined): ControlFacts
   };
   if (!holders || !usable(holders)) return none(holders?.reason ?? 'missing_input', 'no holder list', holders?.sources ?? []);
   const list = [...holders.value].sort((a, b) => b.pct - a.pct);
+  if (list.some((h) => h.unchecked)) return none('provider_failed', 'could not check which of the largest holders are contracts', holders.sources);
   if (list.length < 10) return none('no_data', `the source lists only ${list.length} holders`, holders.sources);
   const sum = (hs: Holder[]) => hs.reduce((a, h) => a + h.pct, 0);
   const excluded = sum(list.filter(isExcluded));

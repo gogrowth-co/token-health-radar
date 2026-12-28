@@ -20,7 +20,9 @@ export function xPace(rows: any[], now: Date): XReading | null {
   if (!kept.length) return posts.length ? { people: 0, posts: 0, dropped: posts.length, days: 0, perDay: 0 } : null;
   const people = new Set(kept.map((r) => String(r.screen_name ?? r.user_info?.screen_name ?? '').toLowerCase()).filter(Boolean));
   const oldest = Math.min(...kept.map((r) => Date.parse(r.created_at)));
-  const days = Math.max(0.05, (now.getTime() - oldest) / 86_400_000);
+  // A full page (20 posts) measures a pace. Fewer means the search returned every post there is: one post from half an hour ago is
+  // not twenty people a day, so the window is at least a day.
+  const days = Math.max(posts.length >= WANT ? 0.05 : 1, (now.getTime() - oldest) / 86_400_000);
   return { people: people.size, posts: kept.length, dropped: posts.length - kept.length, days, perDay: Math.round((people.size / days) * 100) / 100 };
 }
 

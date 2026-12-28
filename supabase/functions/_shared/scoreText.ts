@@ -174,7 +174,9 @@ export const dimensionLevel = (key: string, d: V3Dimension | undefined): { level
   if (!d || d.score === null || d.score === undefined) return { level: "none", word: "Not scored" };
   if (d.limit || d.score < 40) return { level: "low", word: "Needs Improvement" };
   if (d.score < 70) return { level: "medium", word: "Good" };
-  return { level: "high", word: key === "security" ? "Clean contract" : "Excellent" };
+  // "Clean contract" only when every check answered
+  const whole = !Object.keys(d.partial ?? {}).length && !Object.keys(d.inputs_excluded ?? {}).length;
+  return { level: "high", word: key === "security" ? (whole ? "Clean contract" : "No problem in the checks that answered") : "Excellent" };
 };
 
 /** One verdict for the API and the MCP tool. A finding that sets a limit always reads as high risk. */

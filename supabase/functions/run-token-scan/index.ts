@@ -73,7 +73,8 @@ Deno.serve(async (req) => {
         const dims = (recent.data.dimension_scores as any)?.dimensions ?? {};
         return json({ success: true, cached: true, scan_id: recent.data.id, scanned_at: recent.data.scanned_at, token_address: rawAddress.trim().toLowerCase(), chain_id: chainId,
           overall_score: (recent.data.dimension_scores as any)?.overall ?? recent.data.score_total ?? null, partial: (recent.data.dimension_scores as any)?.partial ?? null,
-          scores: Object.fromEntries(['security', 'liquidity', 'tokenomics', 'community', 'development'].map((k) => [k, dims[k]?.score ?? null])), request_id: requestId });
+          scores: Object.fromEntries(['security', 'liquidity', 'tokenomics', 'community', 'development'].map((k) => [k, dims[k]?.score ?? null])),
+          ...(['scoring_version', 'average', 'limits', 'token_class', 'overall_reason'] as const).reduce((o, k) => { const v = (recent.data.dimension_scores as any)?.[k]; return v === undefined ? o : { ...o, [k]: v }; }, {}), request_id: requestId });
       }
     }
     const quotas: Array<[string, number, number]> = auth.via === 'anon'

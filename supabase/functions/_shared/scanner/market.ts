@@ -71,7 +71,8 @@ export async function fetchMarketData(ctx: ScanContext, cgPlatform: string, addr
       circulating_supply: num(m.circulating_supply, 'tokens', 'circulating supply'),
       total_supply_market: num(m.total_supply, 'tokens', 'total supply'),
       max_supply: num(m.max_supply, 'tokens', 'max supply'),
-      price_change_30d_pct: num(m.price_change_percentage_30d, 'pct', '30-day price change'),
+      // signed: num() accepts only positive figures, and until 2026-12-27 a fall was read as "no data", so the -70% limit never fired
+      price_change_30d_pct: typeof m.price_change_percentage_30d === 'number' && Number.isFinite(m.price_change_percentage_30d) ? ok(m.price_change_percentage_30d, cg.ref, { unit: 'pct', scope: 'global', confidence: 'medium' }) : unknown('no_data', 'CoinGecko has no 30-day price change', [cg.ref], { unit: 'pct', scope: 'global' }),
       // how many CoinGecko users follow the coin (watchlists and portfolios): a community size every listed token has (2026-10-27)
       watchlist_users: typeof d.watchlist_portfolio_users === 'number' && d.watchlist_portfolio_users > 0
         ? ok(d.watchlist_portfolio_users, cg.ref, { unit: 'users', confidence: 'medium' }) : unknown('no_data', 'CoinGecko has no watchlist count', [cg.ref], { unit: 'users' }),

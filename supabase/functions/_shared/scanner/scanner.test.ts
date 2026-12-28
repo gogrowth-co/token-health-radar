@@ -1669,7 +1669,8 @@ Deno.test('3.0 overall: without security, tokenomics and liquidity there is no t
 Deno.test('3.0 security: hidden code and a hidden owner nobody can read hold it at 40; the flag alone on public code costs its points (POL)', () => {
   const sec = (over: Record<string, any>) => scoreRecord(good3(over)).dimensions.security;
   assertEquals([sec({ 'chain.source_verified': ok(false, ref) }).score, sec({ 'chain.source_verified': ok(false, ref) }).limit?.code], [40, 'source_hidden']);
-  assertEquals(sec({ 'chain.hidden_owner': ok(true, ref), 'chain.source_verified': unknown('no_data') }).limit?.code, 'hidden_owner');
+  assertEquals(sec({ 'chain.hidden_owner': ok(true, ref), 'chain.source_verified': ok(false, ref) }).limit?.code, 'hidden_owner');
+  assertEquals(sec({ 'chain.hidden_owner': ok(true, ref), 'chain.source_verified': unknown('provider_failed') }).limit, undefined); // an unanswered check is not "not public"
   const pol = sec({ 'chain.hidden_owner': ok(true, ref) });
   assertEquals([pol.limit, pol.score], [undefined, Math.round((100 * 125) / 135)]);
   // a check nobody answered still counts in the maximum when it is one we cannot do without
@@ -1830,4 +1831,23 @@ Deno.test('3.0 plausibility: two chain readings outrank the market total on a si
   assertEquals(at(8e9, true), ['ok', 'ok']);
   assertEquals(at(8e9, false), ['disputed', 'unknown']);
   assertEquals(at(8e15, true)[1], 'unknown');
+});
+
+Deno.test('3.0 review fixes: a price fall is read, a disputed total is cautious, lost volume is not "barely trades", a lost check is named, one post is not a crowd', async () => {
+  stubFetch((url) => url.includes('coingecko') ? { json: { id: 'x', symbol: 'x', name: 'X', market_data: { circulating_supply: 100, total_supply: 200, price_change_percentage_30d: -82.5 } } } : { status: 500, json: {} });
+  try { assertEquals((await fetchMarketData(new ScanContext(), 'ethereum', '0x1', '0x1', '0x1')).price_change_30d_pct.value, -82.5); } finally { restore(); }
+  const disputed = { status: 'disputed', value: null, reason: 'sources_disagree', sources: [src('coingecko', 1e9), src('coinmarketcap', 5e9)] } as any;
+  const t = scoreRecord(good3({ 'market.total_supply_market': disputed, 'market.max_supply': unknown('no_data') })).dimensions.tokenomics;
+  assertEquals([t.inputs_used.circulating_ratio.value, t.partial?.circulating_ratio.why], [0.2, 'supply sources disagree; the figure that scores lower was used']);
+  const thin = { 'liquidity.dex_volume_24h_usd': ok(5_000, ref), 'liquidity.live_liquidity_usd': ok(8_000, ref) };
+  const lost = scoreRecord(good3({ ...thin, 'market.volume_24h_usd': unknown('provider_failed') }));
+  assertEquals([lost.limits!.some((l) => l.code === 'barely_trades'), lost.dimensions.liquidity.inputs_excluded.volume_24h_usd], [false, 'provider_failed']);
+  assertEquals(scoreRecord(good3({ ...thin, 'market.volume_24h_usd': ok(4_000, ref) })).limits![0].code, 'barely_trades');
+  const sec = scoreRecord(good3({ 'chain.hidden_owner': unknown('provider_failed'), 'chain.tax_modifiable': unknown('timeout') })).dimensions.security;
+  assertEquals([sec.score, Object.keys(sec.partial ?? {})], [100, ['hidden_owner', 'tax_modifiable']]);
+  const post = (who: string, h: number) => ({ type: 'tweet', screen_name: who, created_at: new Date(NOW.getTime() - h * 3_600_000).toString(), entities: { symbols: [{}] } });
+  assertEquals(xPace([post('a', 0.5)], NOW)!.perDay, 1);
+  assert(xPace(Array.from({ length: 20 }, (_, i) => post(`u${i}`, 0.5)), NOW)!.perDay > 100); // a full page in half an hour is a crowd
+  const rec = good3(); rec.control = buildControl(ok([{ ...hold(60), unchecked: true }, ...many(12, 1)], ref) as any);
+  assertEquals([fewWallets(rec), rec.control.top10_tradable_pct.reason], [null, 'provider_failed']);
 });

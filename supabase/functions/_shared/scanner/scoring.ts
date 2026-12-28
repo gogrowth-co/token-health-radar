@@ -51,6 +51,7 @@ const atLeast = (v: number, steps: Bands) => { for (const [lim, pts] of steps) i
 const val = <T>(f: Field<T> | undefined | null): T | null => (f && usable(f) ? (f.value as T) : null);
 const why = (f: Field<any> | undefined | null): string => (!f ? 'missing' : f.lost ? `${f.lost} (a source did not answer)` : f.status === 'disputed' ? `disputed (${f.reason ?? 'sources_disagree'})` : f.reason ?? 'unknown');
 
+const LOST = /^(provider_failed|timeout|rate_limited|circuit_open|budget_exhausted)|a source did not answer/;
 class Sheet {
   used: DimensionScore['inputs_used'] = {};
   out: DimensionScore['inputs_excluded'] = {};
@@ -61,6 +62,8 @@ class Sheet {
     if (reason === 'not_applicable') return;
     this.out[name] = reason;
     if (owes) this.part[name] = { why: reason, max };
+    // a check lost because a source was down earns and costs nothing, but the score must say it is incomplete
+    else if (LOST.test(reason)) this.part[name] = { why: 'a data source did not answer', max: 0 };
   }
   note(name: string, reason: string) { this.part[name] = { why: reason, max: 0 }; }
   read<T>(name: string, f: Field<T> | undefined, max: number, points: (v: T) => number, owes = false) {
@@ -111,23 +114,24 @@ function security(rec: ScanRecord): DimensionScore {
   s.read('ownership_recoverable', c.ownership_recoverable, 5, (v) => (v ? 0 : 5));
   if (s.count < 2) return s.none('fewer than two contract checks answered');
   if (val(c.honeypot) === true) return s.done({ code: 'cannot_sell', max: 0, text: 'The contract does not let you sell' });
-  if (val(c.source_verified) === false) return s.done({ code: 'source_hidden', max: 40, text: 'The contract code is not public, so nobody can check it' });
-  // The flag alone costs its points. It limits the score only when nobody can read the code to see who that owner is: GoPlus also raises
-  // it for POL, whose code is public.
-  if (val(c.hidden_owner) === true && val(c.source_verified) !== true) return s.done({ code: 'hidden_owner', max: 40, text: 'The contract has a hidden owner' });
+  // A hidden owner limits the score only where nobody can read the code to see who that owner is (GoPlus also raises the flag for POL,
+  // whose code is public). An unanswered code check is not "not public".
+  if (val(c.source_verified) === false) return s.done(val(c.hidden_owner) === true ? { code: 'hidden_owner', max: 40, text: 'The contract code is not public and it has a hidden owner' } : { code: 'source_hidden', max: 40, text: 'The contract code is not public, so nobody can check it' });
   return s.done();
 }
 const twoSources = (f: Field<boolean>): Field<boolean> => (usable(f) && f.corroborated !== true ? { ...f, status: 'unknown', value: null, reason: 'not_corroborated' } as Field<boolean> : f);
 
 // ---- Tokenomics: who could sell, and what could still arrive
-export function cautiousSupply(rec: ScanRecord): { ratio: number; pct: number; low: number; disputed: boolean; single: boolean } | null {
+export function cautiousSupply(rec: ScanRecord): { ratio: number; pct: number; low: number; disputed: boolean; single: boolean; totals: number[] } | null {
   const c = rec.market.circulating_supply;
-  const total = val(rec.market.total_supply_market) ?? positives(rec.market.total_supply_market)[0] ?? null;
+  // sources that disagree on the total: the larger one gives the lower circulating share, the cautious reading
+  const totals = val(rec.market.total_supply_market) !== null ? [val(rec.market.total_supply_market) as number] : positives(rec.market.total_supply_market);
+  const total = totals.length ? Math.max(...totals) : null;
   const seen = usable(c) ? [c.value as number] : c?.status === 'disputed' ? positives(c) : [];
   if (!seen.length || !total) return null;
   const low = Math.min(...seen);
   if (low > total * 1.01) return null; // circulating above total is a broken reading, not a full float
-  return { ratio: Math.min(1, low / total), pct: 100 * Math.min(1, low / total), low, disputed: !usable(c), single: usable(c) && c.corroborated !== true };
+  return { ratio: Math.min(1, low / total), pct: 100 * Math.min(1, low / total), low, disputed: !usable(c), single: usable(c) && c.corroborated !== true, totals };
 }
 const positives = (f: Field<number> | undefined): number[] => (f?.sources ?? []).map((x) => x.value as number).filter((v) => typeof v === 'number' && Number.isFinite(v) && v > 0);
 const circBand = (r: number) => under(r, [[0.2, 0], [0.3, 6], [0.5, 12], [0.7, 18], [0.9, 24]], 35);
@@ -148,7 +152,8 @@ function tokenomics(rec: ScanRecord): DimensionScore {
     const all = positives(rec.market.circulating_supply);
     const total = supply.low / supply.ratio;
     // The two figures can land in the same band: then nothing depends on which is right.
-    if (supply.disputed && new Set(all.map((v) => circBand(Math.min(1, v / total)))).size > 1) s.note('circulating_ratio', 'supply sources disagree; the figure that scores lower was used');
+    const readings = (supply.disputed ? all : [supply.low]).flatMap((v) => supply.totals.map((t) => circBand(Math.min(1, v / t))));
+    if (new Set(readings).size > 1) s.note('circulating_ratio', 'supply sources disagree; the figure that scores lower was used');
     else if (supply.single) s.note('circulating_ratio', 'only one source reports the circulating supply');
   } else s.skip('circulating_ratio', why(rec.market.circulating_supply));
   if (held === null) return s.none('no holder list to read');
@@ -175,13 +180,16 @@ export function fewWallets(rec: ScanRecord): string | null {
   return null;
 }
 
+const TRANSIENT = /^(provider_failed|timeout|rate_limited|circuit_open|budget_exhausted)/;
 // ---- Liquidity: can you sell, and what does it cost
 export function dayVolume(rec: ScanRecord): number | null {
   const a = val(rec.market.volume_24h_usd), b = val(rec.liquidity.dex_volume_24h_usd);
+  // The market figure includes exchanges. When it was lost to a failed source, or the pool figure is only a lower bound, the day's
+  // volume is not known: a small pool figure must not read as "it barely trades".
+  if (a === null && (TRANSIENT.test(why(rec.market.volume_24h_usd)) || rec.liquidity.dex_volume_24h_usd?.bound === 'lower')) return null;
   return a === null && b === null ? null : Math.max(a ?? 0, b ?? 0);
 }
 export const barelyTrades = (rec: ScanRecord): boolean => { const v = dayVolume(rec), l = val(rec.liquidity.live_liquidity_usd); return v !== null && l !== null && v < 10_000 && l < 10_000; };
-const TRANSIENT = /^(provider_failed|timeout|rate_limited|circuit_open|budget_exhausted)/;
 
 function liquidity(rec: ScanRecord): DimensionScore {
   const s = new Sheet();
@@ -189,7 +197,7 @@ function liquidity(rec: ScanRecord): DimensionScore {
   s.read('live_liquidity_usd', l.live_liquidity_usd, 25, (v) => under(v, [[10e3, 0], [50e3, 4], [250e3, 9], [1e6, 15], [10e6, 20]], 25));
   const vol = dayVolume(rec);
   if (vol !== null) s.add('volume_24h_usd', vol, under(vol, [[10e3, 0], [100e3, 4], [1e6, 10], [10e6, 18]], 25), 25);
-  else s.skip('volume_24h_usd', why(rec.market.volume_24h_usd));
+  else s.skip('volume_24h_usd', TRANSIENT.test(why(rec.market.volume_24h_usd)) ? why(rec.market.volume_24h_usd) : rec.liquidity.dex_volume_24h_usd?.bound === 'lower' ? 'no_data' : why(rec.market.volume_24h_usd));
   // No quote because nothing prices the token is a fact about it and still counts; a quote service that is down is not.
   const owes = (f: Field<number>) => !TRANSIENT.test(why(f));
   s.read('slippage_10k_pct', l.slippage_10k_pct, 35, (v) => under(v, [[0.5, 35], [1, 28], [3, 20], [10, 8]], 0), owes(l.slippage_10k_pct));

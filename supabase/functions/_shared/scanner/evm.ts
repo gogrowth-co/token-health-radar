@@ -375,7 +375,7 @@ export const evmAdapter: ChainAdapter = {
       const open = [...primary].sort((x, y) => y.pct - x.pct).slice(0, 20).filter((h) => h.pct >= 0.5 && (h.category === 'unknown' || (h.category === 'contract' && h.category_confidence === 'low')));
       await Promise.all(open.map(async (h) => {
         const code = await rpc('eth_getCode', [h.address, 'latest']);
-        if (!code.ok || typeof code.data !== 'string') return;
+        if (!code.ok || typeof code.data !== 'string') { if (h.category === 'unknown') h.unchecked = true; return; } // nobody said wallet or contract
         const hex = code.data.toLowerCase();
         if (hex === '0x' || hex.startsWith('0xef0100')) { h.category = 'unknown'; return; } // a plain wallet, or one with a delegate (EIP-7702)
         if (hex.length < 700) {
