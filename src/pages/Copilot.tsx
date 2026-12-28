@@ -52,7 +52,7 @@ export default function Copilot() {
             {/* Hero Section */}
             <div className="text-center space-y-4 mb-8">
               <div className="flex items-center justify-center gap-2">
-                <div className="p-3 rounded-full bg-gradient-to-tr from-blue-500 to-purple-500">
+                <div className="p-3 rounded-full bg-gradient-to-tr from-primary to-primary">
                   <MessageSquare className="h-6 w-6 text-white" />
                 </div>
               </div>

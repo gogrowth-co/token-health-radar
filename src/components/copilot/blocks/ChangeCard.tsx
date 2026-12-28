@@ -21,7 +21,7 @@ export function ChangeCard({ change }: ChangeCardProps) {
     <Card>
       <CardHeader className="pb-3">
         <CardTitle className="text-base flex items-center gap-2">
-          <Icon className={`h-4 w-4 ${isPositive ? 'text-green-500' : 'text-red-500'}`} />
+          <Icon className={`h-4 w-4 ${isPositive ? 'text-success' : 'text-danger'}`} />
           {change.window.toUpperCase()} Price Change
         </CardTitle>
       </CardHeader>
@@ -29,7 +29,7 @@ export function ChangeCard({ change }: ChangeCardProps) {
         <div className="grid grid-cols-3 gap-4 text-sm">
           <div>
             <CardDescription className="text-xs">Change</CardDescription>
-            <div className={`font-semibold ${isPositive ? 'text-green-500' : 'text-red-500'}`}>
+            <div className={`font-semibold ${isPositive ? 'text-success' : 'text-danger'}`}>
               {isPositive ? '+' : ''}{change.pct.toFixed(1)}%
             </div>
           </div>

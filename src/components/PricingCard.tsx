@@ -42,7 +42,8 @@ export default function PricingCard({
       
       <CardHeader className="pb-8">
         <CardTitle className="text-xl">{name}</CardTitle>
-        {discount && <CardDescription className="text-primary font-medium">{discount}</CardDescription>}
+        {/* the line is always there, so the three prices sit on one baseline */}
+        <CardDescription className="min-h-5 text-primary font-medium">{discount ?? "\u00a0"}</CardDescription>
       </CardHeader>
       
       <CardContent className="grid gap-4 flex-1">

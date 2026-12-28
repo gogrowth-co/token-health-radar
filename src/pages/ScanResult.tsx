@@ -1,5 +1,5 @@
 import { PRO_SCANS_PER_MONTH } from "@/lib/plans";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -7,7 +7,6 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import TokenProfile from "@/components/TokenProfile";
 import CategoryTabs from "@/components/CategoryTabs";
-import CategoryScoresGrid from "@/components/CategoryScoresGrid";
 import HolderWarningBanner from "@/components/HolderWarningBanner";
 import ScoreFindings from "@/components/ScoreFindings";
 import ScanLimitIndicator from "@/components/ScanLimitIndicator";
@@ -344,7 +343,19 @@ export default function ScanResult() {
   const handleCategoryClick = (categoryName: string) => {
     const category = categoryName as ScanCategory;
     setActiveTab(category);
+    document.getElementById("category-detail")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
+
+  // The signup bar waits until the verdict has left the screen: the first thing a visitor gets is the result, not an ask.
+  const heroRef = useRef<HTMLDivElement>(null);
+  const [pastHero, setPastHero] = useState(false);
+  useEffect(() => {
+    const el = heroRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([entry]) => setPastHero(!entry.isIntersecting && entry.boundingClientRect.bottom < 0), { threshold: 0 });
+    io.observe(el);
+    return () => io.disconnect();
+  });
 
   // Determine isPro based on user status and scan limits
   const isPro = () => {
@@ -376,8 +387,8 @@ export default function ScanResult() {
         <main className="flex-1 container px-4 py-8 flex items-center justify-center">
           <div className={`w-full ${isMobile ? 'max-w-sm' : 'max-w-md'} text-center space-y-6`}>
             <div className="flex flex-col items-center">
-              <div className={`${isMobile ? 'w-16 h-16' : 'w-20 h-20'} rounded-full bg-red-100 dark:bg-red-900 flex items-center justify-center mb-4`}>
-                <AlertCircle className={`${isMobile ? 'h-8 w-8' : 'h-10 w-10'} text-red-500`} />
+              <div className={`${isMobile ? 'w-16 h-16' : 'w-20 h-20'} rounded-full bg-danger/10  flex items-center justify-center mb-4`}>
+                <AlertCircle className={`${isMobile ? 'h-8 w-8' : 'h-10 w-10'} text-danger`} />
               </div>
               <h1 className={`${isMobile ? 'text-xl' : 'text-2xl'} font-bold`}>Failed to load scan results</h1>
               <p className={`text-muted-foreground mt-2 ${isMobile ? 'text-sm' : 'text-base'}`}>
@@ -519,8 +530,51 @@ export default function ScanResult() {
     <div className="flex flex-col min-h-screen">
       <Navbar />
 
-      <main className={`flex-1 container px-4 ${isMobile ? 'py-4 pb-32' : 'py-8 pb-24'}`}>
-        <div className={`${isMobile ? 'max-w-full' : 'max-w-6xl'} mx-auto space-y-${isMobile ? '6' : '8'}`}>
+      <div ref={heroRef}>
+        <TokenProfile
+          name={properName}
+          symbol={properSymbol}
+          logo={properLogo}
+          address={tokenAddress}
+          website={properWebsite}
+          twitter={properTwitter}
+          github={properGithub}
+          price={properPrice}
+          priceChange={properPriceChange}
+          marketCap={properMarketCap}
+          overallScore={overallScore}
+          partial={!!scanData.partial}
+          scoring={scoring}
+          network={networkName}
+          chainId={chainId}
+          agentToken={scanData?.agentToken}
+          categories={[
+            /* in the order of their weight in a 3.x score: Tokenomics and Liquidity 30% each, Security 25%, the other two 7.5% */
+            { key: "tokenomics", label: "Tokenomics", score: typeof scanData.tokenomics?.score === 'number' ? scanData.tokenomics.score : null },
+            { key: "liquidity", label: "Liquidity", score: typeof scanData.liquidity?.score === 'number' ? scanData.liquidity.score : null },
+            { key: "security", label: "Security", score: typeof scanData.security?.score === 'number' ? scanData.security.score : null },
+            { key: "community", label: "Community", score: typeof scanData.community?.score === 'number' ? scanData.community.score : null },
+            { key: "development", label: "Development", score: typeof scanData.development?.score === 'number' ? scanData.development.score : null },
+          ]}
+          onCategoryClick={handleCategoryClick}
+          meta={scanData?.lastUpdated
+            ? `Generated on ${new Date(scanData.lastUpdated).toLocaleDateString('en-US', { year: 'numeric', month: 'numeric', day: 'numeric' })} · Updated Weekly${scanData.scoringVersion ? ` · Scoring v${scanData.scoringVersion}` : ''}`
+            : undefined}
+          action={
+            <DownloadReportButton
+              tokenAddress={tokenAddress}
+              chainId={chainId}
+              plan={scanLimitData?.plan}
+              isAuthenticated={isAuthenticated}
+              onUpgrade={() => (isAuthenticated ? setShowUpgradeModal(true) : navigate('/auth'))}
+              className="glass-chip h-auto border-white/15 hover:bg-white/10 hover:text-white"
+            />
+          }
+        />
+      </div>
+
+      <main className="flex-1 container px-4 py-8 pb-24">
+        <div className={`${isMobile ? 'max-w-full' : 'max-w-6xl'} mx-auto space-y-8`}>
           {/* Show scan limit indicator for authenticated users */}
           {isAuthenticated && scanLimitData && (
             <ScanLimitIndicator
@@ -533,8 +587,8 @@ export default function ScanResult() {
 
           {/* Admin Controls - Generate Report & Refresh Scan */}
           {isAdmin && (
-            <div className="mb-4 p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg">
-              <h3 className="text-sm font-semibold text-blue-800 dark:text-blue-200 mb-2">
+            <div className="mb-4 p-4 bg-primary/10 border border-primary/30  rounded-lg">
+              <h3 className="text-sm font-semibold text-primary mb-2">
                 🛠️ Admin Controls
               </h3>
               <div className="flex flex-col sm:flex-row gap-3">
@@ -553,55 +607,33 @@ export default function ScanResult() {
             </div>
           )}
 
-          <TokenProfile
-            name={properName}
-            symbol={properSymbol}
-            logo={properLogo}
-            address={tokenAddress}
-            website={properWebsite}
-            twitter={properTwitter}
-            github={properGithub}
-            price={properPrice}
-            priceChange={properPriceChange}
-            marketCap={properMarketCap}
-            overallScore={overallScore}
-            partial={!!scanData.partial}
-            scoreCaption={labelled ? "No score" : scoring && overallScore === null ? "Not enough data" : undefined}
-            scoreByColor={!!scoring}
-            description={displayDescription}
-            network={networkName}
-            chainId={chainId}
-            agentToken={scanData?.agentToken}
-          />
+
+          {displayDescription && (
+            <p className="max-w-3xl text-base leading-relaxed text-muted-foreground">{displayDescription}</p>
+          )}
 
           {scoring && <ScoreFindings scoring={scoring} />}
 
-          <div className="flex justify-end">
-            <DownloadReportButton
-              tokenAddress={tokenAddress}
-              chainId={chainId}
-              plan={scanLimitData?.plan}
-              isAuthenticated={isAuthenticated}
-              onUpgrade={() => (isAuthenticated ? setShowUpgradeModal(true) : navigate('/auth'))}
-              className={isMobile ? 'w-full' : ''}
+          {/* 3.x says who holds the supply in its own findings and in Tokenomics: one message, not two */}
+          {!scoring && <HolderWarningBanner top10Pct={scanData.top10Pct ?? null} top10ExcludingKnownPct={scanData.top10KnownPct ?? null} />}
+
+          {!labelled && <>
+          <div id="category-detail" className="scroll-mt-24">
+            <CategoryTabs
+              activeTab={activeTab}
+              securityData={scanData.security}
+              liquidityData={scanData.liquidity}
+              tokenomicsData={scanData.tokenomics}
+              tokenDataCache={scanData.token_info}
+              communityData={scanData.community}
+              developmentData={scanData.development}
+              isPro={isPro()}
+              onCategoryChange={handleCategoryChange}
+              scoring={scoring}
+              scannedAt={scanData.lastUpdated ?? null}
             />
           </div>
-
-          {/* Update Frequency Note */}
-          {scanData?.lastUpdated && (
-            <div className="mb-6 text-center">
-              <p className="text-muted-foreground text-sm">
-                Generated on {new Date(scanData.lastUpdated).toLocaleDateString('en-US', { 
-                  year: 'numeric', 
-                  month: 'numeric', 
-                  day: 'numeric' 
-                })} | Updated Weekly | Last Updated: {new Date(scanData.lastUpdated).toLocaleDateString('en-US', { 
-                  month: 'long', 
-                  year: 'numeric' 
-                })}{scanData.scoringVersion ? ` | Scoring v${scanData.scoringVersion}` : ''}
-              </p>
-            </div>
-          )}
+          </>}
 
           {/* CoinGecko MCP Copilot Panel */}
           {isMcpEnabled() && (
@@ -614,65 +646,32 @@ export default function ScanResult() {
               }}
             />
           )}
-
-          {/* 3.x says who holds the supply in its own findings and in Tokenomics: one message, not two */}
-          {!scoring && <HolderWarningBanner top10Pct={scanData.top10Pct ?? null} top10ExcludingKnownPct={scanData.top10KnownPct ?? null} />}
-
-          {!labelled && <>
-          <CategoryScoresGrid
-            securityScore={typeof scanData.security?.score === 'number' ? scanData.security.score : null}
-            tokenomicsScore={typeof scanData.tokenomics?.score === 'number' ? scanData.tokenomics.score : null}
-            liquidityScore={typeof scanData.liquidity?.score === 'number' ? scanData.liquidity.score : null}
-            communityScore={typeof scanData.community?.score === 'number' ? scanData.community.score : null}
-            developmentScore={typeof scanData.development?.score === 'number' ? scanData.development.score : null}
-            onCategoryClick={handleCategoryClick}
-            scoring={scoring}
-          />
-
-          <CategoryTabs
-            activeTab={activeTab}
-            securityData={scanData.security}
-            liquidityData={scanData.liquidity}
-            tokenomicsData={scanData.tokenomics}
-            tokenDataCache={scanData.token_info}
-            communityData={scanData.community}
-            developmentData={scanData.development}
-            isPro={isPro()}
-            onCategoryChange={handleCategoryChange}
-            scoring={scoring}
-            scannedAt={scanData.lastUpdated ?? null}
-          />
-          </>}
         </div>
       </main>
 
-      {/* Sticky CTA at bottom for non-pro users (nothing to unlock for a token with a label and no scores) */}
-      {!isPro() && !labelled && (
-        <div className="fixed bottom-0 left-0 right-0 bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-700 p-4 z-50">
-          <div className="container mx-auto max-w-6xl">
-            <div className={`flex items-center ${isMobile ? 'flex-col gap-3' : 'justify-between'}`}>
-              <div className={`${isMobile ? 'text-center' : 'flex-1'}`}>
-                <p className={`${isMobile ? 'text-sm' : 'text-sm'} font-medium text-gray-900 dark:text-white`}>
-                  {!isAuthenticated 
-                    ? "Want the full picture? Create a free account to unlock detailed risk insights."
-                    : `Upgrade to Pro for ${PRO_SCANS_PER_MONTH} detailed scans a month and advanced features.`
-                  }
-                </p>
-              </div>
-              <Button 
-                onClick={() => {
-                  if (!isAuthenticated) {
-                    navigate('/auth');
-                  } else {
-                    setShowUpgradeModal(true);
-                  }
-                }}
-                className={`${isMobile ? 'w-full' : 'ml-4'}`}
-                size={isMobile ? 'lg' : 'default'}
-              >
-                {!isAuthenticated ? 'Create Free Account' : 'Upgrade to Pro'}
-              </Button>
-            </div>
+      {/* Sticky CTA at bottom for non-pro users, once the verdict has scrolled away; one row on every size
+          (nothing to unlock for a token with a label and no scores) */}
+      {!isPro() && !labelled && pastHero && (
+        <div className="glass fixed bottom-0 left-0 right-0 z-50 border-x-0 border-b-0 px-4 py-2">
+          <div className="container mx-auto flex max-w-6xl items-center justify-between gap-4 px-0">
+            <p className="min-w-0 text-xs font-medium sm:text-sm">
+              {!isAuthenticated
+                ? "Want the full picture? Create a free account to unlock detailed risk insights."
+                : `Upgrade to Pro for ${PRO_SCANS_PER_MONTH} detailed scans a month and advanced features.`
+              }
+            </p>
+            <Button
+              onClick={() => {
+                if (!isAuthenticated) {
+                  navigate('/auth');
+                } else {
+                  setShowUpgradeModal(true);
+                }
+              }}
+              className="flex-shrink-0"
+            >
+              {!isAuthenticated ? 'Create Free Account' : 'Upgrade to Pro'}
+            </Button>
           </div>
         </div>
       )}
@@ -688,6 +687,8 @@ export default function ScanResult() {
       />
 
       <Footer />
+      {/* room for the fixed signup bar, so the last lines of the footer can scroll clear of it */}
+      {!isPro() && !labelled && pastHero && <div className="h-20" aria-hidden="true" />}
     </div>
   );
 }

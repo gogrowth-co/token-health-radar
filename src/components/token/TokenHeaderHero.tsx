@@ -1,5 +1,7 @@
 "use client"
-import { useEffect, useState } from "react"
+import ScanScene from "@/components/scene/ScanScene"
+import { toneClass, type ScoreTone } from "@/lib/scoreBand"
+import { scoreBand } from "@/utils/scoreDisplay"
 
 type Props = {
   symbol: string
@@ -9,95 +11,81 @@ type Props = {
   overallScore?: number | null
   currentPrice?: number | null
   marketCap?: number | null
+  emptyText?: string // what stands where the score would be: "Stablecoin: no score", "Not enough data"
+  partial?: boolean
+  limited?: boolean // 3.x: a finding sets the maximum of this score
 }
 
-export default function TokenHeaderHero({ symbol, name, heroUrl, logoUrl, overallScore, currentPrice, marketCap }: Props) {
-  const [ready, setReady] = useState(false)
-  const [imageError, setImageError] = useState(false)
-  
-  useEffect(() => {
-    if (!heroUrl) {
-      setReady(true)
-      setImageError(false)
-      return
-    }
-    
-    setReady(false)
-    setImageError(false)
-    
-    const img = new Image()
-    img.onload = () => {
-      setReady(true)
-      setImageError(false)
-    }
-    img.onerror = () => {
-      console.warn('Hero image failed to load:', heroUrl)
-      setReady(true)
-      setImageError(true)
-    }
-    img.src = heroUrl
-  }, [heroUrl])
+export default function TokenHeaderHero({ symbol, name, logoUrl, overallScore, currentPrice, marketCap, emptyText = "Score not available", partial = false, limited = false }: Props) {
+  const scored = typeof overallScore === "number"
+  // the same bands and words as the category cards of this page; a finding that limits the score turns the light red
+  const band = scoreBand(overallScore)
+  const tone: ScoreTone = limited ? "critical" : ({ good: "healthy", medium: "risk", bad: "critical", none: "none" } as const)[band]
+  const word = limited ? "High Risk" : ({ good: "Excellent", medium: "Moderate", bad: "High Risk", none: emptyText } as const)[band]
 
   return (
-    <header className="rounded-2xl overflow-hidden border relative" aria-label={`${symbol} hero header`}>
-      {/* background image or gradient fallback */}
-      <div
-        className="w-full h-56 md:h-72 bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900"
-        style={heroUrl && !imageError ? {
-          backgroundImage: `url(${heroUrl})`,
-          backgroundSize: "cover",
-          backgroundPosition: "center"
-        } : undefined}
-        aria-hidden
-      />
-      {/* gradient scrim for legibility */}
-      <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent pointer-events-none" />
-      {/* content row */}
-      <div className="absolute bottom-0 left-0 right-0 p-4 md:p-6 flex items-center gap-3">
-        <div className="h-12 w-12 rounded-xl bg-white/90 overflow-hidden flex items-center justify-center">
-          {logoUrl
-            ? <img
-                src={logoUrl}
-                alt={`${symbol} logo`}
-                className="h-full w-full object-cover"
-                loading="eager"
-                decoding="async"
-                width={48}
-                height={48}
-              />
-            : <span className="text-sm font-semibold">{symbol.slice(0,4).toUpperCase()}</span>}
+    <header className={`on-scene ${toneClass(tone)} relative isolate overflow-hidden rounded-xl border [--horizon:56%] md:[--horizon:92%]`} aria-label={`${symbol} hero header`}>
+      {/* the scene, not the token's cover picture: the cover has its own score drawn in and would show the number twice */}
+      <ScanScene seed={symbol} />
+      {/* scrim for legibility, lit from below in the colour of the verdict */}
+
+      <div className="relative grid gap-8 p-6 md:grid-cols-2 md:items-end md:p-8">
+        <div className="min-w-0">
+          <p className="on-scene-muted text-sm">{name} overall score</p>
+          {scored ? (
+            <>
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="display-number">{overallScore}</span>
+              <span className="display-unit">/100</span>
+            </div>
+            <div className="mt-4 flex items-center gap-2 text-xl font-medium">
+              <span className="h-2 w-2 rounded-full bg-tone shadow-[0_0_12px_hsl(var(--tone))]" />
+              <span style={{ color: "hsl(var(--tone))" }}>{word}{scored && partial ? " · Partial score" : ""}</span>
+            </div>
+            </>
+          ) : (
+            <p className="mt-2 text-3xl font-medium">{word}</p>
+          )}
         </div>
-        <div className="flex-1">
-          <h2 className="text-white text-lg md:text-2xl font-semibold leading-tight">
-            {name} <span className="text-white/80">({symbol})</span>
-          </h2>
-          <div className="flex flex-col gap-1">
-            {typeof overallScore === "number" ? (
-              <p className="text-white/80 text-xs md:text-sm">Overall score: {overallScore}/100</p>
-            ) : (
-              <p className="text-white/60 text-xs md:text-sm">Score not available</p>
-            )}
-            <div className="flex flex-wrap items-center gap-3 text-xs md:text-sm text-white/70">
-              {!!currentPrice && (
-                <span>${currentPrice.toFixed(4)}</span>
-              )}
-              {!!marketCap && (
-                <span>Market cap: ${marketCap >= 1e9 ? `${(marketCap/1e9).toFixed(1)}B` : marketCap >= 1e6 ? `${(marketCap/1e6).toFixed(0)}M` : `${(marketCap/1e3).toFixed(0)}K`}</span>
-              )}
+
+        <div className="glass rounded-xl p-6">
+          <div className="flex items-center gap-4">
+            <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-white/90">
+              {logoUrl
+                ? <img
+                    src={logoUrl}
+                    alt={`${symbol} logo`}
+                    className="h-full w-full object-cover"
+                    loading="eager"
+                    decoding="async"
+                    width={48}
+                    height={48}
+                  />
+                : <span className="text-sm font-semibold text-black">{symbol.slice(0,4).toUpperCase()}</span>}
+            </div>
+            <div className="min-w-0">
+              <h2 className="truncate text-xl font-semibold leading-tight">{name}</h2>
+              <span className="data on-scene-muted text-sm">({symbol})</span>
             </div>
           </div>
+          {(!!currentPrice || !!marketCap) && (
+            <div className="mt-6 grid grid-cols-2 gap-4 border-t border-white/15 pt-4">
+              {!!currentPrice && (
+                <div className="min-w-0">
+                  <div className="on-scene-muted text-xs">Price</div>
+                  <div className="data mt-1 text-base font-medium">${currentPrice.toFixed(4)}</div>
+                </div>
+              )}
+              {!!marketCap && (
+                <div className="min-w-0">
+                  <div className="on-scene-muted text-xs">Market cap</div>
+                  <div className="data mt-1 text-base font-medium">${marketCap >= 1e9 ? `${(marketCap/1e9).toFixed(1)}B` : marketCap >= 1e6 ? `${(marketCap/1e6).toFixed(0)}M` : `${(marketCap/1e3).toFixed(0)}K`}</div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
-      {!ready && heroUrl && (
-        <div className="absolute inset-0 flex items-center justify-center text-sm text-white/70">
-          Loading cover…
-        </div>
-      )}
-      {process.env.NODE_ENV !== 'production' && imageError && heroUrl && (
-        <div className="absolute top-2 left-2 bg-red-500/80 text-white text-xs px-2 py-1 rounded">
-          Image failed: {heroUrl}
-        </div>
-      )}
     </header>
   )
 }

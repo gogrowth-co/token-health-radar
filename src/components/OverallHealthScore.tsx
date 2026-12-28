@@ -7,9 +7,9 @@ interface OverallHealthScoreProps {
 
 export default function OverallHealthScore({ score }: OverallHealthScoreProps) {
   const getScoreColor = (score: number) => {
-    if (score >= 70) return "text-green-500";
-    if (score >= 40) return "text-amber-500";
-    return "text-red-500";
+    if (score >= 70) return "text-success";
+    if (score >= 40) return "text-warning";
+    return "text-danger";
   };
 
   const getScoreLevel = (score: number) => {
@@ -19,9 +19,9 @@ export default function OverallHealthScore({ score }: OverallHealthScoreProps) {
   };
 
   const getProgressColor = (score: number) => {
-    if (score >= 70) return "bg-green-500";
-    if (score >= 40) return "bg-amber-500";
-    return "bg-red-500";
+    if (score >= 70) return "bg-success";
+    if (score >= 40) return "bg-warning";
+    return "bg-danger";
   };
 
   return (

@@ -230,9 +230,9 @@ export default function TokenReport() {
 
   // Memoize helper functions for performance
   const getScoreColor = (score: MaybeScore) => ({
-    good: "text-green-600 dark:text-green-400",
-    medium: "text-yellow-600 dark:text-yellow-400",
-    bad: "text-red-600 dark:text-red-400",
+    good: "text-success ",
+    medium: "text-warning ",
+    bad: "text-danger ",
     none: "text-muted-foreground",
   })[scoreBand(score)];
 
@@ -389,7 +389,7 @@ export default function TokenReport() {
         <Navbar />
         <div className="flex items-center justify-center min-h-[400px] px-4">
           <div className="text-center max-w-md">
-            <XCircle className="h-16 w-16 text-red-500 mx-auto mb-4" />
+            <XCircle className="h-16 w-16 text-danger mx-auto mb-4" />
             <h1 className="text-2xl font-bold mb-4">
               {isNotFound ? 'Report Not Found' : 'Failed to Load Report'}
             </h1>
@@ -538,6 +538,9 @@ export default function TokenReport() {
             heroUrl={noScores ? undefined : heroUrl}
             currentPrice={seoData.current_price_usd}
             marketCap={seoData.market_cap_usd}
+            emptyText={metadata.notice?.label ? `${metadata.notice.label}: no score` : v3 ? "Not enough data" : "Score not available"}
+            partial={!!metadata.partial?.length}
+            limited={!!metadata.limitLine}
           />
         </section>
 
@@ -556,11 +559,6 @@ export default function TokenReport() {
           <h1 className="text-4xl font-bold mb-4">
             {seoData.name} ({seoData.symbol.toUpperCase()}) Risk Report
           </h1>
-          <div className="flex flex-wrap items-center gap-4 mb-4">
-            <Badge variant="outline">{metadata.notice?.label ? `${metadata.notice.label}: no score` : <>Overall Score: {scoreLabel(reportData.metadata.overallScore, v3 ? "not enough data" : "not scored")}{metadata.partial?.length ? " (partial)" : ""}</>}</Badge>
-            {metadata.currentPrice ? <Badge variant="outline">${metadata.currentPrice.toFixed(4)}</Badge> : null}
-            {metadata.marketCap ? <Badge variant="outline">Market Cap: ${metadata.marketCap.toLocaleString()}</Badge> : null}
-          </div>
           <p className="text-muted-foreground text-sm">
             Generated on {new Date(metadata.generatedAt).toLocaleDateString('en-US', { 
               year: 'numeric', 
@@ -575,9 +573,9 @@ export default function TokenReport() {
 
         {v3 && !noScores && (
           <section className="mb-8" role="note" data-score-limits>
-            <Card className={metadata.limitLine ? "border-red-600/60" : undefined}>
+            <Card className={metadata.limitLine ? "border-danger/60" : undefined}>
               <CardContent className="pt-6 flex gap-3">
-                {metadata.limitLine ? <AlertTriangle className="h-5 w-5 shrink-0 text-red-600 dark:text-red-400" /> : <Info className="h-5 w-5 shrink-0 text-muted-foreground" />}
+                {metadata.limitLine ? <AlertTriangle className="h-5 w-5 shrink-0 text-danger " /> : <Info className="h-5 w-5 shrink-0 text-muted-foreground" />}
                 <div className="space-y-2">
                   {metadata.limitLine && <p className="leading-relaxed font-medium">{metadata.limitLine}</p>}
                   <p className="text-sm text-muted-foreground">{SCOPE_LINE}</p>
@@ -589,9 +587,9 @@ export default function TokenReport() {
 
         {metadata.notice && (
           <section className="mb-8" role="note" data-token-notice={metadata.notice.status}>
-            <Card className="border-yellow-600/60">
+            <Card className="border-warning/60">
               <CardContent className="pt-6 flex gap-3">
-                <AlertTriangle className="h-5 w-5 shrink-0 text-yellow-600 dark:text-yellow-400" />
+                <AlertTriangle className="h-5 w-5 shrink-0 text-warning " />
                 <p className="leading-relaxed">
                   {metadata.notice.text}
                   {metadata.notice.newSymbol && <> <Link to={`/token/${metadata.notice.newSymbol.toLowerCase()}`} className="text-primary underline">See the {metadata.notice.newSymbol.toUpperCase()} report</Link>.</>}
@@ -855,15 +853,15 @@ export default function TokenReport() {
 
         {/* Disclaimer */}
         <section className="mb-8">
-          <Card className="border-2 border-yellow-200 dark:border-yellow-800 bg-yellow-50 dark:bg-yellow-950/50">
+          <Card className="border-2 border-warning/30 bg-warning/10 ">
             <CardContent className="pt-6">
               <div className="flex items-start gap-3">
-                <AlertTriangle className="h-6 w-6 text-yellow-600 dark:text-yellow-400 mt-0.5 flex-shrink-0" />
+                <AlertTriangle className="h-6 w-6 text-warning mt-0.5 flex-shrink-0" />
                 <div>
-                  <h3 className="font-semibold text-yellow-800 dark:text-yellow-200 mb-2">
+                  <h3 className="font-semibold text-warning mb-2">
                     Important Disclaimer
                   </h3>
-                  <p className="text-yellow-700 dark:text-yellow-300 leading-relaxed">
+                  <p className="text-warning leading-relaxed">
                     This analysis is not financial advice and should not be considered as such. 
                     Cryptocurrency investments carry significant risks, including the potential for 
                     total loss of capital. Always conduct your own research and consult with 

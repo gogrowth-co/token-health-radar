@@ -102,9 +102,14 @@ export default function Dashboard() {
               <p className="text-lg text-muted-foreground mb-6">
                 Sign in to track your token scans and manage your subscription.
               </p>
-              <Button asChild>
-                <Link to="/">Back to Home</Link>
-              </Button>
+              <div className="flex flex-wrap justify-center gap-2">
+                <Button asChild>
+                  <Link to="/auth">Sign In</Link>
+                </Button>
+                <Button asChild variant="outline">
+                  <Link to="/">Back to Home</Link>
+                </Button>
+              </div>
             </div>
           </div>
         </main>

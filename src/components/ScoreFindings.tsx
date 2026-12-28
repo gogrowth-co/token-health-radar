@@ -14,8 +14,8 @@ export default function ScoreFindings({ scoring }: { scoring: V3Score }) {
   if (labelled || noOverall || found) {
     const danger = !!found;
     return (
-      <Alert className={danger ? "border-red-500/50 bg-red-50 dark:bg-red-950/30" : "border-border bg-muted/40"} data-score-findings={labelled ? "label" : noOverall ? "no-overall" : "limit"}>
-        {danger ? <AlertTriangle className="h-4 w-4 !text-red-600 dark:!text-red-400" /> : <Info className="h-4 w-4" />}
+      <Alert className={danger ? "border-danger/50 bg-danger/10 " : "border-border bg-muted/40"} data-score-findings={labelled ? "label" : noOverall ? "no-overall" : "limit"}>
+        {danger ? <AlertTriangle className="h-4 w-4 !text-danger dark:!text-danger" /> : <Info className="h-4 w-4" />}
         <AlertTitle className="leading-snug">
           {labelled ? scoring.token_class!.label : noOverall ? "Not enough data" : found!.headline}
         </AlertTitle>

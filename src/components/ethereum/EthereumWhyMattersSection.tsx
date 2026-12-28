@@ -49,7 +49,7 @@ export function EthereumWhyMattersSection() {
               <p className="text-lg font-bold">It's where you go to <em>launch right</em>.</p>
             </div>
             
-            <div className="mt-8 p-4 bg-yellow-100 dark:bg-yellow-900/20 rounded-lg">
+            <div className="mt-8 p-4 bg-warning/10 rounded-lg">
               <p className="text-sm text-muted-foreground">
                 <strong>Note:</strong> This guide focuses on Ethereum token launchpads used for project fundraising 
                 and community distribution — not the official Ethereum staking launchpad used to become a network validator. 

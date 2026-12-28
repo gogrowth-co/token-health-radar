@@ -3,37 +3,63 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+  Cobalt Signal look (2026-12-27). Palette and type from design/system/00-foundation.md (approved 2026-08-26);
+  the six layout rules on top of it:
+    1. hierarchy   the one number a screen exists for is the largest thing on it (.display-number)
+    2. grid        spacing sits on a 4/8 px grid (tailwind.config.ts spacing)
+    3. type scale  six sizes site-wide, at most four or five on a screen (tailwind.config.ts fontSize)
+    4. hero        key screens open on a full-bleed scene (.scene)
+    5. glass       details float on layered glass over the scene (.glass)
+    6. light       the scene and the page glow in the colour of the verdict (--tone)
+  Dark is the first theme. The scene is a night scene in both themes; in light only the page around it changes.
+*/
+
 @layer base {
   :root {
-    --background: 210 40% 98%;
-    --foreground: 222.2 84% 4.9%;
+    --background: 220 18% 97%;
+    --foreground: 216 21% 9%;
 
     --card: 0 0% 100%;
-    --card-foreground: 222.2 84% 4.9%;
+    --card-foreground: 216 21% 9%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 222.2 84% 4.9%;
+    --popover-foreground: 216 21% 9%;
 
-    --primary: 221.2 83.2% 53.3%;
-    --primary-foreground: 210 40% 98%;
+    --primary: 227 100% 62%;
+    --primary-hi: 227 65% 48%;
+    --primary-foreground: 0 0% 100%;
 
-    --secondary: 210 40% 96.1%;
-    --secondary-foreground: 222.2 47.4% 11.2%;
+    --secondary: 216 16% 94%;
+    --secondary-foreground: 216 21% 9%;
 
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
+    --muted: 216 16% 94%;
+    --muted-foreground: 215 14% 34%;
 
-    --accent: 210 40% 96.1%;
-    --accent-foreground: 222.2 47.4% 11.2%;
+    --accent: 216 16% 94%;
+    --accent-foreground: 216 21% 9%;
 
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
 
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 221.2 83.2% 53.3%;
+    --border: 218 14% 88%;
+    --input: 218 14% 84%;
+    --ring: 227 100% 62%;
 
-    --radius: 0.5rem;
+    --radius: 1rem;
+
+    --surface-2: 216 16% 94%;
+    --data-accent: 18 81% 52%;
+    --score-healthy: 142 72% 29%;
+    --score-risk: 35 92% 33%;
+    --score-critical: 0 72% 51%;
+    --score-none: 215 14% 46%;
+    --tone: var(--primary);
+
+    --glass-bg: 0 0% 100% / 0.62;
+    --glass-border: 0 0% 100% / 0.8;
+    --glass-shadow: 0 24px 48px -24px hsl(220 40% 30% / 0.35);
+    --scene-ink: 0 0% 100%;
 
     --sidebar-background: 0 0% 98%;
     --sidebar-foreground: 240 5.3% 26.1%;
@@ -42,107 +68,263 @@
     --sidebar-accent: 240 4.8% 95.9%;
     --sidebar-accent-foreground: 240 5.9% 10%;
     --sidebar-border: 220 13% 91%;
-    --sidebar-ring: 217.2 91.2% 59.8%;
+    --sidebar-ring: 227 100% 62%;
   }
 
   .dark {
-    --background: 222.2 84% 4.9%;
-    --foreground: 210 40% 98%;
+    --background: 220 23% 5%;
+    --foreground: 216 24% 96%;
 
-    --card: 222.2 47.4% 11.2%;
-    --card-foreground: 210 40% 98%;
+    --card: 218 20% 8%;
+    --card-foreground: 216 24% 96%;
 
-    --popover: 222.2 47.4% 11.2%;
-    --popover-foreground: 210 40% 98%;
+    --popover: 218 20% 9%;
+    --popover-foreground: 216 24% 96%;
 
-    --primary: 217.2 91.2% 59.8%;
-    --primary-foreground: 222.2 47.4% 11.2%;
+    --primary: 227 100% 62%;
+    --primary-hi: 228 100% 72%;
+    --primary-foreground: 0 0% 100%;
 
-    --secondary: 217.2 32.6% 17.5%;
-    --secondary-foreground: 210 40% 98%;
+    --secondary: 218 20% 13%;
+    --secondary-foreground: 216 24% 96%;
 
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215 20.2% 65.1%;
+    --muted: 218 20% 11%;
+    --muted-foreground: 215 12% 64%;
 
-    --accent: 217.2 32.6% 17.5%;
-    --accent-foreground: 210 40% 98%;
+    --accent: 218 20% 14%;
+    --accent-foreground: 216 24% 96%;
 
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 100%;
 
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 224.3 76.3% 48%;
+    --border: 218 16% 16%;
+    --input: 218 16% 20%;
+    --ring: 227 100% 62%;
 
-    --sidebar-background: 240 5.9% 10%;
-    --sidebar-foreground: 240 4.8% 95.9%;
-    --sidebar-primary: 224.3 76.3% 48%;
+    --surface-2: 218 20% 11%;
+    --data-accent: 17 100% 64%;
+    --score-healthy: 142 71% 45%;
+    --score-risk: 42 100% 62%;
+    --score-critical: 0 84% 60%;
+    --score-none: 215 12% 64%;
+
+    --glass-bg: 220 40% 70% / 0.09;
+    --glass-border: 0 0% 100% / 0.14;
+    --glass-shadow: 0 24px 48px -24px hsl(220 60% 2% / 0.8);
+    --scene-ink: 0 0% 100%;
+
+    --sidebar-background: 218 20% 8%;
+    --sidebar-foreground: 216 24% 96%;
+    --sidebar-primary: 227 100% 62%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 240 3.7% 15.9%;
-    --sidebar-accent-foreground: 240 4.8% 95.9%;
-    --sidebar-border: 240 3.7% 15.9%;
-    --sidebar-ring: 217.2 91.2% 59.8%;
+    --sidebar-accent: 218 20% 13%;
+    --sidebar-accent-foreground: 216 24% 96%;
+    --sidebar-border: 218 16% 16%;
+    --sidebar-ring: 227 100% 62%;
   }
+
+  /* the verdict sets the light: put one of these on a screen's root and everything that glows follows */
+  .tone-brand { --tone: var(--primary); }
+  .tone-healthy { --tone: var(--score-healthy); }
+  .tone-risk { --tone: var(--score-risk); }
+  .tone-critical { --tone: var(--score-critical); }
+  .tone-none { --tone: var(--score-none); }
 }
 
 @layer base {
   * {
     @apply border-border;
   }
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground font-sans antialiased;
     font-feature-settings: "rlig" 1, "calt" 1;
   }
-  
+  /* ambient light: the page itself is lit, cobalt from the top left and a trace of ember from the right */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(60% 48% at 12% 0%, hsl(var(--primary) / 0.13), transparent 72%),
+      radial-gradient(44% 40% at 100% 8%, hsl(var(--data-accent) / 0.06), transparent 70%);
+  }
+  h1, h2, h3, h4 {
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  h1 {
+    letter-spacing: -0.035em;
+  }
+  code, kbd, pre, samp {
+    @apply font-mono;
+  }
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+  /* cobalt as body-size text needs the lighter step on dark ground (4.22:1 otherwise) */
+  .dark .text-primary {
+    color: hsl(var(--primary-hi));
+  }
+}
+
+@layer components {
+  /* 5. layered glass: only for panels that float over a scene or the page light, a few per screen */
+  .glass {
+    background: hsl(var(--glass-bg));
+    border: 1px solid hsl(var(--glass-border));
+    box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.1), var(--glass-shadow);
+    -webkit-backdrop-filter: blur(24px) saturate(160%);
+    backdrop-filter: blur(24px) saturate(160%);
+  }
+  /* glass that floats on a scene is always the dark kind: the sky behind it is dark in both themes */
+  .on-scene .glass, .glass.on-scene {
+    background: hsl(220 40% 70% / 0.12);
+    border-color: hsl(0 0% 100% / 0.16);
+    box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.12), 0 24px 48px -24px hsl(220 60% 2% / 0.7);
+  }
+  .glass-chip {
+    @apply glass inline-flex items-center justify-center gap-2 rounded-full px-4 text-sm font-medium;
+    min-height: 44px;
+    transition: border-color 0.15s ease;
+  }
+  .glass-chip:hover {
+    border-color: hsl(var(--tone) / 0.7);
+  }
+  /* kept for the old class name: same layered surface, no blur */
   .glass-card {
-    @apply bg-white/30 dark:bg-black/30 backdrop-blur-sm border border-white/20 dark:border-white/10 rounded-xl;
+    @apply rounded-xl border bg-card/70;
   }
-  
+
+  /* 1. the one number */
+  .display-number {
+    @apply font-mono font-medium tabular-nums;
+    font-size: clamp(5.5rem, 25vw, 9rem);
+    line-height: 0.86;
+    letter-spacing: -0.07em;
+    color: hsl(var(--tone));
+    text-shadow: 0 0 48px hsl(var(--tone) / 0.35);
+  }
+  .tone-brand .display-number, .display-number.plain {
+    color: inherit;
+    text-shadow: none;
+  }
+  .display-unit {
+    @apply text-xl font-medium;
+    opacity: 0.7;
+  }
+  .eyebrow {
+    @apply font-mono text-xs uppercase text-muted-foreground;
+    letter-spacing: 0.14em;
+  }
+  .data {
+    @apply font-mono tabular-nums;
+  }
+
+  /* 4 + 6. the scene: the ground seen from low orbit at night, lit in the colour of the verdict.
+     components/scene/ScanScene.tsx draws it on a canvas; this is the frame and what shows before the first paint. */
+  .scene {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    background: linear-gradient(180deg, hsl(226 45% 4%) 0%, hsl(228 58% 11%) 100%);
+  }
+  /* the scan itself: rings around the token, kept whole inside the frame */
+  .scene-rings {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: min(88vw, 360px);
+    aspect-ratio: 1;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    overflow: hidden;
+    pointer-events: none;
+    background:
+      radial-gradient(closest-side, transparent 32.4%, hsl(var(--tone) / 0.55) 33%, transparent 33.6%),
+      radial-gradient(closest-side, transparent 65.4%, hsl(var(--tone) / 0.3) 66%, transparent 66.6%),
+      radial-gradient(closest-side, transparent 98.6%, hsl(var(--tone) / 0.16) 99.2%, transparent 100%),
+      radial-gradient(closest-side, hsl(var(--tone) / 0.2), transparent 72%);
+  }
+  .scene-sweep {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: conic-gradient(from 0deg, hsl(var(--tone) / 0.3), transparent 18%, transparent 100%);
+    animation: scene-sweep 6s linear infinite;
+  }
+  /* in dark the scene melts into the page; in light it ends on a clean edge */
+  .scene-fade {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 30%;
+    background: linear-gradient(180deg, transparent, hsl(220 23% 5%));
+  }
+  :root:not(.dark) .scene-fade {
+    display: none;
+  }
+  @keyframes scene-sweep {
+    to { transform: rotate(360deg); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .scene-sweep { display: none; }
+  }
+  /* text that sits on the scene is always light: the sky is dark in both themes above the horizon */
+  .on-scene {
+    color: hsl(var(--scene-ink));
+    --score-healthy: 142 71% 45%;
+    --score-risk: 42 100% 62%;
+    --score-critical: 0 84% 60%;
+    --score-none: 215 12% 70%;
+  }
+  .on-scene .eyebrow, .on-scene-muted, .on-scene .text-muted-foreground {
+    color: hsl(var(--scene-ink) / 0.8);
+  }
+  /* inputs and plain buttons on the scene keep the night palette in both themes */
+  .on-scene input {
+    background: hsl(222 40% 6% / 0.7);
+    border-color: hsl(0 0% 100% / 0.18);
+    color: hsl(var(--scene-ink));
+  }
+  .on-scene input::placeholder {
+    color: hsl(var(--scene-ink) / 0.6);
+  }
+
   .token-score-card {
-    @apply rounded-lg p-4 relative overflow-hidden transition-all duration-300;
+    @apply relative overflow-hidden rounded-lg p-4 transition-colors duration-200;
   }
-  
   .score-gradient-bg {
-    @apply absolute inset-0 opacity-10 -z-10;
+    @apply absolute inset-0 -z-10 opacity-10;
   }
-  
+
   .animated-gradient {
-    background: linear-gradient(-45deg, #3b82f6, #8b5cf6, #ec4899);
+    background: linear-gradient(-45deg, hsl(var(--primary)), hsl(var(--primary-hi)), hsl(var(--data-accent)));
     background-size: 400% 400%;
     animation: gradient 15s ease infinite;
   }
-  
   @keyframes gradient {
-    0% {
-      background-position: 0% 50%;
-    }
-    50% {
-      background-position: 100% 50%;
-    }
-    100% {
-      background-position: 0% 50%;
-    }
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
   }
 
-  /* Mobile-optimized typography */
-  .hero-title {
-    @apply text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold leading-tight;
-  }
-  
   .hero-subtitle {
-    @apply text-base sm:text-lg md:text-xl text-muted-foreground leading-relaxed;
+    @apply text-base leading-relaxed text-muted-foreground;
   }
-
-  /* Mobile-optimized spacing */
   .mobile-section {
     @apply py-8 md:py-12 lg:py-16;
   }
-  
   .mobile-container {
     @apply px-4 sm:px-6 md:px-8;
   }
-
-  /* Touch-optimized interactive elements */
   .mobile-touch-target {
     @apply min-h-[44px] min-w-[44px] p-2;
   }

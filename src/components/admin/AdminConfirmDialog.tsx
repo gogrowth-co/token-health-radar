@@ -72,7 +72,7 @@ export default function AdminConfirmDialog({ confirmAction, onClose, onConfirm }
           <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction
             onClick={() => onConfirm(confirmAction)}
-            className={confirmAction.type === 'make_admin' ? 'bg-purple-600 hover:bg-purple-700' : ''}
+            className={confirmAction.type === 'make_admin' ? 'bg-primary hover:bg-primary/90' : ''}
           >
             {getActionText()}
           </AlertDialogAction>

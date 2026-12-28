@@ -1,3 +1,4 @@
+import { scoreTone, toneClass } from "@/lib/scoreBand";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Shield, CheckCircle, XCircle, AlertTriangle, Lock, Unlock, Coins, FileCode } from "lucide-react";
@@ -82,7 +83,7 @@ export function SecurityCard({ security }: SecurityCardProps) {
           </div>
           <div className="flex items-center gap-2">
             {security.score !== undefined && (
-              <Badge variant={security.score >= 70 ? "default" : security.score >= 40 ? "secondary" : "destructive"}>
+              <Badge variant="outline" className={`${toneClass(scoreTone(security.score))} border-tone/50 text-tone`}>
                 Score: {security.score}
               </Badge>
             )}

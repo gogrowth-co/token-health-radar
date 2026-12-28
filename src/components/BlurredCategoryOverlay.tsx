@@ -1,4 +1,5 @@
 
+import { Lock, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
@@ -17,17 +18,17 @@ export default function BlurredCategoryOverlay({ children, isBlurred }: BlurredC
   }
 
   return (
-    <div className="relative">
+    <div className="relative max-h-80 overflow-hidden rounded-lg">
       <div className="filter blur-sm pointer-events-none">
         {children}
       </div>
-      <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-white/80 to-white/90 dark:from-gray-900/60 dark:via-gray-900/80 dark:to-gray-900/90 flex items-center justify-center">
+      <div className="absolute inset-0 bg-gradient-to-b from-background/60 via-background/80 to-background/90 flex items-center justify-center">
         <div className="text-center space-y-4 p-6">
-          <div className="flex items-center justify-center gap-2 text-lg font-semibold text-gray-900 dark:text-white">
+          <div className="flex flex-col items-center justify-center gap-2 text-base font-semibold text-foreground sm:flex-row">
             {!isAuthenticated ? (
-              <>🔒 Sign up or log in to view full results</>
+              <><Lock className="h-5 w-5" /> Sign up or log in to view full results</>
             ) : (
-              <>⚡ Upgrade to Pro for detailed analysis</>
+              <><Zap className="h-5 w-5" /> Upgrade to Pro for detailed analysis</>
             )}
           </div>
           <Button 

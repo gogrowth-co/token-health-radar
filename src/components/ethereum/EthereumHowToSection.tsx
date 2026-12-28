@@ -59,7 +59,7 @@ export function EthereumHowToSection() {
                 <div className="flex-1">
                   <h3 className="text-lg font-semibold mb-2 flex items-center gap-2">
                     {step.name}
-                    <CheckCircle className="w-4 h-4 text-green-500" />
+                    <CheckCircle className="w-4 h-4 text-success" />
                   </h3>
                   <p className="text-muted-foreground">
                     {step.description}

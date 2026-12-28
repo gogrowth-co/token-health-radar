@@ -147,7 +147,7 @@ export default function AgentDirectory() {
                       <div className="flex-1 min-w-0">
                         <p className="font-semibold text-sm truncate">{agent.name}</p>
                         <div className="flex items-center gap-2 mt-0.5">
-                          <Badge variant="secondary" className="text-[10px]">{agent.chain}</Badge>
+                          <Badge variant="secondary" className="text-xs">{agent.chain}</Badge>
                           <span className="text-xs text-muted-foreground">ID: {agent.agentId}</span>
                         </div>
                       </div>

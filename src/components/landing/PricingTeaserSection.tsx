@@ -25,7 +25,7 @@ const PricingTeaserSection = memo(() => {
               <ul className="space-y-3 mb-6 text-left">
                 {PLANS.free.features.map((feature) => (
                   <li key={feature} className="flex items-center gap-2">
-                    <CheckCircle className="h-4 w-4 text-green-500 flex-shrink-0" />
+                    <CheckCircle className="h-4 w-4 text-success flex-shrink-0" />
                     <span className="text-sm">{feature}</span>
                   </li>
                 ))}
@@ -45,7 +45,7 @@ const PricingTeaserSection = memo(() => {
               <ul className="space-y-3 mb-6 text-left">
                 {PLANS.proMonthly.features.map((feature) => (
                   <li key={feature} className="flex items-center gap-2">
-                    <CheckCircle className="h-4 w-4 text-green-500 flex-shrink-0" />
+                    <CheckCircle className="h-4 w-4 text-success flex-shrink-0" />
                     <span className="text-sm">{feature}</span>
                   </li>
                 ))}

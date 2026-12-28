@@ -1,4 +1,5 @@
 
+import { scoreTone, toneClass } from "@/lib/scoreBand";
 import { useState, useMemo, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
@@ -73,16 +74,16 @@ const determineCategories = (tokenData: any, reportContent: any): string[] => {
 // Helper function to get color based on token symbol
 const getTokenColor = (symbol: string): string => {
   const colorMap: { [key: string]: string } = {
-    'BTC': 'text-orange-500',
-    'ETH': 'text-blue-500',
-    'PENDLE': 'text-purple-500',
-    'LINK': 'text-blue-600',
-    'SOL': 'text-green-500',
-    'MATIC': 'text-purple-600',
-    'UNI': 'text-pink-500',
-    'AAVE': 'text-indigo-500'
+    'BTC': 'text-warning',
+    'ETH': 'text-primary',
+    'PENDLE': 'text-primary',
+    'LINK': 'text-primary',
+    'SOL': 'text-success',
+    'MATIC': 'text-primary',
+    'UNI': 'text-ember',
+    'AAVE': 'text-primary'
   };
-  return colorMap[symbol] || 'text-blue-500';
+  return colorMap[symbol] || 'text-primary';
 };
 
 export default function TokenDirectory() {
@@ -300,34 +301,32 @@ export default function TokenDirectory() {
           {/* Token Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 mb-12">
             {filteredTokens.map((token) => (
-              <Card key={token.id} className="group hover:shadow-lg transition-all duration-200 hover:scale-105">
-                <CardContent className="p-6">
-                  <div className="flex flex-col items-center text-center space-y-4">
-                    {/* Token Logo */}
-                    <div>
+              <Link key={token.id} to={`/token/${token.symbol.toLowerCase()}`} className={`${toneClass(scoreTone(token.score))} group block rounded-lg`}>
+                <Card className="h-full transition-colors duration-200 group-hover:border-tone/60">
+                  <CardContent className="flex h-full flex-col gap-4 p-6">
+                    <div className="flex items-center gap-4">
                       <TokenLogo logo={token.logo} name={token.name} />
-                    </div>
-                    
-                    {/* Token Info */}
-                    <div>
-                      <h3 className="font-semibold text-lg text-foreground mb-1">
-                        {token.name}
-                      </h3>
-                      <p className={`text-sm font-medium ${token.color}`}>
-                        ${token.symbol}
-                      </p>
-                    </div>
-                    
-                    {/* Score Display */}
-                    <div className="text-center">
-                      <div className="text-2xl font-bold text-foreground">
-                        {scoreLabel(token.score, token.note ?? "Not scored")}
+                      <div className="min-w-0">
+                        <h3 className="truncate text-base font-semibold text-foreground">{token.name}</h3>
+                        <p className="data text-sm text-muted-foreground">${token.symbol}</p>
                       </div>
-                      <div className="text-xs text-muted-foreground">{token.partial ? "Health Score (partial)" : "Health Score"}</div>
                     </div>
-                    
+
+                    {/* Score Display */}
+                    <div>
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="data text-3xl font-medium" style={{ color: "hsl(var(--tone))" }}>
+                          {scoreLabel(token.score, token.note ?? "Not scored")}
+                        </span>
+                      </div>
+                      <div className="mt-2 h-1 overflow-hidden rounded-full bg-muted">
+                        <div className="h-full rounded-full bg-tone" style={{ width: `${typeof token.score === "number" ? token.score : 0}%` }} />
+                      </div>
+                      <div className="mt-2 text-xs text-muted-foreground">{token.partial ? "Health Score (partial)" : "Health Score"}</div>
+                    </div>
+
                     {/* Category Tags */}
-                    <div className="flex flex-wrap gap-1 justify-center">
+                    <div className="mt-auto flex flex-wrap gap-2">
                       {token.categories.map((category) => (
                         <Badge key={category} variant="secondary" className="text-xs">
                           <div className="flex items-center gap-1">
@@ -337,16 +336,9 @@ export default function TokenDirectory() {
                         </Badge>
                       ))}
                     </div>
-                    
-                    {/* View Report Button */}
-                    <Link to={`/token/${token.symbol.toLowerCase()}`} className="w-full">
-                      <Button className="w-full" variant="default">
-                        View Report
-                      </Button>
-                    </Link>
-                  </div>
-                </CardContent>
-              </Card>
+                  </CardContent>
+                </Card>
+              </Link>
             ))}
           </div>
 

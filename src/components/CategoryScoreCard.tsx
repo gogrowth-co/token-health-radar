@@ -27,16 +27,16 @@ export default function CategoryScoreCard({
   const getColorClass = () => {
     switch (color) {
       case 'success':
-        return 'bg-gradient-to-br from-emerald-400 to-green-500';
+        return 'bg-gradient-to-br from-success to-success';
       case 'warning':
-        return 'bg-gradient-to-br from-amber-400 to-orange-500';
+        return 'bg-gradient-to-br from-warning to-warning';
       case 'danger':
-        return 'bg-gradient-to-br from-red-400 to-rose-500';
+        return 'bg-gradient-to-br from-danger to-danger';
       case 'muted':
-        return 'bg-gradient-to-br from-slate-300 to-slate-400';
+        return 'bg-gradient-to-br from-muted to-muted';
       case 'info':
       default:
-        return 'bg-gradient-to-br from-blue-400 to-indigo-500';
+        return 'bg-gradient-to-br from-primary to-primary';
     }
   };
   
@@ -89,10 +89,10 @@ export default function CategoryScoreCard({
         
         <Progress 
           value={score ?? 0} 
-          className={`h-1.5 w-full ${color === 'success' ? 'bg-green-100 dark:bg-green-900/30' : 
-                   color === 'warning' ? 'bg-amber-100 dark:bg-amber-900/30' : 
-                   color === 'danger' ? 'bg-red-100 dark:bg-red-900/30' : 
-                   'bg-blue-100 dark:bg-blue-900/30'}`}
+          className={`h-1.5 w-full ${color === 'success' ? 'bg-success/10 ' : 
+                   color === 'warning' ? 'bg-warning/10 ' : 
+                   color === 'danger' ? 'bg-danger/10 ' : 
+                   'bg-primary/10 '}`}
         />
 
         <span className={`text-xs ${getTextColorClass()}`}>
