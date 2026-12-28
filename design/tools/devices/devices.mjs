@@ -53,9 +53,13 @@ console.log('session', NAME, made.capabilities.browserVersion || made.capabiliti
 const js = (src, ...a) => wd('POST', S + '/execute/sync', { script: src, args: a });
 // a page counts as open when its own address is there, it has finished loading and the app has drawn something: a simulator can be slow
 let visit = 0;
-const go = async (p, theme) => { const id = ++visit; await wd('POST', S + '/url', { url: BASE + p + (p.includes('?') ? '&' : '?') + '__theme=' + theme + '&__visit=' + id }).catch(e => console.log('   slow load', p, e.message.slice(0, 80)));
-  for (let i = 0; i < 60; i++) { if (await js('return window.__visit==arguments[0]&&document.readyState==="complete"&&!!document.querySelector("#root h1")', id).catch(e => { if (/invalid session/.test(e.message)) throw e; return false; })) return; await sleep(500); }
-  throw new Error('page did not open: ' + p); };
+const STUCK = "var r=performance.getEntriesByType('resource').slice(-3).map(function(e){return e.name.slice(0,90)+' '+Math.round(e.duration)+'ms'});return JSON.stringify({visit:window.__visit,state:document.readyState,h1:document.querySelectorAll('h1').length,open:(window.__open||[]).slice(0,5),images:[].slice.call(document.images).filter(function(i){return !i.complete}).map(function(i){return i.src.slice(0,80)}).slice(0,4),last:r,text:(document.querySelector('#root')||document.body).innerText.replace(/\\s+/g,' ').slice(0,160)})";
+const slow = [];
+const go = async (p, theme) => {
+  for (let turn = 1; turn <= 2; turn++) { const id = ++visit; const t0 = Date.now(); await wd('POST', S + '/url', { url: BASE + p + (p.includes('?') ? '&' : '?') + '__theme=' + theme + '&__visit=' + id }).catch(e => console.log('   slow load', p, e.message.slice(0, 80)));
+    for (let i = 0; i < 80; i++) { if (await js('return window.__visit==arguments[0]&&document.readyState==="complete"&&!!document.querySelector("#root h1")', id).catch(e => { if (/invalid session/.test(e.message)) throw e; return false; })) return; await sleep(500); }
+    const why = await js(STUCK).catch(e => e.message); slow.push(p); console.log('STUCK', NAME, new Date(t0).toISOString().slice(11, 19), 'to', new Date().toISOString().slice(11, 19), p, String(why).slice(0, 900)); }
+  throw new Error('page did not open twice: ' + p); };
 const find = async x => Object.values(await wd('POST', S + '/element', { using: 'xpath', value: x }))[0];
 // A tap where a finger would land: the element is brought to the middle first (Safari's own bar floats over the bottom of the page),
 // and it must be the thing that is really under that point. On iOS the offset between page and screen is measured, not guessed.
@@ -99,6 +103,7 @@ const guard = async (n, f) => { try { await f(); } catch (e) { rows.push({ n, fa
 const resolve = async (slug, theme) => { const p = SCREENS[slug]; if (typeof p === 'string') return p; if (!found[slug]) { await go(p[0], theme); await sleep(5000); found[slug] = await js(`var re=new RegExp(arguments[0]);var a=[].slice.call(document.querySelectorAll('a[href]')).map(function(x){return x.getAttribute('href')}).filter(function(h){return re.test(h)});return a[0]||null`, p[1]); } if (!found[slug]) throw new Error('no link found'); return found[slug]; };
 const settle = slug => /result|report|article|agents/.test(slug) ? 5000 : 2800;
 async function screens(tag) {
+  if (process.argv.includes('--taps')) return; // a quick run of the taps alone, for work on this script
   for (const theme of ['dark', 'light']) for (const slug of theme === 'dark' ? Object.keys(SCREENS) : LIGHT) await guard(`${slug}.${tag}${theme}`, async () => {
     await go(await resolve(slug, theme), theme); await sleep(settle(slug)); note(`${slug}.${tag}${theme}`, await js(PROBE)); await shot(`${slug}.${tag}${theme}.fold`);
     if (theme === 'dark') { await js('window.scrollTo(0,innerHeight*0.85)'); await sleep(700); await shot(`${slug}.${tag}${theme}.next`); await js('window.scrollTo(0,document.documentElement.scrollHeight)'); await sleep(500); await shot(`${slug}.${tag}${theme}.end`); }
@@ -106,17 +111,22 @@ async function screens(tag) {
 }
 async function drive(tag) {
   await guard(tag + 'footer link', async () => { await go('/', 'dark'); await sleep(2500); await js('window.scrollTo(0,document.documentElement.scrollHeight)'); await sleep(900); await tap('//footer//a[normalize-space()="Privacy"]'); await sleep(2500); const m = await js('return {path:location.pathname,y:Math.round(scrollY)}'); verdict(tag + 'footer link', m.path === '/privacy' && m.y < 5, m); });
-  await guard(tag + 'chat box', async () => { await go(SCREENS['scan-result'], 'dark'); await sleep(5000); await tap('//textarea'); await sleep(1500); const m = await js('return {scale:String(Math.round(100*document.documentElement.clientWidth/visualViewport.width)/100),focus:document.activeElement.tagName}'); verdict(tag + 'chat box', +m.scale < 1.02 && m.focus === 'TEXTAREA', m); await shot(tag + 'chat'); });
+  await guard(tag + 'chat box', async () => { await go(SCREENS['scan-result'], 'dark'); await sleep(5000); await tap('//textarea'); await sleep(1500); const m = JSON.parse(await js('return JSON.stringify({zoom:String(Math.round(100*document.documentElement.clientWidth/visualViewport.width)/100),focus:document.activeElement.tagName})')); verdict(tag + 'chat box', +m.zoom < 1.02 && m.focus === 'TEXTAREA', m); await shot(tag + 'chat'); });
   await guard(tag + 'search', async () => { await go('/', 'dark'); await sleep(2500); const id = await find('(//main//input | //section//input)[1]'); await tap('(//main//input | //section//input)[1]'); await sleep(900); await wd('POST', `${S}/element/${id}/value`, { text: 'pepe' }); await sleep(6000);
-    const z = await js(`var o=document.querySelector('.off-scene');return {scale:String(Math.round(100*document.documentElement.clientWidth/visualViewport.width)/100),rows:o?o.innerText.replace(/\\s+/g,' ').slice(0,80):null}`); verdict(tag + 'search', !!z.rows && +z.scale < 1.02, z); await shot(tag + 'search'); });
+    const z = JSON.parse(await js(`var o=document.querySelector('.off-scene');return JSON.stringify({zoom:String(Math.round(100*document.documentElement.clientWidth/visualViewport.width)/100),rows:o?o.innerText.replace(/\\s+/g,' ').slice(0,80):null})`)); verdict(tag + 'search', !!z.rows && +z.zoom < 1.02, z); await shot(tag + 'search'); });
   await guard(tag + 'menu', async () => { await go('/', 'dark'); await sleep(2500); if (await js('return innerWidth>=1280')) return; await tap('//button[@aria-label="Open menu"]'); await sleep(900); await shot(tag + 'menu');
     const m = await js(`var d=document.querySelector('[role=dialog]');if(!d)return null;var r=d.getBoundingClientRect(),a=[].slice.call(d.querySelectorAll('a')).pop().getBoundingClientRect();return {right:Math.round(innerWidth-r.right),h:Math.round(r.height),win:innerHeight,last:Math.round(a.bottom)}`);
     await tap('//*[@role="dialog"]//a[normalize-space()="Pricing"]'); await sleep(2500); const p = await js('return {path:location.pathname,open:!!document.querySelector("[role=dialog]")}'); verdict(tag + 'menu', !!m && Math.abs(m.right) < 2 && p.path === '/pricing' && !p.open, { ...m, ...p }); });
   await guard(tag + 'row', async () => { await go(SCREENS['scan-result'], 'dark'); await sleep(6000); await tap('(//section//button[contains(.,"Development")])[1]'); await sleep(2200); const m = await js(`var t=document.querySelector('[role=tab][data-state=active]'),l=t.closest('[role=tablist]').getBoundingClientRect(),r=t.getBoundingClientRect();return {tab:t.textContent.trim(),inStrip:r.left>=l.left-2&&r.right<=l.right+2,onScreen:r.top>=0&&r.bottom<=innerHeight,tooltip:!!document.querySelector('[role=tooltip]')}`);
     verdict(tag + 'row', m.tab === 'Development' && m.inStrip && m.onScreen && !m.tooltip, m); await shot(tag + 'row'); });
 }
-if (kind === 'ios') await guard('safari tip', async () => { // Safari's own welcome tip covers the page and swallows the first tap: spend that tap on the title
-  await go('/', 'dark'); await sleep(8000); let ok = false; for (let i = 0; i < 4 && !ok; i++) { ok = await measureShift(); } console.log('tap offset', shift); if (!ok) throw new Error('taps do not reach the page'); await sleep(1500); await shot('start'); });
+if (kind === 'ios') await guard('safari tip', async () => { // Safari's own welcome tip covers the page and swallows a tap: close it with its own button
+  await go('/', 'dark'); const web = await wd('GET', S + '/context'); let closed = false;
+  await wd('POST', S + '/context', { name: 'NATIVE_APP' });
+  try { for (let i = 0; i < 10 && !closed; i++) { const id = await find('//XCUIElementTypeButton[@name="Close" or @label="Close" or @name="close" or @name="xmark"]').catch(() => null); if (id) { await wd('POST', `${S}/element/${id}/click`, {}); closed = true; } else await sleep(3000); } }
+  finally { await wd('POST', S + '/context', { name: web }); }
+  console.log('safari tip', closed ? 'closed' : 'not seen'); await sleep(1500);
+  let ok = false; for (let i = 0; i < 4 && !ok; i++) ok = await measureShift(); console.log('tap offset', shift); if (!ok) throw new Error('taps do not reach the page'); await shot('start'); });
 if (PHONE) {
   await screens(''); await drive('');
   await guard('landscape', async () => { if (kind === 'ios') await wd('POST', S + '/orientation', { orientation: 'LANDSCAPE' }); else { execFileSync('adb', ['shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0']); execFileSync('adb', ['shell', 'settings', 'put', 'system', 'user_rotation', '1']); } await sleep(2500);

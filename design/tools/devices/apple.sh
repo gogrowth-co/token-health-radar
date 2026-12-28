@@ -3,6 +3,8 @@
 set -uo pipefail
 bad=0; touch check.log
 node design/tools/devices/serve.mjs dist 5394 > serve.log 2>&1 &
+# the Mac's own connection, every 10 seconds: a page that waits for data can then be told from a machine that lost its network
+(while true; do echo "$(date -u +%H:%M:%S) $(curl -s -o /dev/null -m 9 -w 'db %{http_code} %{time_total}s' https://$(grep -oE '[a-z0-9]+\.supabase\.co' src/integrations/supabase/client.ts | head -1)/auth/v1/health) $(curl -s -o /dev/null -m 9 -w 'web %{http_code} %{time_total}s' https://assets.coingecko.com/)"; sleep 10; done) > net.log 2>&1 &
 if [ -n "$1" ]; then
   sudo safaridriver --enable; safaridriver -p 4444 > safaridriver.log 2>&1 & sleep 3
   node design/tools/devices/devices.mjs safari shots --name safari --sizes 1440x900 2>&1 | tee -a check.log || bad=1
