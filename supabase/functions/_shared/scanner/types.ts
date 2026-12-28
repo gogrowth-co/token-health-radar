@@ -46,6 +46,7 @@ export interface LiquidityFacts {
   dex_volume_24h_usd: Field<number>;
   slippage_10k_pct: Field<number>;
   slippage_100k_pct: Field<number>;
+  slippage_10k_here_pct?: Field<number>; // set only when slippage_10k_pct is the best quote from ANOTHER network: this network's own figure
 }
 
 export interface ChainAdapter {
@@ -53,7 +54,9 @@ export interface ChainAdapter {
   cgPlatform(chainId: string): string | null;
   nansenChain(chainId: string): string | null;
   collect(ctx: ScanContext, address: string, market: MarketData, chainId: string): Promise<ChainFacts>;
-  sellQuotes(ctx: ScanContext, address: string, decimals: number, priceUsd: number, chainId: string): Promise<{ slippage_10k_pct: Field<number>; slippage_100k_pct: Field<number> }>;
+  // `side`: a quote on a network other than the scanned one. It gets its own provider name (so its failures never open the breaker of the
+  // scanned network's quotes) and its $100 reference rate is checked against the market price.
+  sellQuotes(ctx: ScanContext, address: string, decimals: number, priceUsd: number, chainId: string, side?: boolean): Promise<{ slippage_10k_pct: Field<number>; slippage_100k_pct: Field<number> }>;
 }
 
 export interface Flag {
