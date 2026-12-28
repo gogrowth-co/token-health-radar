@@ -325,7 +325,7 @@ Include relevant data points from the provided data.
 Use $ for prices and % for percentages.
 Don't be overly formal - be friendly and direct.
 Always mention the data source at the end (CoinGecko, GeckoTerminal, GoPlus, GitHub, or social APIs). For holders, name the source given in holders.source.
-Holder percentages are shares of the supply on the network named in holders.network. Use a holder's label when it has one, and never guess who owns an address without a label. top10OutsidePercentage leaves out known exchanges, pools, bridges, locks and burned tokens.
+When holders.network is given, holder percentages are shares of the supply on that network. Without it they are shares of the few accounts that were read: never call them a share of the supply, and never give totalHolders as the number of holders. Use a holder's label when it has one, and never guess who owns an address without a label. top10OutsidePercentage leaves out known exchanges, pools, bridges, locks and burned tokens.
 Keep responses under 100 words unless specifically asked for details.`;
 
     const userPrompt = `User asked: "${userMessage}"
@@ -1680,7 +1680,7 @@ Deno.serve(async (req) => {
             response.text = naturalResponse || `The top 10 wallets we could read hold ${solana.top10Percentage.toFixed(1)}% between them. Source: Helius.`;
           } else if (answer?.status === 'ok') {
             const { list } = answer;
-            console.log('[MCP-CHAT] Holders from', list.source, '- down:', answer.down);
+            console.log('[MCP-CHAT] Holders from', list.source, '- down:', answer.down, '- notes:', answer.notes);
             response.available.push('holders');
             // The table needs the count (pages already open crash without it): with no count, the list goes in the text.
             let naturalResponse: string | null = null;

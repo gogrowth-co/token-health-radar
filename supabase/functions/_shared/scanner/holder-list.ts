@@ -3,7 +3,7 @@
 // balances, never a share of the fetched list. A source that does not answer is reported by name so the chat can tell the visitor.
 import type { FetchResult, ScanContext } from './http.ts';
 import { EVM_CHAINS, goplusAuth, nameKnownHolder } from './evm.ts';
-import { applyLabel, type Holder, type HolderCategory, holderListGap, round } from './holders.ts';
+import { applyLabel, type Holder, type HolderCategory, round } from './holders.ts';
 
 const CHAIN_ALIASES: Record<string, string> = {
   eth: '0x1', ethereum: '0x1', bsc: '0x38', bnb: '0x38', base: '0x2105', arbitrum: '0xa4b1', polygon: '0x89', matic: '0x89', optimism: '0xa',
@@ -19,17 +19,25 @@ export interface HolderList {
   top10OutsidePercentage?: number; // of the supply that is not burned, leaving out locks, bridges, pools and exchanges we know for certain
   concentrationRisk: 'Low' | 'Medium' | 'High';
 }
+type Refused = 'no_supply' | 'not_listed' | 'inconsistent' | 'unavailable';
 export type HolderAnswer =
-  | { status: 'ok'; list: HolderList; down: string[] }
+  | { status: 'ok'; list: HolderList; down: string[]; notes: string[] }
   | { status: 'unsupported_network'; network?: undefined; down: string[] }
-  | { status: 'not_listed'; network: string; down: string[] }
-  | { status: 'unavailable'; network: string; down: string[] };
+  | { status: Refused; network: string; down: string[] };
 
 /** Nobody in particular controls what sits here. A treasury or the issuer's own exchange is not in this list: that is one party's supply. */
 const NOT_ONE_HOLDER: HolderCategory[] = ['burn', 'lock_or_vesting', 'bridge', 'dex_pool', 'cex'];
 
 /** No answer at all (error, refusal, timeout). "Not found" is an answer. */
 const isDown = (r: FetchResult) => !r.ok && r.reason !== 'not_found' && r.reason !== 'no_data';
+
+/** symbol() as a string or as an old bytes32 (MKR). */
+function decodeSymbol(hex: unknown): string | null {
+  if (typeof hex !== 'string' || !/^0x([0-9a-f]{64})+$/i.test(hex)) return null;
+  const bytes = Uint8Array.from(hex.slice(2).match(/../g)!, (x) => parseInt(x, 16));
+  const text = new TextDecoder().decode(bytes.length === 32 ? bytes : bytes.slice(64, 64 + Math.min(bytes[63], 32))).replaceAll('\0', '').trim();
+  return text || null;
+}
 
 export async function fetchHolderList(ctx: ScanContext, chainInput: string, address: string, coingeckoId: string | null = null): Promise<HolderAnswer> {
   const id = CHAIN_ALIASES[chainInput.toLowerCase()] ?? chainInput.toLowerCase();
@@ -41,9 +49,10 @@ export async function fetchHolderList(ctx: ScanContext, chainInput: string, addr
   const quick = { retries: 1, timeoutMs: 8_000 }; // a visitor is waiting
   const call = (data: string) => ctx.rpc<string>(`evm_rpc_${chain.goplus}`, chain.rpcs, 'eth_call', [{ to: a, data }, 'latest'], 5_000);
   const cbKey = Deno.env.get('CHAINBASE_API_KEY');
-  const [dec, ts, gp, cb] = await Promise.all([
+  const [dec, ts, sy, gp, cb] = await Promise.all([
     call('0x313ce567'),
     call('0x18160ddd'),
+    call('0x95d89b41'),
     goplusAuth(ctx).then((headers) => ctx.fetchJson('goplus', `https://api.gopluslabs.io/api/v1/token_security/${chain.goplus}?contract_addresses=${a}`, { headers, ...quick })),
     cbKey
       ? ctx.fetchJson('chainbase', `https://api.chainbase.online/v1/token/top-holders?chain_id=${chain.goplus}&contract_address=${a}&page=1&limit=100`, { headers: { 'x-api-key': cbKey, Accept: 'application/json' }, ...quick })
@@ -51,48 +60,75 @@ export async function fetchHolderList(ctx: ScanContext, chainInput: string, addr
   ]);
 
   const down: string[] = [];
+  const g = gp.ok ? gp.data?.result?.[a] : null;
   if (!cb || isDown(cb) || (cb.ok && cb.data?.code !== 0)) down.push('Chainbase');
-  if (isDown(gp)) down.push('GoPlus');
-  if (isDown(dec) || isDown(ts)) return { status: 'unavailable', network, down: [`the ${network} network's public nodes`, ...down] };
+  if (isDown(gp) || (gp.ok && gp.data?.code !== 1 && !g)) down.push('GoPlus'); // its rate limit comes as HTTP 200 with code 4029
+  const silent = (r: FetchResult) => !r.ok && r.reason !== 'no_data'; // a node always has an answer: a 404 is the node failing
+  if (silent(dec) || silent(ts)) return { status: 'unavailable', network, down: [`the ${network} network's public nodes`, ...down] };
   const decimals = dec.ok && /^0x[0-9a-f]+$/i.test(dec.data ?? '') ? Number(BigInt(dec.data)) : NaN;
   const supply = ts.ok && /^0x[0-9a-f]+$/i.test(ts.data ?? '') && decimals <= 36 ? Number(BigInt(ts.data)) / 10 ** decimals : 0;
-  if (!(supply > 0)) return { status: 'not_listed', network, down };
+  if (!(supply > 0)) return { status: 'no_supply', network, down };
 
-  const holder = (addr: string, amount: number): Holder => ({ address: String(addr).toLowerCase(), amount, pct: round((amount / supply) * 100), category: 'unknown' });
-  const raw = (addr: string, units: string) => holder(addr, Number(BigInt(units)) / 10 ** decimals);
-  const g = gp.ok ? gp.data?.result?.[a] : null;
-  const gpRows: any[] = Array.isArray(g?.holders) ? g.holders : [];
-  const count = [cb?.ok ? cb.data?.count : null, g?.holder_count].map(Number).find((n) => n > 0) ?? null;
+  const gpRows: any[] = (Array.isArray(g?.holders) ? g.holders : []).filter(Boolean);
+  const positive = (x: unknown) => (Number(x) > 0 ? Number(x) : null);
+  const cbCount = cb?.ok && cb.data?.code === 0 ? positive(cb.data.count) : null, gpCount = positive(g?.holder_count);
+  const count = Math.max(cbCount ?? 0, gpCount ?? 0) || null;
 
-  /** Sorted, or null when the list cannot be right: more than the whole supply, or a large holder missing from it (holderListGap). */
-  const sound = (hs: Holder[]): Holder[] | null => {
-    const s = hs.filter((h) => h.amount > 0).sort((x, y) => y.pct - x.pct);
-    return s.length && s.reduce((t, h) => t + h.pct, 0) <= 101 && !holderListGap(s, count) ? s : null;
+  let rejected = 0;
+  /** Sorted list, or null when it is empty or cannot be right: an entry we cannot read, more than the whole supply, or a large holder missing. */
+  const sound = (rows: unknown, read: (r: any) => [unknown, unknown], unit: number): Holder[] | null => {
+    if (!Array.isArray(rows) || !rows.length) return null;
+    const hs: Holder[] = [];
+    for (const r of rows) {
+      const [addr, amount] = r ? read(r) : [];
+      const n = unit === 1 ? Number(amount) : /^\d+$/.test(String(amount)) ? Number(amount) / unit : NaN;
+      if (!/^0x[0-9a-f]{40}$/i.test(String(addr)) || !Number.isFinite(n)) return rejected++, null; // it may be the largest holder
+      if (n > 0) hs.push({ address: String(addr).toLowerCase(), amount: n, pct: round((n / supply) * 100), category: 'unknown' });
+    }
+    if (!hs.length) return null;
+    hs.sort((x, y) => y.pct - x.pct);
+    const listed = hs.reduce((t, h) => t + h.pct, 0), others = (count ?? 0) - hs.length;
+    // Everybody else must fit under the smallest entry (holderListGap, here for short lists too: POL's ten names on Polygon hold 0.01%).
+    const missing = count !== null && (others > 0 ? (100 - listed) / others > hs[hs.length - 1].pct * 2 : listed < 90);
+    return listed > 101 || missing ? (rejected++, null) : hs;
   };
+  const share = (hs: Holder[]) => round(hs.slice(0, 10).reduce((t, h) => t + h.pct, 0), 2);
   let source: HolderSource = 'Chainbase';
-  let holders = sound((cb?.ok && Array.isArray(cb.data?.data) ? cb.data.data : []).filter((h: any) => h.wallet_address && h.original_amount).map((h: any) => raw(h.wallet_address, h.original_amount)));
+  let holders = sound(cb?.ok && cb.data?.code === 0 ? cb.data.data : null, (r) => [r.wallet_address, r.original_amount], 10 ** decimals);
   if (!holders && chain.ethplorer) {
-    const ep = await ctx.fetchJson('ethplorer', `https://api.ethplorer.io/getTopTokenHolders/${a}?apiKey=freekey&limit=20`, quick);
-    if (isDown(ep)) down.push('Ethplorer');
+    // It answers 400 for "not a token" (code 150) and for other refusals: the body tells them apart, and the first is no failure.
+    const ep = await ctx.fetchJson('ethplorer', `https://api.ethplorer.io/getTopTokenHolders/${a}?apiKey=freekey&limit=20`, { ...quick, answers: [400] });
+    if (isDown(ep) || (!ep.ok && ep.status === 400 && !/"code"\s*:\s*150\b/.test(ep.detail ?? ''))) down.push('Ethplorer');
     source = 'Ethplorer';
-    holders = sound((ep.ok && Array.isArray(ep.data?.holders) ? ep.data.holders : []).filter((h: any) => h.address && h.rawBalance).map((h: any) => raw(h.address, h.rawBalance)));
+    holders = sound(ep.ok ? ep.data?.holders : null, (r) => [r.address, r.rawBalance], 10 ** decimals);
   }
+  const gpHolders = sound(gpRows, (r) => [r.address, r.balance], 1);
+  const notes: string[] = [];
   if (!holders) {
     source = 'GoPlus';
-    holders = sound(gpRows.map((h) => holder(h.address, Number(h.balance))));
+    holders = gpHolders;
+  } else if (gpHolders && gpHolders.length >= 10 && Math.abs(share(gpHolders) - share(holders)) > 5) {
+    // Same 5-point limit as the scan. The known failure is a list that lost its largest holder, so the higher reading is the one shown.
+    const other = source, [high, low] = [share(gpHolders), share(holders)];
+    if (high > low) { source = 'GoPlus'; holders = gpHolders; }
+    notes.push(`our sources disagree on the top 10: ${other} reads ${low.toFixed(1)}% and GoPlus ${high.toFixed(1)}%. This shows the higher one`);
   }
-  if (!holders) return { status: down.length ? 'unavailable' : 'not_listed', network, down };
+  if (!holders) return { status: rejected ? 'inconsistent' : down.length ? 'unavailable' : 'not_listed', network, down };
+  if (cbCount && gpCount && Math.abs(cbCount - gpCount) / Math.max(cbCount, gpCount) > 0.05) {
+    notes.push(`our sources count holders differently: Chainbase ${cbCount.toLocaleString('en-US')}, GoPlus ${gpCount.toLocaleString('en-US')}`);
+  }
 
   const tags = new Map(gpRows.map((h) => [String(h.address).toLowerCase(), h]));
+  // The symbol tells an exchange's own token (LEO at Bitfinex): there the exchange IS the issuer. Without it an exchange is not left out.
+  const symbol = (sy.ok ? decodeSymbol(sy.data) : null) ?? (typeof g?.token_symbol === 'string' && g.token_symbol ? g.token_symbol : null);
   for (const h of holders) {
-    if (nameKnownHolder(h, id, null, coingeckoId)) continue;
+    if (nameKnownHolder(h, id, symbol, coingeckoId)) continue;
     const t = tags.get(h.address);
     if (t?.tag) applyLabel(h, t.tag, 'goplus');
     else if (t?.is_locked === 1) h.label = 'locked';
     else if (t?.is_contract === 1) h.label = 'contract';
   }
-  const share = (hs: Holder[]) => round(hs.slice(0, 10).reduce((t, h) => t + h.pct, 0), 2);
-  const known = (h: Holder) => h.category_confidence === 'high' && NOT_ONE_HOLDER.includes(h.category);
+  const known = (h: Holder) => h.category_confidence === 'high' && NOT_ONE_HOLDER.includes(h.category) && (h.category !== 'cex' || symbol !== null);
   const outside = holders.filter((h) => !known(h));
   const burned = holders.filter((h) => known(h) && h.category === 'burn').reduce((t, h) => t + h.pct, 0);
   const top10 = share(holders);
@@ -105,6 +141,7 @@ export async function fetchHolderList(ctx: ScanContext, chainInput: string, addr
   return {
     status: 'ok',
     down,
+    notes,
     list: {
       network,
       source,
@@ -119,17 +156,24 @@ export async function fetchHolderList(ctx: ScanContext, chainInput: string, addr
 
 const names = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 
-/** What the visitor must be told about a source that did not answer; null when nothing is missing. */
+/** What the visitor must be told about the list: a source that did not answer, or sources that disagree. Null when there is nothing. */
 export function sourceNotice(answer: HolderAnswer): string | null {
-  if (answer.status !== 'ok' || !answer.down.length) return null;
-  return `Note: ${names(answer.down)} did not answer just now, so this comes from ${answer.list.source}${answer.list.totalHolders === null ? ' and the total number of holders is missing' : ''}.`;
+  if (answer.status !== 'ok') return null;
+  const { down, list } = answer, parts: string[] = [];
+  const lists = down.filter((d) => d !== 'GoPlus');
+  if (lists.length) parts.push(`${names(down)} did not answer just now, so this comes from ${list.source}${list.totalHolders === null ? ' and the total number of holders is missing' : ''}`);
+  else if (down.length) parts.push('GoPlus did not answer just now, so some contracts may be missing their label');
+  parts.push(...answer.notes);
+  return parts.length ? `Note: ${parts.join('. Also, ')}.` : null;
 }
 
 /** The answer in plain words, without the AI: used when it is unavailable, and always when there is no list to show. */
 export function holderText(symbol: string, answer: HolderAnswer): string {
   if (answer.status === 'unsupported_network') return `I can't read holders for ${symbol} on this network. I cover Ethereum, BNB Chain, Base, Arbitrum, Polygon, Optimism and Solana.`;
   if (answer.status === 'not_listed') return `None of our holder sources lists ${symbol} on ${answer.network}. The token may be too new or too small to be indexed.`;
-  if (answer.status === 'unavailable') return `I can't show the holders of ${symbol} right now: ${names(answer.down)} did not answer. This is a problem on our side, not a finding about the token. Please try again in a few minutes.`;
+  if (answer.status === 'no_supply') return `The contract of ${symbol} reports no supply on ${answer.network}, so there are no holder shares to show.`;
+  if (answer.status === 'inconsistent') return `I won't show holders for ${symbol}: the lists we got do not add up against its supply on ${answer.network}. This happens with a network's own coin and with tokens that keep balances in an unusual way.${answer.down.length ? ` ${names(answer.down)} did not answer, so it is worth asking again in a few minutes.` : ''}`;
+  if (answer.status !== 'ok') return `I can't show the holders of ${symbol} right now: ${names(answer.down)} did not answer. This is a problem on our side, not a finding about the token. Please try again in a few minutes.`;
   const l = answer.list;
   const rows = l.topHolders.slice(0, 5).map((h, i) => `${i + 1}. ${h.address.slice(0, 6)}...${h.address.slice(-4)}${h.label ? ` (${h.label})` : ''}: ${h.percentage.toFixed(2)}%`);
   const outside = l.top10OutsidePercentage !== undefined ? ` Leaving out known exchanges, pools, bridges, locks and burned tokens, the top 10 hold ${l.top10OutsidePercentage.toFixed(1)}%.` : '';
