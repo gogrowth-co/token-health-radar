@@ -493,7 +493,9 @@ Deno.test('unlocks: a finished schedule reported complete (nothing unscheduled) 
 Deno.test('unlocks: JUP case - no future events but ~50% of supply is unscheduled ("tbd") is UNKNOWN, not "none"', () => {
   const data = { metadata: { events: [{ timestamp: NOW_S - 211 * DAY, noOfTokens: [500], unlockType: 'cliff' }] }, supplyMetrics: { maxSupply: 7e9, tbdAmount: 3.54e9 }, ...series([[-300, 0], [-211, 500], [-210, 500]]) };
   const u = computeUnlocks(data, 'jup', ref, NOW);
-  for (const k of ['next_unlock_date', 'next_unlock_amount', 'unlock_30d_amount', 'unlock_90d_amount'] as const) assertEquals(u[k].status, 'unknown', k);
+  for (const k of ['next_unlock_date', 'next_unlock_amount'] as const) assertEquals(u[k].status, 'unknown', k);
+  // the windows are a minimum now (3.0): never an exact zero
+  for (const k of ['unlock_30d_amount', 'unlock_90d_amount'] as const) assertEquals([u[k].value, u[k].bound], [0, 'lower'], k);
   assertEquals(u.unscheduled_supply.value, 3.54e9);
 });
 
@@ -512,13 +514,13 @@ Deno.test('unlocks: future dated event is a fact; windows only when the schedule
   assertEquals(complete.unlock_30d_amount.value, 100);
   const partial = computeUnlocks({ metadata: { events: [{ timestamp: NOW_S + 10 * DAY, noOfTokens: [100], unlockType: 'cliff' }] }, supplyMetrics: { maxSupply: 1000, tbdAmount: 300 }, ...series([[-1, 0], [10, 100], [200, 100]]) }, 'x', ref, NOW);
   assertEquals(partial.next_unlock_amount.value, 100);
-  assertEquals(partial.unlock_30d_amount.status, 'unknown');
+  assertEquals([partial.unlock_30d_amount.value, partial.unlock_30d_amount.bound], [100, 'lower']); // the dated event counts, as a minimum
 });
 
 Deno.test('unlocks: a series that stops while still emitting is unknown even when tbd is 0 (AERO case)', () => {
   const drip = Array.from({ length: 40 }, (_, i) => [-(39 - i), i * 1000] as [number, number]);
   const u = computeUnlocks({ metadata: { events: [] }, supplyMetrics: { maxSupply: 1e6, tbdAmount: 0 }, ...series(drip) }, 'aero', ref, NOW);
-  assertEquals(u.unlock_90d_amount.status, 'unknown');
+  assertEquals(u.unlock_90d_amount.bound, 'lower');
   assertEquals(u.next_unlock_date.status, 'unknown');
 });
 
@@ -934,12 +936,12 @@ Deno.test('evm: two agreeing operators corroborate decimals and supply', async (
 });
 
 // ---- Codex round 2: finding 4 (completeness cannot fabricate zero exposure)
-Deno.test('unlocks: any unscheduled supply (even 0.4%) means "not complete", a truncated series is not complete, an empty component is not a schedule', () => {
+Deno.test('unlocks: more than 1% unscheduled means "not complete" (0.4% is accepted: WLD was rejected over 0.001%), a truncated series is not complete, an empty component is not a schedule', () => {
   const ev = { metadata: { events: [{ timestamp: NOW_S - 30 * DAY, noOfTokens: [996], unlockType: 'cliff' }] } };
   const tiny = computeUnlocks({ ...ev, supplyMetrics: { maxSupply: 1000, tbdAmount: 4 }, ...series([[-60, 0], [-30, 996], [-29, 996]]) }, 'x', ref, NOW);
-  assertEquals(tiny.next_unlock_date.status, 'unknown');
-  assertEquals(tiny.unlock_90d_amount.status, 'unknown');
-  assertEquals(tiny.unscheduled_supply.value, 4);
+  assertEquals([tiny.next_unlock_date.value, tiny.unlock_90d_amount.value, tiny.unlock_90d_amount.bound, tiny.unscheduled_supply.value], ['none_scheduled', 0, undefined, 4] as any);
+  const five = computeUnlocks({ ...ev, supplyMetrics: { maxSupply: 1000, tbdAmount: 50 }, ...series([[-60, 0], [-30, 950], [-29, 950]]) }, 'x', ref, NOW);
+  assertEquals([five.next_unlock_date.status, five.unlock_90d_amount.bound], ['unknown', 'lower']);
   const truncated = computeUnlocks({ ...ev, supplyMetrics: { maxSupply: 1000, tbdAmount: 0 }, ...series([[-60, 0], [-45, 100], [-30, 200]]) }, 'x', ref, NOW); // monthly unlocks stop early
   assertEquals(truncated.next_unlock_date.status, 'unknown');
   const emptyComponent = computeUnlocks({ ...ev, supplyMetrics: { maxSupply: 1000, tbdAmount: 0 }, documentedData: { data: [{ label: 'a', data: [] }] } }, 'x', ref, NOW);
@@ -1107,15 +1109,15 @@ Deno.test('address: an RPC failure or a non-mint account never confirms Solana i
   }
 });
 
-Deno.test('unlocks: coverage must be full (996 of 1000 is not complete); a bad series does not hide a valid dated event or the unscheduled supply', () => {
-  const nearly = computeUnlocks({ metadata: { events: [{ timestamp: NOW_S - 30 * DAY, noOfTokens: [996], unlockType: 'cliff' }] }, supplyMetrics: { maxSupply: 1000, tbdAmount: 0 }, ...series([[-60, 0], [-30, 996], [-29, 996]]) }, 'x', ref, NOW);
+Deno.test('unlocks: coverage must reach 99% (980 of 1000 is not complete); a bad series does not hide a valid dated event or the unscheduled supply', () => {
+  const nearly = computeUnlocks({ metadata: { events: [{ timestamp: NOW_S - 30 * DAY, noOfTokens: [980], unlockType: 'cliff' }] }, supplyMetrics: { maxSupply: 1000, tbdAmount: 0 }, ...series([[-60, 0], [-30, 980], [-29, 980]]) }, 'x', ref, NOW);
   assertEquals(nearly.next_unlock_date.status, 'unknown');
   const decreasing = computeUnlocks({ metadata: { events: [] }, supplyMetrics: { maxSupply: 1000, tbdAmount: 0 }, ...series([[-60, 500], [-30, 100], [-29, 1000]]) }, 'x', ref, NOW);
   assertEquals(decreasing.unlock_90d_amount.status, 'unknown');
   const badSeries = computeUnlocks({ metadata: { events: [{ timestamp: NOW_S + 10 * DAY, noOfTokens: [100], unlockType: 'cliff' }] }, supplyMetrics: { maxSupply: 1000, tbdAmount: 300 }, documentedData: { data: [{ label: 'a', data: [] }] } }, 'x', ref, NOW);
   assertEquals(badSeries.next_unlock_amount.value, 100);
   assertEquals(badSeries.unscheduled_supply.value, 300);
-  assertEquals(badSeries.unlock_30d_amount.status, 'unknown');
+  assertEquals([badSeries.unlock_30d_amount.value, badSeries.unlock_30d_amount.bound], [100, 'lower']);
 });
 
 Deno.test('labels: "Coinbase Ventures" and "Burn Capital" are not exchange/burn wallets', () => {
@@ -1610,7 +1612,10 @@ import { classifyToken } from './token-class.ts';
 import { cautiousSupply, fewWallets, WEIGHTS } from './scoring.ts';
 import { quoteReason } from './solana.ts';
 import { exchangeOf } from './exchange-wallets.ts';
-import { FAILED_ISSUERS } from './issuers.ts';
+import { FAILED_ISSUERS, failedIssuer, replacedBy } from './issuers.ts';
+import { classInputs } from './collect.ts';
+import { holderListGap } from './holders.ts';
+import { issuerExchangeOf } from './exchange-wallets.ts';
 import { collectTeam, githubOwner } from './team.ts';
 import { xPace, xPeoplePerDay } from './xposts.ts';
 import { UNLOCK_SLUGS } from './unlock-slugs.ts';
@@ -1649,7 +1654,9 @@ Deno.test('3.0 overall: a fatal finding sets a maximum instead of being averaged
   assertEquals(at({ 'chain.honeypot': ok(true, ref) }), [5, 'cannot_sell']);
   assertEquals(at({ 'market.coingecko_id': ok('ftx-token', ref) }), [20, 'issuer_failed']);
   assertEquals(at({ 'market.volume_24h_usd': ok(4, ref), 'liquidity.dex_volume_24h_usd': ok(4, ref), 'liquidity.live_liquidity_usd': ok(0, ref) }), [20, 'barely_trades']); // LIBRA
-  assertEquals(at({ 'liquidity.slippage_10k_pct': ok(34, ref) }), [35, 'costly_exit']); // MELANIA
+  const quiet = { 'market.volume_24h_usd': ok(400_000, ref), 'liquidity.dex_volume_24h_usd': ok(400_000, ref) };
+  assertEquals(at({ ...quiet, 'liquidity.slippage_10k_pct': ok(34, ref) }), [35, 'costly_exit']);
+  { const s = scoreRecord(good3({ 'liquidity.slippage_10k_pct': ok(34, ref) })); assertEquals([s.overall === s.average, s.limits], [true, [{ code: 'costly_exit_here', max: 100, text: 'Selling $10,000 on this network would lose about 34%' }]] as any); } // MAGIC: $1.8M a day elsewhere
   assertEquals(at({ 'market.price_change_30d_pct': ok(-82, ref) }), [40, 'crashed']); // WLFI
   assertEquals(at({}, [hold(60), ...many(12, 1)]), [40, 'few_wallets']);
   const s = scoreRecord(good3({ 'chain.honeypot': ok(true, ref), 'market.price_change_30d_pct': ok(-82, ref) }));
@@ -1658,7 +1665,7 @@ Deno.test('3.0 overall: a fatal finding sets a maximum instead of being averaged
 });
 
 Deno.test('3.0 overall: without security, tokenomics and liquidity there is no total, and the danger is still listed', () => {
-  const s = scoreRecord(good3({ 'liquidity.slippage_10k_pct': ok(60, ref), 'market.circulating_supply': unknown('not_listed') }));
+  const s = scoreRecord(good3({ 'liquidity.slippage_10k_pct': ok(60, ref), 'market.volume_24h_usd': ok(400_000, ref), 'liquidity.dex_volume_24h_usd': ok(400_000, ref), 'market.circulating_supply': unknown('not_listed') }));
   assertEquals([s.overall, s.average, s.limits!.map((l) => l.code)], [null, null, ['costly_exit']] as any);
   assert(s.overall_reason!.startsWith('not enough data: tokenomics'));
   const noSide = good3(); noSide.social = undefined; // community and development may be missing
@@ -1706,9 +1713,9 @@ Deno.test('3.0 control: locks and pools leave the tradable supply (LIBRA), contr
   const pol = control([hold(36, 'contract', 'medium'), hold(28, 'contract', 'medium'), ...many(12, 1)]);
   const rec = good3(); rec.control = pol; assertEquals(fewWallets(rec), null);
   const safe = control([hold(60, 'project_controlled', 'medium', 'multisig wallet (3 signatures needed)'), ...many(12, 1)]);
-  rec.control = safe; assert(fewWallets(rec)!.startsWith('One wallet holds 60%'));
-  rec.control = control([hold(60), ...many(12, 1)]); assert(fewWallets(rec)!.startsWith('One wallet we could not identify holds 60%'));
-  rec.control = control([hold(40), hold(35), ...many(12, 1)]); assert(fewWallets(rec)!.startsWith('Ten wallets, some we could not identify, hold 83%'));
+  rec.control = safe; assert(fewWallets(rec)!.text.startsWith('One wallet holds 60%'));
+  rec.control = control([hold(60), ...many(12, 1)]); assert(fewWallets(rec)!.text.startsWith('One wallet we could not identify holds 60%'));
+  rec.control = control([hold(40), hold(35), ...many(12, 1)]); assert(fewWallets(rec)!.text.startsWith('Ten wallets, some we could not identify, hold 83%'));
   const gno = control([hold(38, 'contract', 'medium'), hold(31, 'burn', 'high'), hold(14, 'contract', 'medium'), hold(4), hold(2), ...many(12, 0.3)]);
   assertEquals([gno.wallets_top10_tradable_pct.value, gno.wallet_top1_tradable_pct.value], [12.2, 5.8]); // same base as the sentence shown: supply that can trade
   assertEquals(control(many(5, 1)).top10_tradable_pct.status, 'unknown'); // too short a list understates
@@ -1727,7 +1734,8 @@ Deno.test('3.0 liquidity: no sell quote for an unlisted token still counts again
   const both = (reason: any) => ({ 'liquidity.slippage_10k_pct': unknown(reason), 'liquidity.slippage_100k_pct': unknown(reason) });
   assertEquals(liq(both('missing_input')).score, 50);
   assertEquals(liq(both('provider_failed')).score, 100);
-  assertEquals([liq({ 'liquidity.slippage_10k_pct': ok(20, ref) }).score, liq({ 'liquidity.slippage_10k_pct': ok(19.9, ref) }).limit], [20, undefined]);
+  const quiet = { 'market.volume_24h_usd': ok(400_000, ref), 'liquidity.dex_volume_24h_usd': ok(400_000, ref) };
+  assertEquals([liq({ ...quiet, 'liquidity.slippage_10k_pct': ok(20, ref) }).score, liq({ ...quiet, 'liquidity.slippage_10k_pct': ok(19.9, ref) }).limit, liq({ 'liquidity.slippage_10k_pct': ok(20, ref) }).limit], [20, undefined, undefined]);
   assertEquals(liq({ 'liquidity.live_liquidity_usd': unknown('provider_failed') }).score, null);
 });
 
@@ -1850,4 +1858,68 @@ Deno.test('3.0 review fixes: a price fall is read, a disputed total is cautious,
   assert(xPace(Array.from({ length: 20 }, (_, i) => post(`u${i}`, 0.5)), NOW)!.perDay > 100); // a full page in half an hour is a crowd
   const rec = good3(); rec.control = buildControl(ok([{ ...hold(60), unchecked: true }, ...many(12, 1)], ref) as any);
   assertEquals([fewWallets(rec), rec.control.top10_tradable_pct.reason], [null, 'provider_failed']);
+});
+
+// ---- After the triple check (tokenomist + code review, 2026-12-27)
+const safe = (pct: number, amount = pct) => ({ ...hold(pct, 'project_controlled', 'medium', 'multisig wallet (3 signatures needed)'), amount });
+const lim = (rec: any) => scoreRecord(rec).limits!.map((l) => [l.code, l.max]);
+
+Deno.test('3.0 copies: under 10% of the supply on the scanned contract is a label, not a score (ICP on Ethereum); 10 to 50% is scored with a note', () => {
+  const cls = (share: number | null, replaced: string | null = null) => classifyToken(ok(['Smart Contract Platform'], ref), ok(5, ref), 'Internet Computer', { networkShare: share, replacedBy: replaced });
+  assertEquals([cls(0.0016).class, cls(0.0016).label, cls(0.3).class, cls(null).note, cls(0.9).note], ['copy', 'Copy on this network', 'ordinary', '', '']);
+  assert(cls(0.0016).note.startsWith("Only 0.16% of this token's supply is on this network") && cls(0.3).note.startsWith('About 30%'));
+  assertEquals([cls(0.9, 'SKY').class, replacedBy('maker'), replacedBy('aave')], ['replaced', 'SKY', null]);
+  const rec = good3({ 'market.volume_24h_usd': ok(900, ref), 'liquidity.dex_volume_24h_usd': ok(900, ref) }); rec.token_class = cls(0.0016);
+  const s = scoreRecord(rec);
+  assertEquals([s.overall, s.dimensions.security.score, s.limits!.map((l) => l.code)], [null, null, ['barely_trades']]); // the danger is still told
+  // every source must agree: the SMALLEST reported total decides, and burned supply is not subtracted (STG burned 94% on its own contract)
+  const two = fakeRecord({ 'chain.total_supply_onchain': ok(1.5e8, ref), 'market.total_supply_market': { status: 'disputed', value: null, reason: 'sources_disagree', sources: [src('coingecko', 1e9), src('coinmarketcap', 20e9)] } as any });
+  assertEquals([classInputs(two).networkShare, classInputs(two).realTotal], [0.15, 20e9]);
+});
+
+Deno.test('3.0 unlocks: an incomplete schedule gives a minimum that can only cost points; 25% of circulating in 90 days holds the total at 40 (ONDO)', () => {
+  const tok = (over: Record<string, any>) => scoreRecord(good3({ 'market.circulating_supply': ok(5e8, [src('coingecko', 5e8), src('coinmarketcap', 5e8)], two3), ...over }));
+  const exact = tok({ 'unlocks.unlock_90d_amount': ok(1.75e8, ref) });
+  assertEquals([exact.limits, exact.overall, exact.dimensions.tokenomics.inputs_used.unlock_90d_pct_of_circ], [[{ code: 'big_unlock', max: 40, text: '35% of the circulating supply unlocks within 90 days' }], 40, { value: 35, points: 0, max: 25 }] as any);
+  const least = tok({ 'unlocks.unlock_90d_amount': ok(1.75e8, ref, { bound: 'lower' }) });
+  assertEquals([least.limits![0].text, least.dimensions.tokenomics.inputs_used.unlock_90d_min_pct_of_circ, least.dimensions.tokenomics.partial?.unlock_90d_min_pct_of_circ.why], ['At least 35% of the circulating supply unlocks within 90 days', { value: 35, points: 0, max: 25 }, 'the unlock schedule is incomplete'] as any);
+  const nothingSeen = tok({ 'unlocks.unlock_90d_amount': ok(0, ref, { bound: 'lower' }) }).dimensions.tokenomics;
+  assertEquals([nothingSeen.inputs_used.unlock_90d_min_pct_of_circ.points, tok({ 'unlocks.unlock_90d_amount': ok(1.2e8, ref) }).limits], [6, []] as any); // never more than a missing schedule; 24% is under the line
+});
+
+Deno.test('3.0 wallets: a treasury in multisigs that fits inside the non-circulating supply is held at 60, anything else at 40; exchanges stay in the base', () => {
+  const half = { 'market.circulating_supply': ok(3e8, [src('coingecko', 3e8), src('coinmarketcap', 3e8)], two3) }; // 70% of 1e9 does not circulate
+  assertEquals(lim(good3(half, [safe(60, 6e8), ...many(12, 1)])), [['few_wallets', 60]]);
+  assertEquals(scoreRecord(good3(half, [safe(60, 6e8), ...many(12, 1)])).dimensions.tokenomics.limit?.max, 40);
+  assertEquals(lim(good3(half, [safe(60, 9e8), ...many(12, 1)])), [['few_wallets', 40]]); // more than what does not circulate
+  assertEquals(lim(good3({}, [safe(60, 6e8), ...many(12, 1)])), [['few_wallets', 40]]); // everything circulates: these tokens can be sold today
+  assertEquals(lim(good3(half, [hold(60), ...many(12, 1)])), [['few_wallets', 40]]); // one key, nobody named
+  assertEquals(lim(good3(half, [safe(30, 3e8), safe(25, 2.5e8), hold(10), hold(8), ...many(12, 1)])), [['few_wallets', 60]]); // ten wallets, mostly treasury
+  const disputed = { 'market.circulating_supply': { status: 'disputed', value: null, reason: 'sources_disagree', sources: [src('coingecko', 9e8), src('coinmarketcap', 3e8)] } as any };
+  assertEquals(lim(good3(disputed, [safe(60, 6e8), ...many(12, 1)])), [['few_wallets', 40]]); // SNX: one source counts the Safe as circulating
+  const withCex = control([hold(30, 'cex', 'high'), hold(40), ...many(12, 1)]);
+  assertEquals([withCex.wallet_top1_tradable_pct.value, withCex.excluded_pct.value], [40, 0]); // was 57% of "what can trade" when exchanges left the base
+  const rec = good3({}, [{ ...hold(98, 'project_controlled', 'high', 'bitfinex, the exchange that issued this token'), label_source: 'issuer_exchange' }, ...many(12, 0.1)]);
+  assertEquals(fewWallets(rec)!.text, 'The exchange that issued it holds 98% of the supply on this network');
+  assert(issuerExchangeOf('0x1d48963dd8fada6ab5c2c7b92eba81ecc5030270', 'LINK') === null);
+  // GT: one wallet holds more tokens than exist: retired, out of the base
+  const gt = buildControl(ok([{ ...hold(64), amount: 192e6 }, { ...hold(20), amount: 60e6 }, ...many(12, 1)], ref) as any, 117e6);
+  assertEquals([gt.excluded_pct.value, gt.wallet_top1_tradable_pct.value], [64, 55.6]);
+});
+
+Deno.test('3.0 dead tokens and broken lists: volume alone decides "barely trades"; ten holders with 4% from one source is not a reading (MAGIC)', () => {
+  assertEquals(lim(good3({ 'market.volume_24h_usd': ok(374, ref), 'liquidity.dex_volume_24h_usd': ok(374, ref), 'liquidity.live_liquidity_usd': ok(59_000, ref) })), [['barely_trades', 20]]); // Salt
+  const one = { 'chain.top10_pct': ok(4, ref) };
+  const magic = scoreRecord(good3(one, many(20, 0.4)));
+  assertEquals([magic.dimensions.tokenomics.score, magic.dimensions.tokenomics.reason, magic.overall], [null, 'holder list incomplete', null]);
+  assertEquals(scoreRecord(good3({}, many(20, 0.4))).dimensions.tokenomics.score, 100); // two sources agree: it really is that widely held
+  // 100 listed holders with 4% between them and 5,685 holders in all: the other 5,585 would hold 0.017% each, three times the smallest listed
+  assert(holderListGap(Array.from({ length: 100 }, (_, i) => ({ pct: i < 10 ? 0.17 : 0.006 })), 5685)!.includes('incomplete'));
+  assertEquals([holderListGap(Array.from({ length: 100 }, (_, i) => ({ pct: i < 10 ? 2.4 : 0.3 })), 400_000), holderListGap(many(20, 1), null)], [null, null]); // PEPE-like: fine
+});
+
+Deno.test('3.0 labels: a dollar coin worth cents with no currency named is not a stablecoin (Basis Cash); a yen coin is; Terra copies carry the finding', () => {
+  const c = (cats: string[], name: string, price: number) => classifyToken(ok(cats, ref), ok(price, ref), name).class;
+  assertEquals([c(['Stablecoins', 'Algorithmic Stablecoin'], 'Basis Cash', 0.0008), c(['Stablecoins', 'JPY Stablecoin'], 'GYEN', 0.0065), c(['Stablecoins'], 'Some Dollar', 1)], ['ordinary', 'stablecoin', 'stablecoin']);
+  assert(failedIssuer('luna-wormhole', '0x1', '0x0') && failedIssuer('wrapped-terra', '0x1', '0x0'));
 });

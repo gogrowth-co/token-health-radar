@@ -19,7 +19,7 @@ const CAPABILITIES = { tools: {} };
 // What each number means (scoring 3.0, docs/scoring-3.md). An agent that reads only "security: 100" must not take it for "good token".
 const MEANING =
   "The overall score (0-100) measures whether a token can be traded and who holds it, not whether the project is worth anything. It is a weighted average (security 25%, tokenomics 30%, liquidity 30%, community 7.5%, development 7.5%) held down by `limits`: dangers such as 'It barely trades' or 'Selling $10,000 would lose about 62%', each with the maximum it allows. `average` is the number before limits. " +
-  "security: the contract code only (can it be sold, changed, paused, taxed). tokenomics: who holds the supply that can trade, how much circulates, unlocks in 90 days. liquidity: what selling $10,000 and $100,000 costs, volume, pools that trade. community: people posting, holding, buying, online. development: people writing public code in 90 days. " +
+  "security: the contract code only (can it be sold, changed, paused, taxed). tokenomics: who holds the supply on this network, how much circulates, unlocks in 90 days. liquidity: what selling $10,000 and $100,000 costs, volume, pools that trade. community: people posting, holding, buying, online. development: people writing public code in 90 days. " +
   "overall_score is null when security, tokenomics or liquidity could not be scored (read `limits` anyway) and for stablecoins, wrapped, bridged and staked tokens (`token_class`). `partial` names what was missing.";
 
 const TOOLS = [

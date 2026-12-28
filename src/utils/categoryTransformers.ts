@@ -1052,7 +1052,7 @@ export const transformDevelopmentData = (data: DevelopmentData | null): Category
 const V3_ICON: Record<string, LucideIcon> = {
   honeypot: AlertCircle, mint_authority_active: Lock, upgradeable_proxy: FileCode, max_tax_pct: DollarSign, transfer_tax_pct: DollarSign, tax_modifiable: DollarSign,
   pausable: Activity, freeze_authority_active: Activity, blacklist: AlertOctagon, source_verified: Code,
-  top10_tradable_pct: Users, circulating_ratio: Coins, unlock_90d_pct_of_circ: TrendingUp,
+  top10_tradable_pct: Users, circulating_ratio: Coins, unlock_90d_pct_of_circ: TrendingUp, unlock_90d_min_pct_of_circ: TrendingUp,
   slippage_10k_pct: DollarSign, slippage_100k_pct: DollarSign, volume_24h_usd: BarChart3, live_liquidity_usd: Activity,
   people_90d: Users, weeks_active_13: Activity, commits_90d: GitCommit,
   x_people_per_day: MessageCircle, holder_count: Users, buyers_24h: TrendingUp, online_now: Hash,

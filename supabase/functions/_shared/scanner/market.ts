@@ -192,6 +192,10 @@ export function datasetMatches(data: any, coingeckoId: string | null, chainId: s
 }
 
 /** Candidate dataset slugs. Safe to be generous: every candidate must pass datasetMatches(). */
+/** A schedule with this share of supply unscheduled still counts as complete. Zero tolerance threw away WLD's over 112,730 tokens of 10
+ *  billion, and TRUMP's and JTO's at 99.98% complete (tokenomist review, 2026-12-27). */
+const UNSCHEDULED_OK = 0.01;
+
 export function unlockSlugCandidates(coingeckoId: string | null, name: string | null): string[] {
   const slug = (x: string) => x.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const out: string[] = [];
@@ -313,17 +317,24 @@ export function computeUnlocks(data: any, slug: string, ref: SourceRef, now: Dat
     ? 'the dataset has no valid cumulative series (empty, unordered, negative or decreasing)'
     : tbd === null || tbdShare === null
     ? 'the dataset does not report how much supply is unscheduled, so a finished schedule cannot be confirmed'
-    : tbd >= 1
+    : tbdShare > UNSCHEDULED_OK
     ? `${(tbdShare * 100).toFixed(2)}% of supply (${Math.round(tbd).toLocaleString('en-US')} tokens) is unscheduled ("tbd") in the dataset`
-    : maxSupply === null || cumEnd < maxSupply - Math.max(1, maxSupply * 1e-9)
+    : maxSupply === null || cumEnd + tbd < maxSupply * (1 - UNSCHEDULED_OK)
     ? `the schedule accounts for only ${coverage === null ? 'an unknown share' : (coverage * 100).toFixed(2) + '%'} of the dataset's max supply, so it looks truncated`
     : stillEmitting
     ? `dataset schedule ends ${iso(seriesEnd)} while tokens were still unlocking (${increaseDays} increase days in its final 30 days); later emissions are not scheduled and are not measured`
     : null;
   const complete = incompleteWhy === null;
 
+  // Dated events inside a window are facts even when the schedule as a whole is incomplete (ONDO: 1.7 billion on 2027-01-17 sat in the
+  // record while the page said "schedule not found").
+  const dated = (d: number) => cliffs.filter((e) => e.timestamp > nowS && e.timestamp <= nowS + d * 86400).reduce((a, e) => a + (e.noOfTokens ?? []).reduce((x, y) => x + (Number.isFinite(y) && y > 0 ? y : 0), 0), 0);
   const window = (d: number): Field<number> => {
-    if (!complete) return unknown('no_data', `not measured: schedule incomplete (${incompleteWhy}); scheduled amounts alone would understate what can unlock`, [ref], { unit: 'tokens' });
+    if (!complete) {
+      const least = Math.max(seriesValid ? Math.max(0, cumAt(nowS + d * 86400) - cumAt(nowS)) : 0, dated(d));
+      if (!seriesValid && least <= 0) return unknown('no_data', `not measured: schedule incomplete (${incompleteWhy}); scheduled amounts alone would understate what can unlock`, [ref], { unit: 'tokens' });
+      return ok(least, ref, { unit: 'tokens', confidence: 'low', bound: 'lower', detail: `at least this much: the schedule is incomplete (${incompleteWhy})` });
+    }
     const coveredNote = seriesEnd < nowS + d * 86400 ? `dataset schedule ends ${iso(seriesEnd)} with no further scheduled unlocks` : undefined;
     const amount = Math.max(0, cumAt(nowS + d * 86400) - cumAt(nowS));
     // The completeness check only looks 90 days out. A schedule that is emitting now and ends inside a longer

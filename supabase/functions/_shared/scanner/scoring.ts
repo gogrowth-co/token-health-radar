@@ -156,27 +156,54 @@ function tokenomics(rec: ScanRecord): DimensionScore {
     if (new Set(readings).size > 1) s.note('circulating_ratio', 'supply sources disagree; the figure that scores lower was used');
     else if (supply.single) s.note('circulating_ratio', 'only one source reports the circulating supply');
   } else s.skip('circulating_ratio', why(rec.market.circulating_supply));
-  if (held === null) return s.none('no holder list to read');
+  if (held === null) return s.none(rec.chain.top_holders?.reason === 'failed_plausibility' && /incomplete/.test(rec.chain.top_holders.detail ?? '') ? 'holder list incomplete' : 'no holder list to read');
+  // MAGIC: the only source left out a bridge with 92% and the ten largest read 1.7%. No real token is this widely held on one reading.
+  if (held < 10 && rec.chain.top10_pct?.corroborated !== true) return s.none('holder list incomplete');
   if (!supply) return s.none('no source reports the circulating supply');
 
-  const u = rec.derived.unlock_90d_pct_of_circ;
-  const amount = val(rec.unlocks.unlock_90d_amount);
-  const pct = amount !== null ? Math.round((10000 * amount) / supply.low) / 100 : val(u);
+  const un = unlock90(rec, supply.low);
   const cap = Math.max(val(rec.market.max_supply) ?? 0, supply.low / supply.ratio);
-  if (pct !== null) s.add('unlock_90d_pct_of_circ', pct, under(pct, [[0.001, 25], [2, 20], [5, 12], [10, 6]], 0), 25);
+  if (un && !un.least) s.add('unlock_90d_pct_of_circ', un.pct, unlockBand(un.pct), 25);
   else if (supply.low >= cap * 0.95) s.add('unlock_90d_pct_of_circ', 0, 25, 25); // nearly everything circulates: little is left to unlock
+  // An incomplete schedule gives a minimum: it can cost points, never earn more than a missing one.
+  else if (un) { s.add('unlock_90d_min_pct_of_circ', un.pct, Math.min(NO_SCHEDULE, unlockBand(un.pct)), 25); s.note('unlock_90d_min_pct_of_circ', 'the unlock schedule is incomplete'); }
   else if (/^(provider_failed|timeout|rate_limited|circuit_open)/.test(why(rec.unlocks.emissions_source))) s.skip('unlock_90d_pct_of_circ', why(rec.unlocks.emissions_source));
   else { s.add('unlock_90d_pct_of_circ', null, NO_SCHEDULE, 25); s.note('unlock_90d_pct_of_circ', 'unlock schedule not found'); }
   const c = fewWallets(rec);
-  return s.done(c ? { code: 'few_wallets', max: 20, text: c } : undefined);
+  return s.done(c ? { code: 'few_wallets', max: c.dimMax, text: c.text } : undefined);
+}
+const unlockBand = (pct: number) => under(pct, [[0.001, 25], [2, 20], [5, 12], [10, 6]], 0);
+/** Tokens unlocking in 90 days as a share of circulating supply; `least` when the schedule is incomplete and the figure is a minimum. */
+export function unlock90(rec: ScanRecord, circulating: number): { pct: number; least: boolean } | null {
+  const f = rec.unlocks.unlock_90d_amount, amount = val(f);
+  if (amount !== null) return { pct: Math.round((10000 * amount) / circulating) / 100, least: f.bound === 'lower' };
+  const u = val(rec.derived.unlock_90d_pct_of_circ);
+  return u === null ? null : { pct: u, least: rec.derived.unlock_90d_pct_of_circ.bound === 'lower' };
 }
 /** A few ordinary wallets control the float. Contracts never count here: POL's biggest holders are staking and bridge contracts. */
-export function fewWallets(rec: ScanRecord): string | null {
-  const one = val(rec.control?.wallet_top1_tradable_pct), ten = val(rec.control?.wallets_top10_tradable_pct);
+export function fewWallets(rec: ScanRecord): { text: string; max: number; dimMax: number } | null {
+  const k = rec.control;
+  const one = val(k?.wallet_top1_tradable_pct), ten = val(k?.wallets_top10_tradable_pct);
+  const single = one !== null && one >= 50;
+  if (!single && !(ten !== null && ten >= 70)) return null;
+  // A treasury in multisig wallets whose tokens are not in circulation yet is not a lone whale: held at 60, not 40 (Gabriel 2026-12-27).
+  // Both must hold: most of the counted share is in multisigs, and those tokens fit inside what the market sources call not circulating
+  // (the HIGHEST circulating figure, so a disputed supply never helps). The day they are released the unlock limit takes over.
+  const ms = k?.multisig, c = rec.market.circulating_supply, t = rec.market.total_supply_market;
+  const circ = usable(c) ? [c.value as number] : positives(c), total = usable(t) ? [t.value as number] : positives(t);
+  const idle = circ.length && total.length ? Math.max(...total) - Math.max(...circ) : null;
+  const msPct = single ? (ms?.top1 ? (one as number) : 0) : ms?.top10_pct ?? 0, msAmount = single ? ms?.amount_top1 ?? 0 : ms?.amount_top10 ?? 0;
+  if (msAmount > 0 && idle !== null && msAmount <= idle * 1.05 && msPct >= (single ? (one as number) : (ten as number)) / 2)
+    return { text: `Shared-control (multisig) wallets hold ${Math.round(msPct)}% of the supply on this network. These tokens are not in circulation yet`, max: 60, dimMax: 40 };
+  const text = fewText(rec, one, ten);
+  return text ? { text, max: 40, dimMax: 20 } : null;
+}
+function fewText(rec: ScanRecord, one: number | null, ten: number | null): string | null {
   // IQ (2026-12-27): the wallet with 61% was an exchange no public list names. Say what is not known instead of implying an insider.
   const who = rec.control?.unidentified;
-  if (one !== null && one >= 50) return `One wallet${who?.top1 ? ' we could not identify' : ''} holds ${Math.round(one)}% of the supply that can trade`;
-  if (ten !== null && ten >= 70) return `Ten wallets${who?.top10 ? ', some we could not identify,' : ''} hold ${Math.round(ten)}% of the supply that can trade`;
+  if (one !== null && one >= 50 && rec.control?.issuer_exchange) return `The exchange that issued it holds ${Math.round(one)}% of the supply on this network`;
+  if (one !== null && one >= 50) return `One wallet${who?.top1 ? ' we could not identify' : ''} holds ${Math.round(one)}% of the supply on this network`;
+  if (ten !== null && ten >= 70) return `Ten wallets${who?.top10 ? ', some we could not identify,' : ''} hold ${Math.round(ten)}% of the supply on this network`;
   return null;
 }
 
@@ -189,7 +216,10 @@ export function dayVolume(rec: ScanRecord): number | null {
   if (a === null && (TRANSIENT.test(why(rec.market.volume_24h_usd)) || rec.liquidity.dex_volume_24h_usd?.bound === 'lower')) return null;
   return a === null && b === null ? null : Math.max(a ?? 0, b ?? 0);
 }
-export const barelyTrades = (rec: ScanRecord): boolean => { const v = dayVolume(rec), l = val(rec.liquidity.live_liquidity_usd); return v !== null && l !== null && v < 10_000 && l < 10_000; };
+// Volume alone, when it is really known: a dead token with $11,000 left in a pool nobody trades escaped the two-part test (Salt, Mirror).
+export const barelyTrades = (rec: ScanRecord): boolean => { const v = dayVolume(rec); return v !== null && v < 10_000; };
+/** Trades over $1 million a day on all venues: a costly sale on this network's pools is shown, but it is not the token's exit. */
+const busyElsewhere = (rec: ScanRecord): boolean => (dayVolume(rec) ?? 0) >= 1_000_000;
 
 function liquidity(rec: ScanRecord): DimensionScore {
   const s = new Sheet();
@@ -205,7 +235,7 @@ function liquidity(rec: ScanRecord): DimensionScore {
   if (!s.used.live_liquidity_usd) return s.none('no pool data');
   if (barelyTrades(rec)) return s.done({ code: 'barely_trades', max: 10, text: 'It barely trades' });
   const cost = val(l.slippage_10k_pct);
-  if (cost !== null && cost >= 20) return s.done({ code: 'costly_exit', max: 20, text: `Selling $10,000 would lose about ${Math.round(cost)}%` });
+  if (cost !== null && cost >= 20 && !busyElsewhere(rec)) return s.done({ code: 'costly_exit', max: 20, text: `Selling $10,000 would lose about ${Math.round(cost)}%` });
   return s.done();
 }
 
@@ -250,9 +280,11 @@ export function overallLimits(rec: ScanRecord): Limit[] {
   if (failed) out.push({ code: 'issuer_failed', max: 20, text: failed.what });
   if (barelyTrades(rec)) out.push({ code: 'barely_trades', max: 20, text: 'It barely trades' });
   const cost = val(rec.liquidity.slippage_10k_pct);
-  if (cost !== null && cost >= 20) out.push({ code: 'costly_exit', max: 35, text: `Selling $10,000 would lose about ${Math.round(cost)}%` });
+  if (cost !== null && cost >= 20) out.push(busyElsewhere(rec) ? { code: 'costly_exit_here', max: 100, text: `Selling $10,000 on this network would lose about ${Math.round(cost)}%` } : { code: 'costly_exit', max: 35, text: `Selling $10,000 would lose about ${Math.round(cost)}%` });
   const few = fewWallets(rec);
-  if (few) out.push({ code: 'few_wallets', max: 40, text: few });
+  if (few) out.push({ code: 'few_wallets', max: few.max, text: few.text });
+  const supply = cautiousSupply(rec), un = supply ? unlock90(rec, supply.low) : null;
+  if (un && un.pct >= 25) out.push({ code: 'big_unlock', max: 40, text: `${un.least ? 'At least ' : ''}${Math.round(un.pct)}% of the circulating supply unlocks within 90 days` });
   const month = val(rec.market.price_change_30d_pct);
   if (month !== null && month <= -70) out.push({ code: 'crashed', max: 40, text: `The price fell ${Math.round(-month)}% in 30 days` });
   return out.sort((a, b) => a.max - b.max);

@@ -287,7 +287,7 @@ const STATIC_DEFS: Record<StaticKey, { title: string; description: string; h1: s
       <ul>
         <li><strong>Security</strong>: the contract code. Can it be sold, changed, paused or taxed, and can more tokens be created</li>
         <li><strong>Liquidity</strong>: what selling costs, 24h volume, and the pools that trade</li>
-        <li><strong>Tokenomics</strong>: who holds the supply that can trade, how much circulates, and unlocks in 90 days</li>
+        <li><strong>Tokenomics</strong>: who holds the supply on this network, how much circulates, and unlocks in 90 days</li>
         <li><strong>Community</strong>: people posting about it, holders, buyers, people online</li>
         <li><strong>Development</strong>: people writing code, weeks with work, commits in 90 days</li>
       </ul>

@@ -42,15 +42,21 @@ for POL, whose code anyone can read; there it costs its 10 points and no more).
 
 | Check | Points | Bands |
 |---|---|---|
-| Ten largest holders, share of the supply that can trade | 40 | under 20%: 40; 35: 32; 50: 22; 70: 12; 90: 4; above: 0 |
+| Ten largest holders, share of the supply on this network | 40 | under 20%: 40; 35: 32; 50: 22; 70: 12; 90: 4; above: 0 |
 | Circulating share of total supply | 35 | under 20%: 0; 30: 6; 50: 12; 70: 18; 90: 24; above: 35 |
-| Tokens unlocking in 90 days, share of circulating | 25 | none: 25; under 2%: 20; 5: 12; 10: 6; above: 0; no schedule found: 6 |
+| Tokens unlocking in 90 days, share of circulating | 25 | none: 25; under 2%: 20; 5: 12; 10: 6; above: 0; no schedule found: 6; incomplete schedule: the lower of 6 and the band of the minimum |
 
-- Tradable supply leaves out burn addresses, known pools, known locks, bridges and wallets exchanges publish. Contracts we cannot name stay in.
+- The supply on this network leaves out burn addresses, known pools, known locks (voting locks checked by hand included) and bridges.
+  Contracts we cannot name stay in. Exchange balances stay in too (customers' tokens are the easiest to sell), but an exchange is never
+  one of the "few wallets". A holder with more tokens than exist (GT's old contract) holds retired tokens and leaves the supply.
+- Ten largest holders under 10% from a single source is a broken list (MAGIC): no score.
+- A schedule with up to 1% of supply unscheduled counts as complete. A less complete one gives a minimum, shown as "At least X%".
 - When the supply sources disagree, the figure that scores lower is used and the score is `partial`, unless both land in the same band.
 - No supply figure, or no holder list: no score.
-- Limit 20: ten ordinary wallets hold 70% or more, or one holds 50% or more, of the supply that can trade. A Safe multisig counts as a
+- Limit 20: ten ordinary wallets hold 70% or more, or one holds 50% or more, of the supply on this network. A Safe multisig counts as a
   wallet. Other contracts never count: POL's two largest holders are contracts with 64%.
+- Treasury (Gabriel 2026-12-27): the limit is 40 here and 60 on the overall when most of that share sits in multisig wallets AND those
+  tokens fit inside the supply that does not circulate (total minus the highest circulating figure). Released tokens meet the unlock limit.
 
 ## Liquidity: can you sell, and what does it cost
 
@@ -61,7 +67,9 @@ for POL, whose code anyone can read; there it costs its 10 points and no more).
 | Volume in 24 hours, exchanges included | 25 | under $10K: 0; 100K: 4; 1M: 10; 10M: 18; above: 25 |
 | Pools that trade (0.1% of their size a day or more) | 25 | under $10K: 0; 50K: 4; 250K: 9; 1M: 15; 10M: 20; above: 25 |
 
-Limits: 20 when selling $10,000 loses 20% or more; 10 when it barely trades (volume and live pools both under $10K). Locked liquidity is a
+Limits: 20 when selling $10,000 loses 20% or more, unless the token trades $1 million a day or more on all venues (then the loss is shown
+for this network and caps nothing: MAGIC); 10 when it barely trades (known volume under $10K a day; pools are not asked, a dead token can
+leave $11K in one). Locked liquidity is a
 fact on the page, not points: 57 of 59 tokens got 0, and SQUID, a rug, passed it with 90%.
 
 ## Development: a team at work
@@ -98,10 +106,19 @@ data", and the dangers we did find are still listed.
 | Its issuer failed (issuers.ts: court, regulator or bankruptcy records only) | 20 |
 | It barely trades | 20 |
 | Selling $10,000 loses 20% or more | 35 |
-| A few ordinary wallets control it | 40 |
+| A few ordinary wallets control it | 40 (60 for a treasury in multisigs, see Tokenomics) |
+| 25% or more of the circulating supply unlocks within 90 days | 40 |
 | The price fell 70% or more in 30 days | 40 |
 
 Distance from the all-time high is not used: CRV, GRT and ICP are 96% or more below theirs, so it does not tell a bad token from a good one.
+
+## Tokens that get a label and no scores
+
+Stablecoins, yield-bearing dollars, wrapped, bridged and staked tokens (CoinGecko categories, checked against the name), plus:
+- **Copy on this network**: the scanned contract holds under 10% of the token's total supply by every supply source (ICP, OKB, BNB on
+  Ethereum). Between 10% and 50% the token is scored, with the note that the scores read this network only.
+- **Replaced token**: its project replaced it with another (issuers.ts `REPLACED`: MKR, STG, AI16Z).
+"Cannot be sold", "issuer failed" and "barely trades" are still listed for a labelled token.
 
 ## What the score is not
 

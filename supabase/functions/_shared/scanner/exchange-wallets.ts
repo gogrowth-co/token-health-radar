@@ -818,6 +818,26 @@ const LISTS: Record<string, { own: string[]; wallets: string }> = {
 };
 const BY_ADDRESS = new Map<string, { exchange: string; own: string[] }>();
 for (const [exchange, l] of Object.entries(LISTS)) for (const a of l.wallets.split(/\s+/)) if (a) BY_ADDRESS.set(a, { exchange, own: l.own });
+// Checked by hand on 2026-12-27: the public name tag on etherscan.io/address/<address>, quoted after each one. These wallets sat in the
+// top 20 holders of 11 to 44 of the 170 tokens we tested, on no published list. No licensed list (Dune) and no private label was used.
+const HAND: Array<[string, string, string[]]> = [
+  ['0xa9d1e08c7793af67e9d92fe308d5697fb81d3e43', 'coinbase', []], // "Coinbase 10"
+  ['0xd2dd7b597fd2435b6db61ddf48544fd931e6869f', 'kraken', []], // "Kraken 246"
+  ['0x7dafba1d69f6c01ae7567ffd7b046ca03b706f83', 'kraken', []], // "Kraken 245"
+  ['0x76ec5a0d3632b2133d9f1980903305b62678fbd3', 'btcturk', []], // "BtcTurk 13"
+  ['0xc80afd311c9626528de66d86814770361fe92416', 'paribu', []], // "Paribu 17"
+  ['0x77fb357f55bef5a70d30663955f8c9f35794df0e', 'etoro', []], // "eToro 4"
+  ['0xab782bc7d4a2b306825de5a7730034f8f63ee1bc', 'bitvavo', []], // "Bitvavo: Hot 3"
+  ['0xa023f08c70a23abc7edfc5b6b5e171d78dfc947e', 'crypto.com', ['CRO']], // "Crypto.com 22"
+  ['0x47ac0fb4f2d84898e4d9e7b4dab3c24507a6d503', 'binance', ['BNB']], // "Binance: Binance-Peg Tokens"
+];
+for (const [a, exchange, own] of HAND) if (!BY_ADDRESS.has(a)) BY_ADDRESS.set(a, { exchange, own });
+
+/** The exchange, when this wallet is on its list AND the token is that exchange's own: there the wallet may be the issuer's. */
+export function issuerExchangeOf(address: string, symbol: string | null): string | null {
+  const hit = BY_ADDRESS.get(address.toLowerCase());
+  return hit && symbol && hit.own.includes(symbol.toUpperCase()) ? hit.exchange : null;
+}
 
 export function exchangeOf(address: string, symbol: string | null): string | null {
   const hit = BY_ADDRESS.get(address.toLowerCase());

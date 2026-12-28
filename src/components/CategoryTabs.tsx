@@ -61,7 +61,7 @@ export default function CategoryTabs({
   // 3.x reads other things than 2.x, so each category explains itself with its own words.
   const v3Descriptions: Record<ScanCategory, string> = {
     [ScanCategory.Security]: SECURITY_LINE,
-    [ScanCategory.Tokenomics]: "Who holds the supply that can trade, how much of it circulates, and what unlocks in the next 90 days.",
+    [ScanCategory.Tokenomics]: "Who holds the supply on this network, how much of it circulates, and what unlocks in the next 90 days.",
     [ScanCategory.Liquidity]: "What it costs to sell, how much trades in a day, and how much sits in pools that trade.",
     [ScanCategory.Community]: "People, not member counts: who posts about it, holds it, buys it and is online.",
     [ScanCategory.Development]: "People at work on the project's public code in the last 90 days. Bots are left out."

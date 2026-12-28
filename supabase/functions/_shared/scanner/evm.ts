@@ -9,7 +9,7 @@ import { crossCheckBool, crossCheckNumber, type Field, lostReason, ok, type Sour
 import type { ScanContext } from './http.ts';
 import { applyLabel, buildConcentration, fetchNansenLabels, type Holder, round } from './holders.ts';
 import { quoteReason, sellImpact } from './solana.ts';
-import { exchangeOf } from './exchange-wallets.ts';
+import { exchangeOf, issuerExchangeOf } from './exchange-wallets.ts';
 import { sourcifyCapabilities } from './sourcify.ts';
 import type { ChainAdapter, ChainFacts } from './types.ts';
 
@@ -51,6 +51,11 @@ const SEL = {
 // MiniMe tokens (Aragon DAOs: LDO, ANT...) mint through generateTokens, callable only by controller(). Function + live controller is
 // direct on-chain proof the mint authority is active; a zero controller proves nobody can mint (2026-10-27: GoPlus read LDO as not mintable).
 const MINIME = { generateTokens: '827f32c0', controller: 'f77c4791' };
+// Voting locks, checked by hand on the explorer (never by the contract's own name: anybody can call a contract "vote-escrowed").
+const VOTE_LOCKS: Record<string, string> = {
+  '0x2105:0xebf418fe2512e7e6bd9b87a8f0f294acdc67e6b4': 'voting lock (Aerodrome veAERO)',
+  '0x1:0x5f3b5dfeb7b28cdbd7faba78963ee202a494e2a2': 'voting lock (Curve veCRV)',
+};
 const DEAD = new Set(['0x0000000000000000000000000000000000000000', '0x000000000000000000000000000000000000dead']);
 
 // Decode instruction boundaries so PUSH operands (constants, addresses, metadata) are not mistaken for opcodes.
@@ -349,7 +354,24 @@ export const evmAdapter: ChainAdapter = {
           h.label_source = 'onchain';
           continue;
         }
-        const ex = exchangeOf(h.address, market?.symbol && usable(market.symbol) ? String(market.symbol.value) : null);
+        const lock = VOTE_LOCKS[`${chainId}:${h.address}`];
+        if (lock) { // tokens locked by thousands of voters: not one holder (AERO scored 6 in Tokenomics for it)
+          h.category = 'lock_or_vesting';
+          h.category_confidence = 'high';
+          h.label = lock;
+          h.label_source = 'vote_lock_list';
+          continue;
+        }
+        const sym = market?.symbol && usable(market.symbol) ? String(market.symbol.value) : null;
+        const own = issuerExchangeOf(h.address, sym);
+        if (own) {
+          h.category = 'project_controlled';
+          h.category_confidence = 'high';
+          h.label = `${own}, the exchange that issued this token`;
+          h.label_source = 'issuer_exchange';
+          continue;
+        }
+        const ex = exchangeOf(h.address, sym);
         if (ex) {
           h.category = 'cex';
           h.category_confidence = 'high';

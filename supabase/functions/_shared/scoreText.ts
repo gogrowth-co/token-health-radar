@@ -35,7 +35,7 @@ export const SECURITY_LINE = "Checks the contract code. Who holds the token and 
 export const DEFILLAMA_LINE = "Unlock schedules and exchange wallets come partly from DefiLlama.";
 export const DIMENSION_TITLE: Record<string, string> = { security: "Security", tokenomics: "Tokenomics", liquidity: "Liquidity", community: "Community", development: "Development" };
 export const WEIGHT_LINES: Array<[string, string, string]> = [
-  ["Tokenomics", "30%", "who holds the supply that can trade, how much of it circulates, and what unlocks in the next 90 days"],
+  ["Tokenomics", "30%", "who holds the supply on this network, how much of it circulates, and what unlocks in the next 90 days"],
   ["Liquidity", "30%", "what selling $10,000 and $100,000 would cost, volume in 24 hours, and the pools that trade"],
   ["Security", "25%", "the contract code only: whether it can be sold, changed, paused or taxed, and whether more tokens can be created"],
   ["Community", "7.5%", "different people posting about it, wallets holding it, wallets buying it, and people online"],
@@ -75,12 +75,18 @@ export const INPUT_WORDS: Record<string, Words> = {
   transfer_hook: flag("Code runs on transfers", "No extra code runs on transfers.", "Extra code runs on every transfer."),
   transfer_tax_pct: { title: "Transfer tax", badge: (v) => pct(v), say: (v) => (v === 0 ? "No tax on transfers." : `The transfer tax is ${pct(v)}.`) },
 
-  top10_tradable_pct: { title: "Ten largest holders", badge: (v) => pct(v), say: (v) => `The ten largest holders have ${pct(v)} of the supply that can trade. Burned tokens, known pools, locks, bridges and exchange wallets are left out. Contracts we cannot name stay in.` },
+  top10_tradable_pct: { title: "Ten largest holders", badge: (v) => pct(v), say: (v) => `The ten largest holders have ${pct(v)} of the supply on this network. Burned tokens, known pools, locks and bridges are left out of the supply. Contracts we cannot name stay in.` },
   circulating_ratio: { title: "Circulating supply", badge: (v) => pct(v * 100), say: (v) => `${pct(v * 100)} of the total supply circulates.` },
   unlock_90d_pct_of_circ: {
     title: "Unlocks in 90 days",
     badge: (v) => (v === null || v === undefined ? "Not found" : pct(v)),
     say: (v) => (v === null || v === undefined ? "Unlock schedule not found." : v < 0.001 ? "Little or nothing unlocks in the next 90 days." : `Tokens equal to ${pct(v)} of the circulating supply unlock in the next 90 days.`),
+  },
+
+  unlock_90d_min_pct_of_circ: {
+    title: "Unlocks in 90 days",
+    badge: (v) => (v > 0 ? `At least ${pct(v)}` : "Incomplete"),
+    say: (v) => (v > 0 ? `At least ${pct(v)} of the circulating supply unlocks in the next 90 days. The published schedule is incomplete, so it may be more.` : "The published unlock schedule is incomplete, so we could not measure the next 90 days."),
   },
 
   slippage_10k_pct: { title: "Selling $10,000", badge: (v) => `${pct(v).replace("less than ", "Under ")} lost`, say: (v) => `Selling $10,000 would lose about ${pct(v)}.`.replace("about less than", "less than") },
@@ -132,7 +138,7 @@ export const missingText = (input: string, why: unknown): string => {
 export const partialNotes = (d: V3Dimension | undefined): string[] => Object.entries(d?.partial ?? {}).map(([k, p]) => missingText(k, p.why));
 
 const NOT_SCORED: Record<string, string> = {
-  "not read": "Not checked in this scan", "no usable inputs": "No data to score", "no holder list to read": "We could not read a holder list",
+  "not read": "Not checked in this scan", "no usable inputs": "No data to score", "no holder list to read": "We could not read a holder list", "holder list incomplete": "The holder list we could read is incomplete",
   "no source reports the circulating supply": "No source reports the circulating supply", "no pool data": "No pool data found", "GitHub could not be checked": "GitHub did not answer",
   "fewer than two contract checks answered": "Too few contract checks answered", "fewer than two community checks answered": "Too few community checks answered",
 };
@@ -142,8 +148,10 @@ export const noPublicCode = (d: V3Dimension | undefined): boolean => d?.reason =
 
 // ---- the overall
 // Our own openings only: a company name keeps its capital.
-const lower = (s: string) => s.replace(/^(It|Its|A|The|Selling|One|Ten) /, (m) => m.toLowerCase());
+const lower = (s: string) => s.replace(/^(It|Its|A|At|The|Selling|One|Ten|Shared-control) /, (m) => m.toLowerCase());
 export const isLabelled = (s: V3Score): boolean => !!s.token_class && s.token_class.class !== "ordinary";
+/** A scored token of which only part lives on the scanned network: "About 30% of this token's supply is on this network...". */
+export const networkNote = (s: V3Score): string | null => (!isLabelled(s) && s.token_class?.note ? s.token_class.note : null);
 
 export interface LimitSummary { held: boolean; headline: string; others: string[] }
 /** What holds the overall down, or was found although there is no overall. Null when nothing was. */
@@ -184,7 +192,7 @@ export function verdictText(s: V3Score): string {
   const found = limitLine(s);
   if (isLabelled(s)) return `Not scored. ${s.token_class!.label}: ${s.token_class!.note}${found ? ` High risk. ${found}` : ""}`;
   if (typeof s.overall !== "number") return `Not enough data. ${noOverallText(s)}${found ? ` High risk. ${found}` : ""}`;
-  const word = s.limits?.length || s.overall < 40 ? "High risk token" : s.overall >= 80 ? "Healthy token" : s.overall >= 60 ? "Moderate risk token" : "Elevated risk token";
+  const word = s.limits?.some((l) => l.max < 100) || s.overall < 40 ? "High risk token" : s.overall >= 80 ? "Healthy token" : s.overall >= 60 ? "Moderate risk token" : "Elevated risk token";
   const weakest = Object.entries(s.dimensions).filter(([, d]) => typeof d?.score === "number").sort(([, a], [, b]) => (a.score as number) - (b.score as number))[0];
-  return `${s.partial?.length ? "Partial score. " : ""}${word} (${s.overall}/100).${found ? ` ${found}` : ""}${weakest ? ` Weakest dimension: ${weakest[0]} at ${weakest[1].score}/100.` : ""}`;
+  return `${s.partial?.length ? "Partial score. " : ""}${word} (${s.overall}/100).${found ? ` ${found}` : ""}${weakest ? ` Weakest dimension: ${weakest[0]} at ${weakest[1].score}/100.` : ""}${networkNote(s) ? ` ${networkNote(s)}` : ""}`;
 }

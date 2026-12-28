@@ -1,6 +1,6 @@
 import { AlertTriangle, Info } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { SCOPE_LINE, isLabelled, limitSummary, noOverallText, type V3Score } from "../../supabase/functions/_shared/scoreText";
+import { SCOPE_LINE, isLabelled, limitSummary, networkNote, noOverallText, type V3Score } from "../../supabase/functions/_shared/scoreText";
 
 /**
  * What holds the overall score down, right under it (scoring 3.x). One message, three cases: a stablecoin or wrapped token gets its
@@ -34,10 +34,11 @@ export default function ScoreFindings({ scoring }: { scoring: V3Score }) {
             </div>
           )}
           {!noOverall && found?.held && <p>The five scores alone would average {scoring.average}. This finding sets the maximum.</p>}
+          {networkNote(scoring) && <p>{networkNote(scoring)}</p>}
           {!labelled && <p className="text-muted-foreground">{SCOPE_LINE}</p>}
         </AlertDescription>
       </Alert>
     );
   }
-  return <p className="text-center text-sm text-muted-foreground">{SCOPE_LINE}</p>;
+  return <p className="text-center text-sm text-muted-foreground">{networkNote(scoring) ? `${networkNote(scoring)} ` : ""}{SCOPE_LINE}</p>;
 }

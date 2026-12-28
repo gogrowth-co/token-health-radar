@@ -91,6 +91,7 @@ export function buildConcentration(opts: {
   }
   const sorted = [...holders].sort((a, b) => b.pct - a.pct);
   const sum = (n: number) => sorted.slice(0, n).reduce((a, h) => a + h.pct, 0);
+  const gap = holderListGap(sorted, usable(opts.holderCount) ? opts.holderCount.value : null);
   const topN = (n: number) => (sorted.length >= n ? ok(round(sum(n)), refs, { unit: 'pct', confidence: 'medium' }) : pctU('no_data', `source returned only ${sorted.length} holders`));
   // Only VERIFIED classifications may take a holder out of the external share: a curated Nansen label, an
   // on-chain fact (burn address, known program owner). Self-registered names (`team_cold.sol`), GoPlus tags and
@@ -116,7 +117,8 @@ export function buildConcentration(opts: {
       : pctU('no_data', !anyLabels ? 'no holder labels available' : external.length < 10 ? `only ${external.length} holders remain after excluding verified non-circulating ones; ten are needed and the source lists at most ${opts.maxListed}` : 'holder list too short'),
     noncirculating_labeled_pct: anyLabels ? ok(round(labeledNonCirc.reduce((a, h) => a + h.pct, 0)), labeledRefs, { unit: 'pct', confidence: 'medium', detail: 'verified (curated-label or on-chain) project/pool/exchange/lock/burn holders within the listed top holders' }) : pctU('no_data', 'no holder labels available'),
     gini_coefficient: gini,
-    top_holders: ok(sorted.slice(0, 20), labeledRefs, { confidence: 'medium' }),
+    // MAGIC: the provider's list left out a bridge with 92% of the contract. The list's own numbers give that away (holderListGap).
+    top_holders: gap ? unknown('failed_plausibility', gap, labeledRefs) : ok(sorted.slice(0, 20), labeledRefs, { confidence: 'medium' }),
   };
 }
 
@@ -166,3 +168,13 @@ export function emptyConcentration(reason: any, detail: string, refs: SourceRef[
 }
 
 export { usable };
+
+/** A list of the N largest holders is complete only if everybody else could fit under its smallest entry. When the supply the list does
+ *  not account for, spread over all remaining holders, still exceeds the smallest listed balance (twice, for rounding and for holder
+ *  counts that differ by source), a large holder is missing from the list. */
+export function holderListGap(holders: Array<{ pct: number }>, holderCount: number | null): string | null {
+  if (!holderCount || holders.length < 20 || holderCount <= holders.length) return null;
+  const listed = holders.reduce((a, h) => a + h.pct, 0), least = Math.min(...holders.map((h) => h.pct));
+  const each = (100 - listed) / (holderCount - holders.length);
+  return least > 0 && each > least * 2 ? `the holder list is incomplete: it accounts for ${listed.toFixed(1)}% of supply, and the other ${holderCount - holders.length} holders cannot hold the rest under its smallest entry (${least.toFixed(4)}%)` : null;
+}

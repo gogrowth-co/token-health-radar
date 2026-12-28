@@ -10,6 +10,7 @@ import { EVM_CHAINS, evmAdapter } from './evm.ts';
 import { settleCirculating } from './supply.ts';
 import { buildControl } from './control.ts';
 import { classifyToken } from './token-class.ts';
+import { replacedBy } from './issuers.ts';
 import type { ChainAdapter, DataQuality, LiquidityFacts, ScanRecord } from './types.ts';
 
 // Required for a trustworthy scan (drives scoring; see scoring.ts).
@@ -111,10 +112,25 @@ export async function collectToken(
   const flags = runPlausibility(rec, opts.previous);
   rec.unlocks = inferNoUnlocks(rec);
   rec.derived = derive(rec);
-  rec.control = buildControl(rec.chain.top_holders); // after plausibility, so a rejected holder list never reaches it
-  rec.token_class = classifyToken(rec.market.categories, rec.market.price_usd, usable(rec.market.name) ? rec.market.name.value : null);
+  const classed = classInputs(rec);
+  rec.control = buildControl(rec.chain.top_holders, classed.realTotal); // after plausibility, so a rejected holder list never reaches it
+  rec.token_class = classifyToken(rec.market.categories, rec.market.price_usd, usable(rec.market.name) ? rec.market.name.value : null, classed);
   rec.quality = quality(rec, ctx, flags);
   return rec;
+}
+
+/** The token's total supply per the market sources, and how much of it sits on the scanned contract. Every source must agree before a
+ *  token is called a copy (a wrong total on one aggregator must not do it), so the share uses the SMALLEST total reported. Burned tokens
+ *  are not subtracted: CRO and STG burned most of their supply on their own main contract. */
+export function classInputs(rec: ScanRecord): { realTotal: number | null; networkShare: number | null; replacedBy: string | null } {
+  const t = rec.market.total_supply_market;
+  const totals = usable(t) ? [t.value] : (t?.sources ?? []).map((s) => s.value as number).filter((v) => typeof v === 'number' && Number.isFinite(v) && v > 0);
+  const here = usable(rec.chain.total_supply_onchain) ? rec.chain.total_supply_onchain.value : null;
+  return {
+    realTotal: totals.length ? Math.max(...totals) : null,
+    networkShare: here !== null && totals.length ? here / Math.min(...totals) : null,
+    replacedBy: replacedBy(usable(rec.market.coingecko_id) ? rec.market.coingecko_id.value : null),
+  };
 }
 
 /** A pool counts as live when it traded at least this share of its size in 24h. SEI's $40M, OLAS's $83M and LIBRA's $20M sat in pools nobody trades. */
