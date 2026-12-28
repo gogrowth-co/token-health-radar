@@ -25,13 +25,13 @@ async function visit({ screen = { width: 1440, height: 900 }, refuse = null }) {
   const names = () => page.evaluate(() => (window.dataLayer || []).filter((x) => x && x[0] === 'event' && /^scan_/.test(x[1])).map((x) => [x[1], x[2]]));
   await page.waitForFunction(() => (window.dataLayer || []).some((x) => x && x[0] === 'event' && /^scan_(completed|failed)/.test(x[1])), null, { timeout: 60000 }).catch(() => {});
   const events = await names();
-  const result = refuse ? null : await page.waitForURL(/scan-result/, { timeout: 10000 }).then(() => page.waitForSelector('text=Token Health Categories', { timeout: 20000 })).then(() => true, () => false);
+  const result = refuse ? null : await page.waitForURL(/scan-result/, { timeout: 10000 }).then(() => page.waitForSelector('section[aria-label$="scan result"]', { timeout: 20000 })).then(() => page.waitForTimeout(3000)).then(() => page.evaluate(() => Math.round(scrollY)), () => null);
   await ctx.close();
   return { events, seq: events.map((e) => e[0]).join(' > '), last: events.at(-1)?.[1] ?? {}, result };
 }
 
 const [real, over, down, bot] = await Promise.all([visit({}), visit({ refuse: 402 }), visit({ refuse: 'network' }), visit({ screen: { width: 800, height: 600 }, refuse: 402 })]);
-check(real.seq === 'scan_started > scan_completed' && real.result, `visitor, real scan: ${real.seq}, result page shown: ${real.result}, ${JSON.stringify(real.last)}`);
+check(real.seq === 'scan_started > scan_completed' && real.result === 0, `visitor, real scan: ${real.seq}, result page opens at ${real.result} px (0 = on its score), ${JSON.stringify(real.last)}`);
 check(over.seq === 'scan_started > scan_failed' && over.last.reason === 'http_402', `visitor, backend refuses: ${over.seq} ${JSON.stringify(over.last)}`);
 check(/^scan_started > scan_failed$/.test(down.seq) && down.last.reason === 'network', `visitor, no answer: ${down.seq} ${JSON.stringify(down.last)}`);
 check(bot.seq === 'scan_started_auto > scan_failed_auto', `crawler: ${bot.seq}`);
