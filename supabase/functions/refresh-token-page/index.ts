@@ -15,20 +15,20 @@ import { projectKeyRole } from '../_shared/authGuard.ts';
 import { DIMS, movedReport, noticeOf, reportFromScan, scanTime } from '../_shared/tokenPage/report.ts';
 import { renderTokenPage } from '../_shared/tokenPage/page.ts';
 import { syncHubs } from '../_shared/tokenPage/hubs.ts';
-import { BREAKER_WINDOW_H, PROBE_EVERY_H, RESCAN_TOKENS_PER_HOUR, breakerFrom } from './breaker.ts';
+import { BREAKER_WINDOW_H, PROBE_EVERY_H, RESCAN_TOKENS_PER_HOUR, breakerFrom, transientGaps } from './breaker.ts';
 import { heroBgSvg, ogCardSvg, storySvg, svgToPng, type CardInput } from '../_shared/tokenPage/card.ts';
 
 const URL_ = Deno.env.get('SUPABASE_URL')!;
 const supabase = createClient(URL_, serviceKey()!);
 const SITE = 'https://tokenhealthscan.com';
 const RESCANS = 2;
+const CARDS = ['og_1200x630.png', 'hero_1200x630.png', 'hero_1080x1920.png'];
 const GAP_RETRY_HOURS = 1;
 // Degrade, never halt (Gabriel 2026-12-14): a provider gap holds a page for at most DEGRADE_AFTER_H. After that the scan is published
 // with the failed inputs shown as "not counted (data provider failed)", out of the score's denominator. LunarCrush's lapse held all 54
 // pages from 21 Nov to 14 Dec under the old rule.
 const DEGRADE_AFTER_H = 48;
 const BUDGET_MS = 120_000;
-const TRANSIENT = /^(provider_failed|timeout|rate_limited)/;
 const CHAIN_LABEL: Record<string, string> = { '0x1': 'Ethereum', '0x38': 'BNB Chain', '0x89': 'Polygon', '0xa4b1': 'Arbitrum', '0x2105': 'Base', solana: 'Solana' };
 const CG_PLATFORM: Record<string, string> = { ethereum: '0x1', 'binance-smart-chain': '0x38', 'polygon-pos': '0x89', 'arbitrum-one': '0xa4b1', base: '0x2105', solana: 'solana' };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -77,15 +77,6 @@ async function latestScan(t: Token) {
   return data ?? null;
 }
 const ageHours = (scan: any) => (Date.now() - Date.parse(scanTime(scan))) / 3600000;
-
-/** Inputs a scan lost because a data provider failed (not because the data does not exist): such a scan is never published. */
-export function transientGaps(scan: any): string[] {
-  const gaps: string[] = [];
-  for (const [dim, d] of Object.entries<any>(scan?.dimension_scores?.dimensions ?? {})) {
-    for (const [input, why] of Object.entries<any>(d?.inputs_excluded ?? {})) if (TRANSIENT.test(String(why))) gaps.push(`${dim}.${input}: ${why}`);
-  }
-  return gaps;
-}
 
 async function breaker() {
   const { data } = await supabase.from('token_page_refresh_runs').select('started_at, results').gte('started_at', new Date(Date.now() - BREAKER_WINDOW_H * 3600000).toISOString())
@@ -140,7 +131,7 @@ async function writeMoved(t: Token, move: any) {
   const { error } = await supabase.from('token_reports').update({ report_content: rc }).eq('token_symbol', t.report.token_symbol);
   if (error) throw new Error(`token_reports update failed: ${error.message}`);
   const base = `${t.chain === '0x1' ? 'ethereum' : t.chain}/${t.address.toLowerCase()}`;
-  await supabase.storage.from('reports').remove(['og_1200x630.png', 'hero_1200x630.png', 'hero_1080x1920.png'].map((f) => `${base}/${f}`));
+  await supabase.storage.from('reports').remove(CARDS.map((f) => `${base}/${f}`));
   const html = renderTokenPage({ symbol: t.symbol, name: rc.metadata.tokenName, address: t.address.toLowerCase(), chain: t.chain, overall_score: null, notice: rc.metadata.notice, updated_at: new Date().toISOString(), what_is: rc.whatIsToken, risk_overview: rc.riskOverview, faq: rc.faq });
   await upload('seo-snapshots', `token/${t.symbol}/index.html`, html, 'text/html; charset=utf-8');
   const live = await livePage(t.symbol);
@@ -187,16 +178,19 @@ async function refresh(ref: any, opts: { maxAge: number; noRescan: boolean; forc
 
     const { data: cache } = await supabase.from('token_data_cache').select('name, description, logo_url, current_price_usd, market_cap_usd').eq('token_address', t.address.toLowerCase()).limit(1).maybeSingle();
     const rc: any = reportFromScan(t, scan, t.report, cache);
-    if (move) rc.metadata.notice = noticeOf(move);   // a bridged copy: scored, and the page says which copy it is
+    const labelled = rc.metadata.notice?.status === 'labelled';   // 3.x: a stablecoin or wrapped token, a label and no scores
+    // a bridged copy: scored, and the page says which copy it is; one with a label keeps the label and says both
+    if (move) rc.metadata.notice = labelled ? { ...noticeOf(move), status: 'labelled', label: rc.metadata.notice.label, text: `${rc.metadata.notice.text} ${move.notice}` } : noticeOf(move);
     const addr = t.address.toLowerCase();
     const base = `${t.chain === '0x1' ? 'ethereum' : t.chain}/${addr}`;
-    rc.hero_image_url = `${URL_}/storage/v1/object/public/reports/${base}/og_1200x630.png`;
+    if (!labelled) rc.hero_image_url = `${URL_}/storage/v1/object/public/reports/${base}/og_1200x630.png`;
 
     // the card first: a page never points at a card that failed to upload
     const card: CardInput = {
       name: rc.metadata.tokenName, symbol: t.symbol, chainLabel: CHAIN_LABEL[t.chain] ?? t.chain, logo: await logoData(cache?.logo_url ?? null),
       overall: rc.metadata.overallScore ?? null, scores: rc.metadata.scores, partial: !!rc.metadata.partial, price: fmtPrice(cache?.current_price_usd ?? rc.metadata.currentPrice ?? null),
       mcap: fmtCap(cache?.market_cap_usd ?? rc.metadata.marketCap ?? null), date: at.slice(0, 10),
+      ...(rc.metadata.limits ? { finding: rc.metadata.limits[0]?.text ?? null, notEnoughData: rc.metadata.overallScore == null } : {}),
     };
     // one image per request: an edge worker's CPU budget covers one rasterisation, not three (WORKER_RESOURCE_LIMIT, 2026-10-27)
     // one after the other, with one retry: three rasterising workers at once answered HTTP 546 (WORKER_LIMIT) for every image of
@@ -208,14 +202,14 @@ async function refresh(ref: any, opts: { maxAge: number; noRescan: boolean; forc
       return { ok: r.ok && b.ok, status: r.status as number, why: `${kind}: ${b.error ?? `HTTP ${r.status}`}` };
     };
     const renders: Array<string | null> = [];
-    for (const kind of ['og', 'hero', 'story'] as const) {
+    for (const kind of labelled ? [] : ['og', 'hero', 'story'] as const) {
       let res = await renderOne(kind);
       if (!res.ok && (res.status === 546 || res.status === 0 || res.status >= 502)) { await new Promise((ok) => setTimeout(ok, 3000)); res = await renderOne(kind); }
       renders.push(res.ok ? null : res.why);
     }
     const failed = renders.filter(Boolean);
     if (failed.length) throw new Error(`score card render failed (${failed.join('; ')}): the current page stays`);
-    out.card = rc.hero_image_url;
+    out.card = rc.hero_image_url ?? null;
 
     if (t.report) {
       const { error } = await supabase.from('token_reports').update({ report_content: rc, token_name: rc.metadata.tokenName }).eq('token_symbol', t.report.token_symbol);
@@ -224,9 +218,11 @@ async function refresh(ref: any, opts: { maxAge: number; noRescan: boolean; forc
       const { error } = await supabase.from('token_reports').insert({ token_symbol: t.symbol, token_name: rc.metadata.tokenName, token_address: addr, chain_id: t.chain, report_content: rc });
       if (error) throw new Error(`token_reports insert failed: ${error.message}`);
     }
+    // no score card for a labelled token, and the old cards go: they would keep showing a number
+    if (labelled) await supabase.storage.from('reports').remove(CARDS.map((f) => `${base}/${f}`));
     const { data: row } = await supabase.from('token_reports').select('updated_at').eq('token_symbol', t.report?.token_symbol ?? t.symbol).limit(1).maybeSingle();
     const html = renderTokenPage({
-      symbol: t.symbol, name: rc.metadata.tokenName, address: addr, chain: t.chain, overall_score: rc.metadata.overallScore, partial: rc.metadata.partial, notice: rc.metadata.notice ?? null,
+      symbol: t.symbol, name: rc.metadata.tokenName, address: addr, chain: t.chain, overall_score: rc.metadata.overallScore, partial: rc.metadata.partial, notice: rc.metadata.notice ?? null, v3: rc.metadata,
       ...Object.fromEntries(DIMS.map((k) => [`${k}_score`, rc.metadata.scores[k]])), price_usd: rc.metadata.currentPrice, updated_at: row?.updated_at ?? null,
       scanned_at: at, hero_image_url: rc.hero_image_url, what_is: rc.whatIsToken, risk_overview: rc.riskOverview, security_analysis: rc.securityAnalysis,
       liquidity_analysis: rc.liquidityAnalysis, tokenomics_analysis: rc.tokenomicsAnalysis, community_analysis: rc.communityAnalysis,

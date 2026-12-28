@@ -1,6 +1,8 @@
 // @ts-nocheck: ported verbatim from token-health-scan scripts/fresh-token-page.mjs (2026-10-27) so a page built here is byte-for-byte
 // the page the X QA already checks; keep the two in step until the script calls this function instead of building pages itself.
 // The report for token_reports, built from the scan's own inputs (no model text).
+// Scans of 3.x take their words from ../scoreText.ts; the tables below serve stored scans of 2.x.
+import { DEFILLAMA_LINE, SCOPE_LINE, SECURITY_LINE, asV3, inputSentence, isLabelled, limitLine, lowerFirst, networkNote, missingText, noOverallText, noPublicCode, notScoredText, partialNotes } from "../scoreText.ts";
 export const DIMS = ["security", "liquidity", "tokenomics", "community", "development"];
 // The scan's own start time: the scores endpoint (token-health-mcp last_scanned_at) returns exactly this.
 export const scanTime = (scan) => scan.field_data?.scanned_at || scan.scanned_at;
@@ -71,6 +73,26 @@ function dimensionSection(dim, d) {
   return { summary: `${TITLE[dim]} scores ${d.score}/100 from ${used.length} input${used.length === 1 ? "" : "s"} read in this scan.${missed.length ? ` It is a partial score: ${missed.join("; ")}, so ${missed.length > 1 ? "those checks earned" : "that check earned"} no points.` : ""}${lead}`, keyPoints: points };
 }
 
+/** 3.x: the sentences of one category. The first sentence keeps the shape notScoredReason (src/utils/scoreDisplay.ts) reads. */
+function dimensionSectionV3(dim, d, at) {
+  const points = noPublicCode(d) ? ["No public code found. We checked every source we have for this project."]
+    : Object.entries(d?.inputs_used || {}).map(([k, u]) => `${inputSentence(k, u, at)}${d.status === "scored" ? ` (${u.points} of ${u.max} points)` : ""}`);
+  for (const [k, r] of Object.entries(d?.inputs_excluded || {})) points.push(`Not counted: ${missingText(k, r)}.`);
+  if (dim === "tokenomics") points.push(DEFILLAMA_LINE);
+  const about = dim === "security" ? ` ${SECURITY_LINE}` : "";
+  if (!d || d.score == null) return { summary: `${TITLE[dim]} is not scored in this scan (${lowerFirst(notScoredText(d))}). Missing data is not a finding about the token.${about}`, keyPoints: points };
+  const notes = partialNotes(d);
+  return { summary: `${TITLE[dim]} scores ${d.score}/100.${d.limit ? ` What holds it down: ${d.limit.text}.` : ""}${notes.length ? ` It is a partial score. ${notes.map((x) => `${x}.`).join(" ")}` : ""}${about}`, keyPoints: points };
+}
+/** 3.x: what the page needs beyond the numbers. Null for 2.x, so an old report keeps its shape. */
+function v3Metadata(ds) {
+  if (!ds) return {};
+  return {
+    limits: ds.limits || [], average: ds.average ?? null, tokenClass: isLabelled(ds) ? ds.token_class : null, limitLine: [limitLine(ds), networkNote(ds)].filter(Boolean).join(' ') || null,
+    dimensionNotes: Object.fromEntries(DIMS.map((k) => [k, { limit: ds.dimensions[k]?.limit?.text ?? null, partial: partialNotes(ds.dimensions[k]) }])),
+  };
+}
+
 const noDigits = (s) => typeof s === "string" && s.trim() && !/\d/.test(s);
 export function reportFromScan(t, scan, old, cache) {
   const ds = scan.dimension_scores || {};
@@ -85,30 +107,33 @@ export function reportFromScan(t, scan, old, cache) {
   const at = scanTime(scan);
   const date = at.slice(0, 10);
   const overall = ds.overall ?? scan.score_total ?? null;
-  const partial = (ds.partial || []).map((p) => `${LABEL(p.input)}: ${why(p.why)}`);
+  const v3 = asV3(ds);
+  const partial = (ds.partial || []).map((p) => (v3 ? missingText(p.input, p.why) : `${LABEL(p.input)}: ${why(p.why)}`));
   const lowest = scored.sort((a, b) => scores[a] - scores[b])[0];
   const highest = [...scored].sort((a, b) => scores[b] - scores[a])[0];
   const orc = old?.report_content || {};
   const whatIs = noDigits(orc.whatIsToken) ? orc.whatIsToken : (cache?.description || "").split(/(?<=\.)\s/).slice(0, 2).join(" ") || null;
+  if (v3 && isLabelled(v3)) return labelledReport({ v3, scores, t, name, sym, fd, at, scan, whatIs, date, v });
+  const section = (k) => (v3 ? dimensionSectionV3(k, dims[k], at) : dimensionSection(k, dims[k]));
   return {
     metadata: {
       scores, overallScore: overall, chainId: t.chain, tokenAddress: t.address.toLowerCase(),
       tokenName: name, tokenSymbol: sym, currentPrice: v(fd.market?.price_usd), marketCap: v(fd.market?.market_cap_usd),
-      scannedAt: at, scanId: scan.id, scoringVersion: scan.scoring_version, excludedDimensions: excluded, partial: partial.length ? partial : null,
+      scannedAt: at, scanId: scan.id, scoringVersion: scan.scoring_version, excludedDimensions: excluded, partial: partial.length ? partial : null, ...v3Metadata(v3),
       generatedBy: "scan", generatedAt: new Date().toISOString(),
     },
     whatIsToken: whatIs,
-    riskOverview: (overall != null ? `${name} (${sym}) scores ${overall}/100 in our scan of ${date}. ${partial.length ? `This is a partial score: a security check has no agreed answer (${partial.join("; ")}), so it earned no points. ` : ""}` : `${name} (${sym}) has no overall score in our scan of ${date}: we do not average around a dimension we could not score. `) +
+    riskOverview: v3 ? overviewV3(v3, name, sym, date) : (overall != null ? `${name} (${sym}) scores ${overall}/100 in our scan of ${date}. ${partial.length ? `This is a partial score: a security check has no agreed answer (${partial.join("; ")}), so it earned no points. ` : ""}` : `${name} (${sym}) has no overall score in our scan of ${date}: we do not average around a dimension we could not score. `) +
       (highest && lowest && highest !== lowest ? `${TITLE[highest]} is its strongest scored dimension at ${scores[highest]}; ${TITLE[lowest]} is its weakest at ${scores[lowest]}. ` : "") +
       (excluded.length ? `Not scored: ${excluded.map((k) => `${TITLE[k]} (${notScoredWhy(dims[k])})`).join("; ")}. That is missing data, not a finding about the token. ` : "") +
       `Every number on this page comes from that scan.`,
-    securityAnalysis: dimensionSection("security", dims.security),
-    liquidityAnalysis: dimensionSection("liquidity", dims.liquidity),
-    tokenomicsAnalysis: dimensionSection("tokenomics", dims.tokenomics),
-    communityAnalysis: dimensionSection("community", dims.community),
-    developmentAnalysis: dimensionSection("development", dims.development),
+    securityAnalysis: section("security"),
+    liquidityAnalysis: section("liquidity"),
+    tokenomicsAnalysis: section("tokenomics"),
+    communityAnalysis: section("community"),
+    developmentAnalysis: section("development"),
     howToBuy: Array.isArray(orc.howToBuy) && orc.howToBuy.every((s) => noDigits(`${s.title || ""} ${s.description || ""}`.replace(/^\s*\d+\.?/, ""))) ? orc.howToBuy : null,
-    faq: [
+    faq: v3 ? faqV3(v3, sym, date, scores) : [
       { question: `What is the ${sym} health score?`, answer: `${overall != null ? `${overall}/100${partial.length ? " (partial)" : ""}` : "No overall score"} in our scan of ${date}: ${DIMS.map((k) => `${TITLE[k]} ${scores[k] ?? "not scored"}`).join(", ")}.` },
       { question: `How often is ${sym} scanned?`, answer: `We scan it again whenever its latest scan is more than a day old and someone needs it, and this page always shows the latest scan with its date.` },
       { question: `Where does the ${sym} security score come from?`, answer: `From on-chain contract checks read in the scan (GoPlus and chain data): honeypot, pause and blacklist functions, taxes, mint and freeze authorities, and upgradeability. It is not a code audit.` },
@@ -117,6 +142,38 @@ export function reportFromScan(t, scan, old, cache) {
   };
 }
 
+function overviewV3(ds, name, sym, date) {
+  // What holds the score down and what the score means stand next to the score itself (page.ts, TokenReport.tsx): not repeated here.
+  const head = ds.overall != null ? `${name} (${sym}) scores ${ds.overall}/100 in our scan of ${date}.` : `Not enough data for an overall score of ${name} (${sym}) in our scan of ${date}. ${noOverallText(ds)}`;
+  const partial = ds.overall != null && ds.partial?.length ? ` This is a partial score. ${ds.partial.map((p) => `${missingText(p.input, p.why)}.`).join(" ")}` : "";
+  return `${head}${partial} Every number on this page comes from that scan.`;
+}
+function faqV3(ds, sym, date, scores) {
+  const line = limitLine(ds);
+  return [
+    { question: `What is the ${sym} health score?`, answer: `${ds.overall != null ? `${ds.overall}/100${ds.partial?.length ? " (partial)" : ""}` : "Not enough data for an overall score"} in our scan of ${date}: ${DIMS.map((k) => `${TITLE[k]} ${scores[k] ?? "not scored"}`).join(", ")}.${line ? ` ${line}` : ""}` },
+    { question: `What does the ${sym} health score measure?`, answer: `${SCOPE_LINE} It does not predict prices, and it cannot see fraud by an issuer before a court or regulator does.` },
+    { question: `How often is ${sym} scanned?`, answer: `We scan it again whenever its latest scan is more than a day old and someone needs it, and this page always shows the latest scan with its date.` },
+    { question: `Where does the ${sym} security score come from?`, answer: `From the contract itself, read in the scan. It is not a code audit. ${SECURITY_LINE}` },
+  ];
+}
+/** A stablecoin, wrapped, bridged or staked token: its label and why, no scores (scoring 3.0). Still a normal scan with a date. */
+function labelledReport({ v3, scores, t, name, sym, fd, at, scan, whatIs, date, v }) {
+  const { label, note } = v3.token_class, line = limitLine(v3);
+  const text = `${label}. ${note}${line ? ` ${line}` : ""}`;
+  return {
+    metadata: {
+      scores, overallScore: null, chainId: t.chain, tokenAddress: t.address.toLowerCase(), tokenName: name, tokenSymbol: sym, currentPrice: v(fd.market?.price_usd), marketCap: v(fd.market?.market_cap_usd),
+      scannedAt: at, scanId: scan.id, scoringVersion: scan.scoring_version, excludedDimensions: DIMS, partial: null, ...v3Metadata(v3),
+      notice: { status: "labelled", label, text, newSymbol: null, sourceUrl: null }, generatedBy: "scan", generatedAt: new Date().toISOString(),
+    },
+    whatIsToken: whatIs,
+    riskOverview: `${name} (${sym}) has no health score. ${text} We last read it on ${date}.`,
+    securityAnalysis: null, liquidityAnalysis: null, tokenomicsAnalysis: null, communityAnalysis: null, developmentAnalysis: null, howToBuy: null,
+    faq: [{ question: `Why does ${sym} have no health score?`, answer: text }],
+    hero_image_url: null,   // the score card would show a number, or five dashes
+  };
+}
 
 /** The report of a token that moved to another contract: a notice, no scan, no score (Gabriel 2026-12-26). */
 export function movedReport(t, move, old) {

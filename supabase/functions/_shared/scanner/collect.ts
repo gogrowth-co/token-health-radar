@@ -8,6 +8,10 @@ import { runPlausibility } from './plausibility.ts';
 import { isValidSolanaAddress, solanaAdapter } from './solana.ts';
 import { EVM_CHAINS, evmAdapter } from './evm.ts';
 import { settleCirculating } from './supply.ts';
+import { buildControl } from './control.ts';
+import { classifyToken } from './token-class.ts';
+import { replacedBy } from './issuers.ts';
+import { netTotals } from './scoring.ts';
 import type { ChainAdapter, DataQuality, LiquidityFacts, ScanRecord } from './types.ts';
 
 // Required for a trustworthy scan (drives scoring; see scoring.ts).
@@ -109,9 +113,30 @@ export async function collectToken(
   const flags = runPlausibility(rec, opts.previous);
   rec.unlocks = inferNoUnlocks(rec);
   rec.derived = derive(rec);
+  const classed = classInputs(rec);
+  rec.control = buildControl(rec.chain.top_holders); // after plausibility, so a rejected holder list never reaches it
+  rec.token_class = classifyToken(rec.market.categories, rec.market.price_usd, usable(rec.market.name) ? rec.market.name.value : null, classed);
   rec.quality = quality(rec, ctx, flags);
   return rec;
 }
+
+/** The token's total supply per the market sources, and how much of it sits on the scanned contract. Every source must agree before a
+ *  token is called a copy (a wrong total on one aggregator must not do it), so the share uses the SMALLEST total reported. Burned tokens
+ *  are taken out of both sides (scoring.ts netTotals), so a main contract that burned most of its supply (CRO, STG) is not a copy. */
+export function classInputs(rec: ScanRecord): { networkShare: number | null; replacedBy: string | null } {
+  const totals = netTotals(rec);
+  const burned = usable(rec.chain.burned_supply) ? rec.chain.burned_supply.value : 0;
+  const here = usable(rec.chain.total_supply_onchain) ? rec.chain.total_supply_onchain.value - burned : null;
+  // Only a token listed on two networks or more can be a copy: on a single network a small share means a stale market total (burns).
+  const many = usable(rec.market.platform_count) && rec.market.platform_count.value >= 2;
+  return {
+    networkShare: many && here !== null && totals.length ? here / Math.min(...totals) : null,
+    replacedBy: replacedBy(usable(rec.market.coingecko_id) ? rec.market.coingecko_id.value : null),
+  };
+}
+
+/** A pool counts as live when it traded at least this share of its size in 24h. SEI's $40M, OLAS's $83M and LIBRA's $20M sat in pools nobody trades. */
+export const LIVE_SHARE = 0.001;
 
 const DEXSCREENER_CHAIN: Record<string, string> = { solana: 'solana', '0x1': 'ethereum', '0x38': 'bsc', '0x2105': 'base', '0xa4b1': 'arbitrum', '0x89': 'polygon', '0xa': 'optimism' };
 
@@ -120,6 +145,13 @@ export async function collectLiquidity(ctx: ScanContext, chainId: string, addres
   const net = chainId === 'solana' ? 'solana' : EVM_CHAINS[chainId].gecko;
   type Pool = { dex: string; name: string; address: string; liquidity_usd: number; volume_24h_usd: number | null };
   let pools: Pool[] | null = null;
+  let live: { usd: number; pools: number } | null = null; // over every pool in the answer, not the retained ten
+  let buyers: number | null = null;
+  let poolPrice: number | null = null; // price of this token in its deepest live pool: the quote's size when no market lists it
+  const liveOf = (rows: Array<{ usd: number | null; vol: number | null }>) => {
+    const l = rows.filter((x) => x.usd !== null && x.vol !== null && x.usd > 0 && x.vol >= x.usd * LIVE_SHARE);
+    return { usd: l.reduce((a, x) => a + (x.usd as number), 0), pools: l.length };
+  };
   let ref: SourceRef | null = null;
   let totalOnPage = 0;
   let volumeComplete = true;
@@ -144,6 +176,15 @@ export async function collectLiquidity(ctx: ScanContext, chainId: string, addres
       liquidity_usd: finite(p.attributes?.reserve_in_usd) as number,
       volume_24h_usd: finite(p.attributes?.volume_usd?.h24), // null stays null, never 0
     }));
+    live = liveOf(gtRows.map((p: any) => ({ usd: finite(p.attributes?.reserve_in_usd), vol: finite(p.attributes?.volume_usd?.h24) })));
+    const counted = gtRows.map((p: any) => finite(p.attributes?.transactions?.h24?.buyers)).filter((n: number | null): n is number => n !== null);
+    buyers = gtRows.length === 0 ? 0 : counted.length ? counted.reduce((a, n) => a + n, 0) : null;
+    const deepest = valid.filter((p: any) => (finite(p.attributes?.volume_usd?.h24) ?? 0) > 0).sort((a: any, b: any) => Number(b.attributes.reserve_in_usd) - Number(a.attributes.reserve_in_usd))[0];
+    if (deepest) {
+      const isBase = String(deepest.relationships?.base_token?.data?.id ?? '').toLowerCase().endsWith(address.toLowerCase());
+      const isQuote = String(deepest.relationships?.quote_token?.data?.id ?? '').toLowerCase().endsWith(address.toLowerCase());
+      poolPrice = isBase ? finite(deepest.attributes?.base_token_price_usd) : isQuote ? finite(deepest.attributes?.quote_token_price_usd) : null;
+    }
     volumeComplete = gtRows.every((p: any) => finite(p.attributes?.volume_usd?.h24) !== null); // over ALL pools in the answer, not just the retained ones
     ref = { ...gt.ref, raw_excerpt: { pools_on_page: totalOnPage, pools_without_reserve_data: missingReserve } };
   } else {
@@ -157,6 +198,9 @@ export async function collectLiquidity(ctx: ScanContext, chainId: string, addres
       const dsValid = sorted.filter((p: any) => finite(p.liquidity?.usd) !== null);
       missingReserve = sorted.length - dsValid.length;
       pools = dsValid.slice(0, 10).map((p: any) => ({ dex: p.dexId ?? 'unknown', name: `${p.baseToken?.symbol ?? '?'} / ${p.quoteToken?.symbol ?? '?'}`, address: p.pairAddress ?? '', liquidity_usd: finite(p.liquidity?.usd) as number, volume_24h_usd: finite(p.volume?.h24) }));
+      live = liveOf(sorted.map((p: any) => ({ usd: finite(p.liquidity?.usd), vol: finite(p.volume?.h24) })));
+      const top = dsValid.find((p: any) => (finite(p.volume?.h24) ?? 0) > 0 && String(p.baseToken?.address ?? '').toLowerCase() === address.toLowerCase());
+      poolPrice = top ? finite(top.priceUsd) : null;
       volumeComplete = sorted.every((p: any) => finite(p.volume?.h24) !== null);
       if (sorted.length > 0 && pools.length === 0) pools = null; // pairs without liquidity data are not a measurement
       ref = { ...ds.ref, raw_excerpt: { pairs: sorted.length, fallback_after: `geckoterminal ${gt.ok ? 'no_data' : gt.reason}` } };
@@ -167,21 +211,27 @@ export async function collectLiquidity(ctx: ScanContext, chainId: string, addres
   }
   let base: Omit<LiquidityFacts, 'slippage_10k_pct' | 'slippage_100k_pct'>;
   if (pools && ref) {
+    const extra = {
+      live_liquidity_usd: live ? ok(Math.round(live.usd), ref, { unit: 'usd', confidence: 'medium' as const, detail: `${live.pools} of ${totalOnPage} pools traded at least ${LIVE_SHARE * 100}% of their size in 24h` }) : unknown<number>('no_data', 'no pool volume', [ref], { unit: 'usd' }),
+      buyers_24h: buyers !== null ? ok(buyers, ref, { unit: 'wallets', confidence: 'medium' as const, detail: `added up over ${totalOnPage} pools: a wallet that used two pools counts twice` }) : unknown<number>('no_data', 'this source does not count buyers', [ref], { unit: 'wallets' }),
+    };
     const opt = { confidence: 'medium' as const, detail: `top 10 pools containing the token (${ref.source}); reserves count both sides of each pool` };
     base = pools.length
       ? {
+        ...extra,
         dex_liquidity_usd: ok(Math.round(pools.reduce((s, p) => s + p.liquidity_usd, 0)), ref, { unit: 'usd', ...opt, ...(missingReserve > 0 ? { bound: 'lower' as const, detail: `${opt.detail}; ${missingReserve} pool(s) carry no reserve figure and are not counted, so this is a lower bound` } : {}) }),
         pool_count: ok(totalOnPage, ref, { unit: 'pools', detail: 'pools on the first result page' }),
         top_pools: ok(pools, ref, opt),
         dex_volume_24h_usd: ok(Math.round(pools.reduce((s, p) => s + (p.volume_24h_usd ?? 0), 0)), ref, { unit: 'usd', ...opt, ...(!volumeComplete ? { bound: 'lower' as const, detail: `${opt.detail}; some pools carry no 24h volume and are not counted, so this is a lower bound` } : {}) }),
       }
-      : { dex_liquidity_usd: ok(0, ref, { unit: 'usd', detail: 'no DEX pools found' }), pool_count: ok(0, ref, { unit: 'pools' }), top_pools: ok([], ref), dex_volume_24h_usd: ok(0, ref, { unit: 'usd' }) };
+      : { ...extra, dex_liquidity_usd: ok(0, ref, { unit: 'usd', detail: 'no DEX pools found' }), pool_count: ok(0, ref, { unit: 'pools' }), top_pools: ok([], ref), dex_volume_24h_usd: ok(0, ref, { unit: 'usd' }) };
   } else {
     const f = unknown<any>(failReason, failDetail, failRefs);
-    base = { dex_liquidity_usd: f, pool_count: f, top_pools: f, dex_volume_24h_usd: f };
+    base = { dex_liquidity_usd: f, live_liquidity_usd: f, buyers_24h: f, pool_count: f, top_pools: f, dex_volume_24h_usd: f };
   }
   let slip: Pick<LiquidityFacts, 'slippage_10k_pct' | 'slippage_100k_pct'>;
-  if (usable(decimals) && usable(price)) slip = await adapter.sellQuotes(ctx, address, decimals.value, price.value, chainId);
+  const quotePrice = usable(price) ? price.value : poolPrice;
+  if (usable(decimals) && quotePrice) slip = await adapter.sellQuotes(ctx, address, decimals.value, quotePrice, chainId);
   else {
     const f = unknown<number>('missing_input', 'needs decimals and a USD price to size the quote', [], { unit: 'pct' });
     slip = { slippage_10k_pct: f, slippage_100k_pct: f };

@@ -156,7 +156,8 @@ export interface TokenSnapshotInput {
   chain?: string | null;
   overall_score?: number | null;
   partial?: string[] | null; // security checks without an agreed answer
-  notice?: { status: string; text: string; newSymbol?: string | null; sourceUrl?: string | null } | null; // moved or bridged token
+  notice?: { status: string; text: string; label?: string; newSymbol?: string | null; sourceUrl?: string | null } | null; // moved, bridged or labelled token
+  v3?: { limits?: unknown[]; limitLine?: string | null } | null; // report metadata of a 3.x scan; null for 2.x
   security_score?: number | null;
   liquidity_score?: number | null;
   tokenomics_score?: number | null;
@@ -284,11 +285,11 @@ const STATIC_DEFS: Record<StaticKey, { title: string; description: string; h1: s
       <p>${SITE_NAME} analyzes any cryptocurrency token across five dimensions to surface hidden risks before you invest.</p>
       <h2>What we analyze</h2>
       <ul>
-        <li><strong>Security</strong> — smart contract audit, ownership renouncement, honeypot detection, mint/freeze authority</li>
-        <li><strong>Liquidity</strong> — DEX depth, 24h volume, locked liquidity</li>
-        <li><strong>Tokenomics</strong> — supply distribution, holder concentration, vesting</li>
-        <li><strong>Community</strong> — sentiment, social dominance, holder growth</li>
-        <li><strong>Development</strong> — GitHub activity, contributors, code health</li>
+        <li><strong>Security</strong>: the contract code. Can it be sold, changed, paused or taxed, and can more tokens be created</li>
+        <li><strong>Liquidity</strong>: what selling costs, 24h volume, and the pools that trade</li>
+        <li><strong>Tokenomics</strong>: who holds the supply on this network, how much circulates, and unlocks in 90 days</li>
+        <li><strong>Community</strong>: people posting about it, holders, buyers, people online</li>
+        <li><strong>Development</strong>: people writing code, weeks with work, commits in 90 days</li>
       </ul>
       <h2>Supported chains</h2>
       <p>Ethereum, BNB Chain, Polygon, Arbitrum, Optimism, Base, and Solana.</p>

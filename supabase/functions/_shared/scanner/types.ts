@@ -4,6 +4,8 @@ import type { ScanContext } from './http.ts';
 import type { ConcentrationFields } from './holders.ts';
 import type { MarketData, UnlockData } from './market.ts';
 import type { SocialFacts } from './social.ts';
+import type { ControlFacts } from './control.ts';
+import type { ClassFacts } from './token-class.ts';
 
 /** Everything a chain adapter measures on-chain (or via chain-specific providers). */
 export interface ChainFacts extends ConcentrationFields {
@@ -22,6 +24,9 @@ export interface ChainFacts extends ConcentrationFields {
   owner_address: Field<string>;
   source_verified: Field<boolean>; // EVM: contract source published (Sourcify or GoPlus). Shown on the page, not scored
   owner_functions: Field<boolean>; // EVM: false = verified code with only standard token functions (no owner to renounce). Shown, not scored
+  hidden_owner: Field<boolean>; // EVM (GoPlus): an owner the contract does not show
+  ownership_recoverable: Field<boolean>; // EVM (GoPlus): a given-up ownership can be taken back
+  tax_modifiable: Field<boolean>; // EVM (GoPlus): the owner can raise the tax later
   pausable: Field<boolean>;
   blacklist: Field<boolean>;
   liquidity_locked_pct: Field<number>;
@@ -35,6 +40,8 @@ export interface ChainFacts extends ConcentrationFields {
 export interface LiquidityFacts {
   dex_liquidity_usd: Field<number>;
   pool_count: Field<number>;
+  live_liquidity_usd: Field<number>; // only pools that traded at least 0.1% of their size in 24h
+  buyers_24h: Field<number>; // different wallets that bought, added up over the pools on the page
   top_pools: Field<Array<{ dex: string; name: string; address: string; liquidity_usd: number; volume_24h_usd: number | null }>>;
   dex_volume_24h_usd: Field<number>;
   slippage_10k_pct: Field<number>;
@@ -71,6 +78,8 @@ export interface DataQuality {
 }
 
 export interface ScanRecord {
+  token_class?: ClassFacts; // absent on records before scoring 3.0
+  control?: ControlFacts;
   schema_version: 1;
   scanned_at: string;
   chain_id: string; // 'solana' | '0x1' | ...

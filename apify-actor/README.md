@@ -18,6 +18,8 @@ The same scan is sold to AI agents over x402 at [tokenhealthscan.com/agent-payme
 |---|---|
 | `symbol`, `name` | AERO, Aerodrome Finance |
 | `overall_score` | 64 |
+| `average`, `limits` | The average before limits, and the dangers that set a maximum for the overall, strictest first |
+| `token_class` | `ordinary`, or a kind of token the scores do not apply to: stablecoin, wrapped, bridged, staked |
 | `verdict` | Moderate risk token (64/100). Weakest dimension: tokenomics at 40/100. |
 | `scores` | `{"security":80,"liquidity":85,"tokenomics":40,"community":72,"development":41}` |
 | `evidence` | Per dimension: inputs used with value, points and max, plus inputs excluded with the reason |
@@ -27,11 +29,13 @@ What each dimension checks:
 
 | Dimension | Inputs |
 |---|---|
-| Security | Honeypot, mint authority, blacklist, pausable, max tax, upgradeable proxy. On Solana: freeze authority, permanent delegate, transfer hook |
-| Liquidity | DEX liquidity, 24h volume, slippage on a $100k trade, locked liquidity |
-| Tokenomics | Top 10 holder share, circulating ratio, unlocks in the next 90 days |
-| Community | Sentiment, Telegram and Discord members, social trend |
-| Development | Commits in 30 days, contributors, last push, issue close ratio, stars, forks |
+| Security | The contract code only: can it be sold, mint authority, replaceable code, tax, pause, blocking wallets, public source, hidden owner. On Solana: freeze authority, permanent delegate, transfer hook |
+| Liquidity | Cost of selling $10,000 and $100,000, 24h volume, pools that trade |
+| Tokenomics | Ten largest holders of the supply that can trade, circulating share, unlocks in the next 90 days |
+| Community | People posting on X, holders, buyers in 24 hours, people online |
+| Development | People writing code, weeks with work and commits by people in 90 days |
+
+The overall score measures whether a token can be traded and who holds it, not whether the project is worth anything. A dangerous finding, such as "It barely trades", sets a maximum for it. Read `limits` before you act on one category: a clean contract does not mean you can sell the token.
 
 ## How to use it
 

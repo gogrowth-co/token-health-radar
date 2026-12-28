@@ -19,17 +19,19 @@
 
 ## Scoring System
 
-Each token receives a score of 0–100 in five categories:
+The overall score (0 to 100) measures whether a token can be traded and who holds it, not whether the project is worth anything. It is a weighted average of five categories:
 
-| Category     | What It Measures                                                           |
-|-------------|----------------------------------------------------------------------------|
-| Security     | Contract safety, honeypot detection, ownership centralization, mint risks  |
-| Liquidity    | DEX depth, trading volume, liquidity lock status                           |
-| Tokenomics   | Supply distribution, top holder %, vesting schedules                       |
-| Community    | Twitter followers, Telegram size, engagement quality                       |
-| Development  | GitHub activity, team transparency, audit history                          |
+| Category (weight)   | What it measures                                                                  |
+|---------------------|-----------------------------------------------------------------------------------|
+| Tokenomics (30%)    | Ten largest holders of the supply that can trade, circulating share, 90-day unlocks |
+| Liquidity (30%)     | Cost of selling $10,000 and $100,000, 24-hour volume, pools that trade            |
+| Security (25%)      | The contract code only: can it be sold, changed, paused, taxed, minted            |
+| Community (7.5%)    | People posting on X, holders, buyers in 24 hours, people online                   |
+| Development (7.5%)  | People writing public code, weeks with work, commits in 90 days                   |
 
-Scores ≥ 70 = lower risk · 40–69 = moderate risk · < 40 = high risk
+A dangerous finding sets a maximum for the overall score and is shown next to it, for example "Held at 20: it barely trades". Without Security, Tokenomics and Liquidity there is no overall score. Stablecoins, wrapped, bridged and staked tokens get a label and no score.
+
+Unlock schedules and exchange wallets come partly from DefiLlama.
 
 ## Data Freshness
 

@@ -203,8 +203,8 @@
           "evidence": "RPC freezeAuthority null; GeckoTerminal no"
         },
         "unlocks.next_unlock_date": {
-          "eq": "2027-05-21",
-          "evidence": "DeFiLlama emissions/pyth-network: next cliff 2027-05-21, 2,125,000,000 PYTH"
+          "eq": "2027-05-19",
+          "evidence": "DeFiLlama emissions/pyth (named by its index, updated 2026-11-12): next cliff 2027-05-19. emissions/pyth-network said 2027-05-21 and stopped in October 2025"
         },
         "unlocks.next_unlock_amount": {
           "approx": 2125000000,
@@ -408,11 +408,7 @@
           "rel": 0.01,
           "evidence": "sum of the three 2027-01-17 cliffs"
         },
-        "unlocks.unlock_90d_amount": {
-          "status": "unknown",
-          "reason": "no_data",
-          "evidence": "DeFiLlama emissions/ondo-finance: no dated events in the window, but 23.8% of supply (2,376,156,513) is unscheduled ('tbd'), so a 0 would be a lower bound presented as a measurement (checked 2026-09-25)"
-        },
+        "unlocks.unlock_90d_amount": {"approx": 1710101380, "rel": 0.01, "evidence": "3.0 (2026-12-27): the three 2027-01-17 cliffs fall inside the 90-day window; the schedule is incomplete (23.8% unscheduled), so the amount is reported as a minimum (bound lower), no longer as unknown"},
         "chain.mint_authority_active": {
           "status": "ok",
           "eq": true,

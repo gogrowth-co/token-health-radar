@@ -4,6 +4,7 @@
 // chains), which is why they are never compared 1:1 against one chain's
 // on-chain totalSupply (USDC: 75.2B global vs 50.2B on Ethereum).
 import { type ReasonCode, crossCheckNumber, type Field, ok, type SourceRef, unknown } from './field.ts';
+import { UNLOCK_SLUGS } from './unlock-slugs.ts';
 import type { ScanContext } from './http.ts';
 
 export interface MarketData {
@@ -22,6 +23,7 @@ export interface MarketData {
   circulating_supply: Field<number>;
   total_supply_market: Field<number>;
   max_supply: Field<number>;
+  price_change_30d_pct: Field<number>; // CoinGecko, percent
   watchlist_users: Field<number>; // CoinGecko watchlist + portfolio users
   sentiment_votes_up_pct: Field<number>; // CoinGecko community sentiment votes, share voting up (0-100)
 }
@@ -65,10 +67,13 @@ export async function fetchMarketData(ctx: ScanContext, cgPlatform: string, addr
       price_usd: num(m.current_price?.usd, 'usd', 'price'),
       market_cap_usd: num(m.market_cap?.usd, 'usd', 'market cap'),
       fdv_usd: num(m.fully_diluted_valuation?.usd, 'usd', 'FDV'),
-      volume_24h_usd: num(m.total_volume?.usd, 'usd', '24h volume'),
+      // A listed, priced token with a volume of exactly 0 did not trade (Neutrino): a real zero, unlike a missing supply figure.
+      volume_24h_usd: m.total_volume?.usd === 0 && typeof m.current_price?.usd === 'number' && m.current_price.usd > 0 ? ok(0, cg.ref, { unit: 'usd', scope: 'global', confidence: 'medium', detail: 'CoinGecko reports no trades in 24 hours' }) : num(m.total_volume?.usd, 'usd', '24h volume'),
       circulating_supply: num(m.circulating_supply, 'tokens', 'circulating supply'),
       total_supply_market: num(m.total_supply, 'tokens', 'total supply'),
       max_supply: num(m.max_supply, 'tokens', 'max supply'),
+      // signed: num() accepts only positive figures, and until 2026-12-27 a fall was read as "no data", so the -70% limit never fired
+      price_change_30d_pct: typeof m.price_change_percentage_30d === 'number' && Number.isFinite(m.price_change_percentage_30d) ? ok(m.price_change_percentage_30d, cg.ref, { unit: 'pct', scope: 'global', confidence: 'medium' }) : unknown('no_data', 'CoinGecko has no 30-day price change', [cg.ref], { unit: 'pct', scope: 'global' }),
       // how many CoinGecko users follow the coin (watchlists and portfolios): a community size every listed token has (2026-10-27)
       watchlist_users: typeof d.watchlist_portfolio_users === 'number' && d.watchlist_portfolio_users > 0
         ? ok(d.watchlist_portfolio_users, cg.ref, { unit: 'users', confidence: 'medium' }) : unknown('no_data', 'CoinGecko has no watchlist count', [cg.ref], { unit: 'users' }),
@@ -79,7 +84,7 @@ export async function fetchMarketData(ctx: ScanContext, cgPlatform: string, addr
     };
   } else {
     const f = miss<any>(cg);
-    cgF = Object.fromEntries(['coingecko_id', 'name', 'symbol', 'logo_url', 'links', 'categories', 'platform_count', 'canonical_address', 'price_usd', 'market_cap_usd', 'fdv_usd', 'volume_24h_usd', 'circulating_supply', 'total_supply_market', 'max_supply', 'watchlist_users', 'sentiment_votes_up_pct'].map((k) => [k, f]));
+    cgF = Object.fromEntries(['coingecko_id', 'name', 'symbol', 'logo_url', 'links', 'categories', 'platform_count', 'canonical_address', 'price_usd', 'market_cap_usd', 'fdv_usd', 'volume_24h_usd', 'circulating_supply', 'total_supply_market', 'max_supply', 'price_change_30d_pct', 'watchlist_users', 'sentiment_votes_up_pct'].map((k) => [k, f]));
   }
 
   return {
@@ -166,6 +171,8 @@ export interface UnlockData {
   last_scheduled_event: Field<string>;
   // Supply the dataset does not schedule at all ("tbd"): the residual uncertainty behind every "no unlocks" claim.
   unscheduled_supply: Field<number>;
+  // What the schedule itself says is unlocked today: the floor for any "X% of circulating" (KAITO: 530M unlocked vs 241M "circulating").
+  unlocked_to_date?: Field<number>;
 }
 
 /**
@@ -188,9 +195,14 @@ export function datasetMatches(data: any, coingeckoId: string | null, chainId: s
 }
 
 /** Candidate dataset slugs. Safe to be generous: every candidate must pass datasetMatches(). */
+/** A schedule with this share of supply unscheduled still counts as complete. Zero tolerance threw away WLD's over 112,730 tokens of 10
+ *  billion, and TRUMP's and JTO's at 99.98% complete (tokenomist review, 2026-12-27). */
+const UNSCHEDULED_OK = 0.01;
+
 export function unlockSlugCandidates(coingeckoId: string | null, name: string | null): string[] {
   const slug = (x: string) => x.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const out: string[] = [];
+  if (coingeckoId && UNLOCK_SLUGS[coingeckoId]) out.push(UNLOCK_SLUGS[coingeckoId]); // the schedule's real name, from DefiLlama's index
   if (coingeckoId) out.push(coingeckoId, coingeckoId.replace(/-(finance|network|protocol|token|exchange-solana|exchange|dao|labs)$/, ''));
   if (name) out.push(slug(name), slug(name.split(/\s+/)[0]));
   return [...new Set(out.filter(Boolean))].slice(0, 4);
@@ -234,7 +246,7 @@ export async function fetchUnlocks(ctx: ScanContext, coingeckoId: string | null,
     }
     // Guard against slug collisions: the dataset must identify this exact token
     // (CoinGecko id, or chain:contract address — ARB's dataset has no gecko_id).
-    const matchedBy = datasetMatches(data, coingeckoId, chainId, address);
+    const matchedBy = datasetMatches(data, coingeckoId, chainId, address) ?? (coingeckoId && UNLOCK_SLUGS[coingeckoId] === slug ? 'unlock_index' : null);
     if (!matchedBy) {
       refs.push({ ...ref, raw_excerpt: { slug, gecko_id: data?.gecko_id, token: data?.metadata?.token } });
       continue;
@@ -308,17 +320,24 @@ export function computeUnlocks(data: any, slug: string, ref: SourceRef, now: Dat
     ? 'the dataset has no valid cumulative series (empty, unordered, negative or decreasing)'
     : tbd === null || tbdShare === null
     ? 'the dataset does not report how much supply is unscheduled, so a finished schedule cannot be confirmed'
-    : tbd >= 1
+    : tbdShare > UNSCHEDULED_OK
     ? `${(tbdShare * 100).toFixed(2)}% of supply (${Math.round(tbd).toLocaleString('en-US')} tokens) is unscheduled ("tbd") in the dataset`
-    : maxSupply === null || cumEnd < maxSupply - Math.max(1, maxSupply * 1e-9)
+    : maxSupply === null || cumEnd + tbd < maxSupply * (1 - UNSCHEDULED_OK)
     ? `the schedule accounts for only ${coverage === null ? 'an unknown share' : (coverage * 100).toFixed(2) + '%'} of the dataset's max supply, so it looks truncated`
     : stillEmitting
     ? `dataset schedule ends ${iso(seriesEnd)} while tokens were still unlocking (${increaseDays} increase days in its final 30 days); later emissions are not scheduled and are not measured`
     : null;
   const complete = incompleteWhy === null;
 
+  // Dated events inside a window are facts even when the schedule as a whole is incomplete (ONDO: 1.7 billion on 2027-01-17 sat in the
+  // record while the page said "schedule not found").
+  const dated = (d: number) => cliffs.filter((e) => e.timestamp > nowS && e.timestamp <= nowS + d * 86400).reduce((a, e) => a + (e.noOfTokens ?? []).reduce((x, y) => x + (Number.isFinite(y) && y > 0 ? y : 0), 0), 0);
   const window = (d: number): Field<number> => {
-    if (!complete) return unknown('no_data', `not measured: schedule incomplete (${incompleteWhy}); scheduled amounts alone would understate what can unlock`, [ref], { unit: 'tokens' });
+    if (!complete) {
+      const least = Math.max(seriesValid ? Math.max(0, cumAt(nowS + d * 86400) - cumAt(nowS)) : 0, dated(d));
+      if (!seriesValid && least <= 0) return unknown('no_data', `not measured: schedule incomplete (${incompleteWhy}); scheduled amounts alone would understate what can unlock`, [ref], { unit: 'tokens' });
+      return ok(least, ref, { unit: 'tokens', confidence: 'low', bound: 'lower', detail: `at least this much: the schedule is incomplete (${incompleteWhy})` });
+    }
     const coveredNote = seriesEnd < nowS + d * 86400 ? `dataset schedule ends ${iso(seriesEnd)} with no further scheduled unlocks` : undefined;
     const amount = Math.max(0, cumAt(nowS + d * 86400) - cumAt(nowS));
     // The completeness check only looks 90 days out. A schedule that is emitting now and ends inside a longer
@@ -356,5 +375,6 @@ export function computeUnlocks(data: any, slug: string, ref: SourceRef, now: Dat
     unlock_365d_amount: window(365),
     last_scheduled_event: lastAny ? ok(iso(lastAny.timestamp), ref, { unit: 'date' }) : unknown('no_data', undefined, [ref]),
     unscheduled_supply: unscheduled,
+    unlocked_to_date: seriesValid ? ok(cumAt(nowS), ref, { unit: 'tokens', confidence: 'medium' }) : unknown('no_data', 'no valid cumulative series', [ref], { unit: 'tokens' }),
   };
 }

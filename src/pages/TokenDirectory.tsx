@@ -165,7 +165,7 @@ export default function TokenDirectory() {
             logo: tokenData?.logo_url || '/placeholder.svg',
             score,
             partial: !!(report.report_content as any)?.metadata?.partial?.length,
-            note: (report.report_content as any)?.metadata?.notice?.status === "moved" ? "Moved" : null,
+            note: (report.report_content as any)?.metadata?.notice?.status === "moved" ? "Moved" : (report.report_content as any)?.metadata?.notice?.label ?? null, // a label: stablecoin, wrapped token (3.x)
             categories,
             color: getTokenColor(report.token_symbol),
             description: tokenData?.description,

@@ -52,7 +52,7 @@ async function scan(job) {
     if (eventChargeLimitReached) limitReached = true;
     log.info(`${job.line}: ${body.verdict}`);
   } else if (status === 422) {
-    await Actor.pushData({ ...base, status: "not_scored", charged: false, verdict: "Not scored: not enough verified data. Not charged.", partial: body.partial ?? null });
+    await Actor.pushData({ ...base, status: "not_scored", charged: false, verdict: `${body.error ?? "Not scored: not enough verified data."} Not charged.`, partial: body.partial ?? null });
     log.info(`${job.line}: not scored (free)`);
   } else if (status === 400) {
     await Actor.pushData({ ...base, status: "invalid_input", charged: false, verdict: `Invalid input: ${body.error}. Not charged.`, error: body.error });

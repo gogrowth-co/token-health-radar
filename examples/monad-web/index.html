@@ -254,6 +254,11 @@ const INPUTS = {
   forks: ["Forks", num],
   contributors_count: ["Contributors", num],
   not_archived: ["Repo archived", (v) => yn(v)],
+  // scoring 3.0
+  source_verified: ["Code is public", (v) => yn(v)], hidden_owner: ["Hidden owner", (v) => yn(v)], tax_modifiable: ["Tax can be raised later", (v) => yn(v)], ownership_recoverable: ["Ownership can be taken back", (v) => yn(v)],
+  top10_tradable_pct: ["Ten largest holders, of tradable supply", (v) => pct(v, 0)], live_liquidity_usd: ["Pools that trade", usd], slippage_10k_pct: ["Lost on a $10K sell", (v) => pct(v, 2)],
+  people_90d: ["People writing code, 90 days", num], weeks_active_13: ["Weeks with work, of 13", num], commits_90d: ["Commits by people, 90 days", num],
+  x_people_per_day: ["People posting on X a day", num], holder_count: ["Holders", num], buyers_24h: ["Buyers in 24 hours", num], online_now: ["People online, one reading", num],
 };
 const SKIP = { missing_input: "no data", disputed: "sources disagree", unknown: "unknown", stale: "data too old" };
 const colorFor = (s) => s == null ? "var(--faint)" : s >= 80 ? "var(--good)" : s >= 60 ? "var(--ok)" : s >= 40 ? "var(--warn)" : "var(--bad)";
@@ -287,6 +292,7 @@ function renderReport(r) {
     </div>`;
   }).join("");
   const s = r.overall_score;
+  const limits = r.limits ?? r.evidence?.limits ?? [];   // 3.0: a danger that sets a maximum always reads as high risk
   const weakDim = weakest ? weakest[0] : "tokenomics";
   const sample = Object.entries(ev[weakDim]?.inputs_used ?? {})[0];
   const agentCell = `<div class="dim agent"><h3><span>For agents</span></h3>
@@ -303,8 +309,8 @@ ${sample ? `<span class="k2">evidence.dimensions.${weakDim}
       <div>
         <div class="tname">${r.name && r.name !== r.symbol ? `${esc(r.name)} <span class="accent">${esc(r.symbol ?? "")}</span>` : `<span class="accent">${esc(r.symbol ?? "Token")}</span>`}</div>
         <div class="tmeta">${esc(r.chain)} · <span class="mono">${esc(short(r.address))}</span></div>
-        <span class="band" style="background:${colorFor(s)}22;color:${colorFor(s)}">${bandFor(s)}</span>
-        <div class="verdict">${weakest ? `Weakest: <b>${esc(DIMS[weakest[0]].title)}</b> at ${weakest[1]}. ` : ""}${strongest && strongest !== weakest ? `Strongest: <b>${esc(DIMS[strongest[0]].title)}</b> at ${strongest[1]}.` : ""}</div>
+        <span class="band" style="background:${colorFor(limits.length ? 0 : s)}22;color:${colorFor(limits.length ? 0 : s)}">${limits.length ? "High risk" : bandFor(s)}</span>
+        <div class="verdict">${limits.length ? `Found: <b>${limits.map((l) => esc(l.text)).join("; ")}</b>. ` : ""}${weakest ? `Weakest: <b>${esc(DIMS[weakest[0]].title)}</b> at ${weakest[1]}. ` : ""}${strongest && strongest !== weakest ? `Strongest: <b>${esc(DIMS[strongest[0]].title)}</b> at ${strongest[1]}.` : ""}</div>
       </div>
       <div class="facts">
         <span class="k">Data completeness</span><span class="v mono">${r.evidence?.completeness_pct != null ? pct(r.evidence.completeness_pct, 0) : "n/a"}</span>

@@ -3,6 +3,7 @@ import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.7.1';
 import { adminAccess } from '../_shared/adminAccess.ts';
+import { asV3 } from '../_shared/scoreText.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -112,6 +113,23 @@ serve(async (req) => {
         JSON.stringify({ error: 'Token data not found. Please scan the token first.' }),
         { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
+    }
+
+    // Scoring 3.x: the page is built from the stored scan. The average below would undo the weights and the limits (a token held at 20
+    // would publish as 66), and a model would write about scores it does not understand.
+    const { data: lastScan } = await supabase.from('token_scans').select('dimension_scores').eq('token_address', String(tokenAddress).toLowerCase()).eq('chain_id', chainId)
+      .not('dimension_scores', 'is', null).order('scanned_at', { ascending: false }).limit(1).maybeSingle();
+    if (asV3(lastScan?.dimension_scores)) {
+      const r = await fetch(`${supabaseUrl}/functions/v1/refresh-token-page`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-internal-secret': Deno.env.get('INTERNAL_API_SECRET') ?? '' },
+        body: JSON.stringify({ tokens: [{ symbol: tokenData.data.symbol, address: tokenAddress, chain: chainId }], force: true, no_rescan: true }),
+      });
+      const built = (await r.json().catch(() => ({})))?.results?.[0];
+      // pages are found by symbol: another token may already own this one
+      const other = !!built?.address && String(built.address).toLowerCase() !== String(tokenAddress).toLowerCase();
+      const ok = !!built?.ok && !other;
+      return new Response(JSON.stringify(ok ? { success: true, reportUrl: `/token/${String(built.token).toLowerCase()}`, message: 'Token page rebuilt from its latest scan' } : { error: other ? `Another token already has the page /token/${String(built.token).toLowerCase()}` : built?.error ?? `The page refresh answered ${r.status}` }),
+        { status: ok ? 200 : 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
     const token = tokenData.data;

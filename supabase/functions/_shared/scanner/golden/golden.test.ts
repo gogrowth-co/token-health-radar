@@ -110,11 +110,14 @@ export function checkInvariants(rec: ScanRecord): string[] {
     if (rec.chain_id === 'solana' && !corroborated(c.freeze_authority_active) && !sec.partial?.freeze_authority_active) errors.push('security scored without a corroborated freeze authority');
   }
   if (score.dimensions.tokenomics.score !== null) {
-    if (!corroborated(m.circulating_supply)) errors.push('tokenomics scored without corroborated circulating supply');
-    if (!corroborated(c.top10_pct)) errors.push('tokenomics scored without corroborated top-10 concentration');
+    // 3.0: one source, or two that disagree, may be scored, and the score has to say so unless both figures land in the same band
+    const tk = score.dimensions.tokenomics;
+    if (!corroborated(m.circulating_supply) && m.circulating_supply.status !== 'disputed' && !tk.partial?.circulating_ratio) errors.push('tokenomics scored from one supply source without saying so');
+    if (!corroborated(c.top10_pct) && !tk.partial?.top10_tradable_pct) errors.push('tokenomics scored from one holder source without saying so');
     if (!usable(c.total_supply_onchain)) errors.push('tokenomics scored while on-chain total supply is not usable');
   }
-  if (score.overall !== null && (sec.score === null || Object.values(score.dimensions).filter((d) => d.score !== null).length < 3)) errors.push('overall scored without security + 3 dimensions');
+  if (score.overall !== null && [sec, score.dimensions.tokenomics, score.dimensions.liquidity].some((d) => d.score === null)) errors.push('overall given without security, tokenomics and liquidity');
+  if (score.overall !== null && (score.limits ?? []).some((l) => (score.overall as number) > l.max)) errors.push('overall above one of its own limits');
   const t = rows.token_tokenomics_cache as any;
   const sc = rows.token_security_cache as any;
   if (t.circulating_supply !== (usable(m.circulating_supply) ? m.circulating_supply.value : null)) errors.push('stored circulating_supply differs from the usable field');

@@ -24,6 +24,7 @@ import {
   MessageCircle,
   LucideIcon
 } from "lucide-react";
+import { inputBadge, inputSentence, inputTitle, inputTopic, noPublicCode, whyWords, type V3Dimension } from "../../supabase/functions/_shared/scoreText";
 
 export interface CategoryFeature {
   icon: LucideIcon;
@@ -1045,4 +1046,45 @@ export const transformDevelopmentData = (data: DevelopmentData | null): Category
          language === "Python" ? "orange" : "gray") : "gray"
     }
   ];
+};
+
+// ---- Scoring 3.x: the cards show exactly what the score read, with the scanner's own values. Scans of 2.x use the functions above.
+const V3_ICON: Record<string, LucideIcon> = {
+  honeypot: AlertCircle, mint_authority_active: Lock, upgradeable_proxy: FileCode, max_tax_pct: DollarSign, transfer_tax_pct: DollarSign, tax_modifiable: DollarSign,
+  pausable: Activity, freeze_authority_active: Activity, blacklist: AlertOctagon, source_verified: Code,
+  top10_tradable_pct: Users, circulating_ratio: Coins, unlock_90d_pct_of_circ: TrendingUp, unlock_90d_min_pct_of_circ: TrendingUp,
+  slippage_10k_pct: DollarSign, slippage_100k_pct: DollarSign, volume_24h_usd: BarChart3, live_liquidity_usd: Activity,
+  people_90d: Users, weeks_active_13: Activity, commits_90d: GitCommit,
+  x_people_per_day: MessageCircle, holder_count: Users, buyers_24h: TrendingUp, online_now: Hash,
+};
+const V3_ORDER: Record<string, string[]> = {
+  liquidity: ["slippage_10k_pct", "slippage_100k_pct", "volume_24h_usd", "live_liquidity_usd"],
+  development: ["people_90d", "weeks_active_13", "commits_90d"],
+};
+const byPoints = (points: number, max: number): CategoryFeature["badgeVariant"] => {
+  const share = max ? points / max : 0;
+  return share >= 0.75 ? "green" : share >= 0.4 ? "yellow" : share > 0 ? "orange" : "red";
+};
+
+export const transformV3Dimension = (key: string, d: V3Dimension | undefined, scannedAt?: string | null): CategoryFeature[] => {
+  if (!d) return [];
+  if (noPublicCode(d)) return [{ icon: Github, title: "Public code", description: "No public code found. We checked every source we have for this project.", badgeLabel: "Not found", badgeVariant: "red" }];
+  const used = d.inputs_used ?? {};
+  const order = V3_ORDER[key] ?? [];
+  const keys = [...order.filter((k) => used[k]), ...Object.keys(used).filter((k) => !order.includes(k))];
+  const read = keys.map((k): CategoryFeature => ({
+    icon: V3_ICON[k] ?? Shield,
+    title: inputTitle(k),
+    description: inputSentence(k, used[k], scannedAt),
+    badgeLabel: inputBadge(k, used[k]),
+    badgeVariant: used[k].value === null ? "gray" : byPoints(used[k].points, used[k].max),
+  }));
+  const missing = Object.entries(d.inputs_excluded ?? {}).map(([k, why]): CategoryFeature => ({
+    icon: V3_ICON[k] ?? Shield,
+    title: inputTopic(k),
+    description: `Not counted: ${whyWords(why) ?? why}.`,
+    badgeLabel: "No answer",
+    badgeVariant: "gray",
+  }));
+  return [...read, ...missing];
 };

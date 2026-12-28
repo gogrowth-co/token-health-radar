@@ -9,6 +9,9 @@ interface CategoryScoreCardProps {
   level: string;
   color: string;
   onClick?: () => void;
+  levelText?: string; // 3.x: replaces the word of the band
+  finding?: string; // 3.x: what holds this score down
+  notes?: string[]; // 3.x: what was missing, or why there is no score
 }
 
 export default function CategoryScoreCard({
@@ -16,7 +19,10 @@ export default function CategoryScoreCard({
   score,
   level,
   color,
-  onClick
+  onClick,
+  levelText,
+  finding,
+  notes
 }: CategoryScoreCardProps) {
   const getColorClass = () => {
     switch (color) {
@@ -90,8 +96,11 @@ export default function CategoryScoreCard({
         />
 
         <span className={`text-xs ${getTextColorClass()}`}>
-          {getLevelText()}
+          {levelText ?? getLevelText()}
         </span>
+
+        {finding && <p className="text-xs text-center font-medium leading-snug">{finding}</p>}
+        {notes?.map((n) => <p key={n} className="text-xs text-center text-muted-foreground leading-snug">{n}</p>)}
       </div>
     </Card>
   );

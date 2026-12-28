@@ -8,7 +8,8 @@
 import { crossCheckBool, crossCheckNumber, type Field, lostReason, ok, type SourceRef, unknown, usable } from './field.ts';
 import type { ScanContext } from './http.ts';
 import { applyLabel, buildConcentration, fetchNansenLabels, type Holder, round } from './holders.ts';
-import { sellImpact } from './solana.ts';
+import { quoteReason, sellImpact } from './solana.ts';
+import { exchangeOf, issuerExchangeOf } from './exchange-wallets.ts';
 import { sourcifyCapabilities } from './sourcify.ts';
 import type { ChainAdapter, ChainFacts } from './types.ts';
 
@@ -50,7 +51,18 @@ const SEL = {
 // MiniMe tokens (Aragon DAOs: LDO, ANT...) mint through generateTokens, callable only by controller(). Function + live controller is
 // direct on-chain proof the mint authority is active; a zero controller proves nobody can mint (2026-10-27: GoPlus read LDO as not mintable).
 const MINIME = { generateTokens: '827f32c0', controller: 'f77c4791' };
-const DEAD = new Set(['0x0000000000000000000000000000000000000000', '0x000000000000000000000000000000000000dead']);
+// Voting locks, checked by hand on the explorer (never by the contract's own name: anybody can call a contract "vote-escrowed").
+const VOTE_LOCKS: Record<string, string> = {
+  '0x2105:0xebf418fe2512e7e6bd9b87a8f0f294acdc67e6b4': 'voting lock (Aerodrome veAERO)',
+  '0x1:0x5f3b5dfeb7b28cdbd7faba78963ee202a494e2a2': 'voting lock (Curve veCRV)',
+};
+// Project treasuries with a public name tag on the explorer, checked by hand 2026-12-27. Only these can get the gentler treasury limit.
+const TREASURIES: Record<string, string> = {
+  '0x1:0x677fd4ed8ae623f2f625deb2d64f2070e46ca1a1': 'Ondo Finance treasury', // etherscan: "Ondo Finance: Multisig 2"
+  '0x1:0x78605df79524164911c144801f41e9811b7db73d': 'Mantle treasury', // etherscan: "Mantle: Treasury"
+};
+// 0x…0001 is tagged "Burn" on Etherscan: SafeMoon's 71% there read as "one wallet we could not identify".
+const DEAD = new Set(['0x0000000000000000000000000000000000000000', '0x000000000000000000000000000000000000dead', '0x0000000000000000000000000000000000000001']);
 
 // Decode instruction boundaries so PUSH operands (constants, addresses, metadata) are not mistaken for opcodes.
 export function hasDelegatecall(hex: string): boolean {
@@ -131,7 +143,7 @@ export const evmAdapter: ChainAdapter = {
   cgPlatform: (c) => EVM_CHAINS[c]?.cg ?? null,
   nansenChain: (c) => EVM_CHAINS[c]?.nansen ?? null,
 
-  async collect(ctx, address, _market, chainId): Promise<ChainFacts> {
+  async collect(ctx, address, market, chainId): Promise<ChainFacts> {
     const chain = EVM_CHAINS[chainId];
     const a = address.toLowerCase();
     const rpc = (method: string, params: unknown[]) => ctx.rpc<string>(`evm_rpc_${chain.goplus}`, chain.rpcs, method, params);
@@ -250,7 +262,7 @@ export const evmAdapter: ChainAdapter = {
     // ---- GoPlus
     const gp = await ctx.fetchJson('goplus', `https://api.gopluslabs.io/api/v1/token_security/${chain.goplus}?contract_addresses=${a}`, { headers: await goplusAuth(ctx), retries: 2 });
     const g = gp.ok && gp.data?.code === 1 ? gp.data.result?.[a] : null;
-    const gpRef: SourceRef = { ...gp.ref, raw_excerpt: g ? { is_proxy: g.is_proxy, is_mintable: g.is_mintable, transfer_pausable: g.transfer_pausable, is_blacklisted: g.is_blacklisted, owner_address: g.owner_address, is_open_source: g.is_open_source, hidden_owner: g.hidden_owner, can_take_back_ownership: g.can_take_back_ownership, buy_tax: g.buy_tax, sell_tax: g.sell_tax, transfer_tax: g.transfer_tax, is_honeypot: g.is_honeypot, holder_count: g.holder_count } : { code: gp.ok ? gp.data?.code : undefined } };
+    const gpRef: SourceRef = { ...gp.ref, raw_excerpt: g ? { is_proxy: g.is_proxy, is_mintable: g.is_mintable, transfer_pausable: g.transfer_pausable, is_blacklisted: g.is_blacklisted, owner_address: g.owner_address, is_open_source: g.is_open_source, hidden_owner: g.hidden_owner, can_take_back_ownership: g.can_take_back_ownership, slippage_modifiable: g.slippage_modifiable, buy_tax: g.buy_tax, sell_tax: g.sell_tax, transfer_tax: g.transfer_tax, is_honeypot: g.is_honeypot, holder_count: g.holder_count } : { code: gp.ok ? gp.data?.code : undefined } };
     const gpMiss = (label: string, unit = 'bool') => unknown<any>(gp.ok ? (g ? 'no_data' : 'not_found') : gp.reason, `GoPlus: no ${label}`, [gpRef], { unit });
     const gpBool = (v: unknown, label: string): Field<boolean> => (v === '1' ? ok(true, gpRef, { unit: 'bool' }) : v === '0' ? ok(false, gpRef, { unit: 'bool' }) : gpMiss(label));
     const gpPct = (v: unknown, label: string): Field<number> => (typeof v === 'string' && v !== '' && Number.isFinite(Number(v)) ? ok(round(Number(v) * 100, 3), gpRef, { unit: 'pct' }) : gpMiss(label, 'pct'));
@@ -348,6 +360,39 @@ export const evmAdapter: ChainAdapter = {
           h.label_source = 'onchain';
           continue;
         }
+        const lock = VOTE_LOCKS[`${chainId}:${h.address}`];
+        if (lock) { // tokens locked by thousands of voters: not one holder (AERO scored 6 in Tokenomics for it)
+          h.category = 'lock_or_vesting';
+          h.category_confidence = 'high';
+          h.label = lock;
+          h.label_source = 'vote_lock_list';
+          continue;
+        }
+        const treasury = TREASURIES[`${chainId}:${h.address}`];
+        if (treasury) {
+          h.category = 'project_controlled';
+          h.category_confidence = 'high';
+          h.label = treasury;
+          h.label_source = 'treasury_list';
+          continue;
+        }
+        const sym = market?.symbol && usable(market.symbol) ? String(market.symbol.value) : null;
+        const own = issuerExchangeOf(h.address, sym);
+        if (own) {
+          h.category = 'project_controlled';
+          h.category_confidence = 'high';
+          h.label = `${own}, the exchange that issued this token`;
+          h.label_source = 'issuer_exchange';
+          continue;
+        }
+        const ex = exchangeOf(h.address, sym);
+        if (ex) {
+          h.category = 'cex';
+          h.category_confidence = 'high';
+          h.label = `${ex} (published wallet)`;
+          h.label_source = 'exchange_list';
+          continue;
+        }
         const gh: any = gpBy.get(h.address);
         if (gh?._locked) {
           h.category = 'lock_or_vesting';
@@ -361,6 +406,28 @@ export const evmAdapter: ChainAdapter = {
           h.category_confidence = 'low';
         }
       }
+      // Wallet or contract? GoPlus says so only for its own top ten. A Safe is a contract a few people sign for, so it stays a wallet:
+      // otherwise parking the supply in a multisig would hide who controls it.
+      const open = [...primary].sort((x, y) => y.pct - x.pct).slice(0, 20).filter((h) => h.pct >= 0.5 && (h.category === 'unknown' || (h.category === 'contract' && h.category_confidence === 'low')));
+      await Promise.all(open.map(async (h) => {
+        const code = await rpc('eth_getCode', [h.address, 'latest']);
+        if (!code.ok || typeof code.data !== 'string') { if (h.category === 'unknown') h.unchecked = true; return; } // nobody said wallet or contract
+        const hex = code.data.toLowerCase();
+        if (hex === '0x' || hex.startsWith('0xef0100')) { h.category = 'unknown'; return; } // a plain wallet, or one with a delegate (EIP-7702)
+        if (hex.length < 700) {
+          const t = await rpc('eth_call', [{ to: h.address, data: '0xe75235b8' }, 'latest']); // Safe: getThreshold()
+          const n = t.ok && typeof t.data === 'string' && t.data.length === 66 ? parseInt(t.data, 16) : 0;
+          if (n >= 1 && n <= 100) {
+            h.category = 'project_controlled';
+            h.category_confidence = 'medium';
+            h.label = `multisig wallet (${n} signature${n > 1 ? 's' : ''} needed)`;
+            h.label_source = 'onchain';
+            return;
+          }
+        }
+        h.category = 'contract';
+        h.category_confidence = 'medium';
+      }));
       for (const h of primary as any[]) {
         delete h._contract;
         delete h._locked;
@@ -381,7 +448,7 @@ export const evmAdapter: ChainAdapter = {
 
     // Burned: balances held by the two standard burn addresses. Burns that call _burn() shrink totalSupply
     // instead and are not visible here, so this is a lower bound on everything ever burned.
-    const BURN_ADDRS = ['0x0000000000000000000000000000000000000000', '0x000000000000000000000000000000000000dead'];
+    const BURN_ADDRS = ['0x0000000000000000000000000000000000000000', '0x000000000000000000000000000000000000dead', '0x0000000000000000000000000000000000000001'];
     const burnReads = await Promise.all(BURN_ADDRS.map((b) => call('0x70a08231' + b.slice(2).padStart(64, '0'))));
     const burnedSupply: Field<number> = decimals === null
       ? unknown('missing_input', 'needs corroborated decimals to scale balances', [], { unit: 'tokens' })
@@ -418,6 +485,9 @@ export const evmAdapter: ChainAdapter = {
       owner_functions: g?.hidden_owner === '1' || g?.can_take_back_ownership === '1'
         ? unknown('sources_disagree', 'GoPlus reports a hidden owner or a way to take ownership back', [gpRef, ...sfCaps.owner_functions.sources], { unit: 'bool' })
         : sfCaps.owner_functions,
+      hidden_owner: gpBool(g?.hidden_owner, 'hidden_owner'),
+      ownership_recoverable: gpBool(g?.can_take_back_ownership, 'can_take_back_ownership'),
+      tax_modifiable: gpBool(g?.slippage_modifiable, 'slippage_modifiable'),
       pausable: withSourcify(selField(SEL.pause, 'pause'), gpBool(g?.transfer_pausable, 'transfer_pausable'), sfCaps.pause, 'pause'),
       blacklist: withSourcify(selField(SEL.blacklist, 'blacklist'), gpBool(g?.is_blacklisted, 'is_blacklisted'), sfCaps.blacklist, 'blacklist'),
       ...conc,
@@ -437,7 +507,7 @@ export const evmAdapter: ChainAdapter = {
         excerpt: (d) => ({ amountIn: d.data?.routeSummary?.amountIn, amountOut: d.data?.routeSummary?.amountOut }),
       });
       const rs = r.ok ? r.data?.data?.routeSummary : null;
-      return rs?.amountOut ? { ok: true as const, rate: Number(rs.amountOut) / 1e6 / (Number(amount) / 10 ** decimals), ref: r.ref } : { ok: false as const, reason: r.ok ? 'no_data' : r.reason, ref: r.ref };
+      return rs?.amountOut ? { ok: true as const, rate: Number(rs.amountOut) / 1e6 / (Number(amount) / 10 ** decimals), ref: r.ref } : { ok: false as const, reason: quoteReason(r), ref: r.ref };
     };
     return sellImpact(quote, address.toLowerCase() === chain.usdc.toLowerCase());
   },

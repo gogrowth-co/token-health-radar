@@ -2,8 +2,9 @@ import { serviceKey } from '../_shared/keys.ts';
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.7";
 import { checkRateLimit, createRateLimitError } from "../_shared/rateLimit.ts";
 import { getClientIp } from "../_shared/authGuard.ts";
-import { executePaidScan } from "../_shared/paidScan.ts";
+import { executePaidScan, notChargedText } from "../_shared/paidScan.ts";
 import type { PaymentPayload } from "../_shared/x402.ts";
+import { asV3, verdictText } from "../_shared/scoreText.ts";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -15,11 +16,17 @@ const CORS_HEADERS = {
 const SERVER_INFO = { name: "token-health-radar", version: "1.0.0" };
 const CAPABILITIES = { tools: {} };
 
+// What each number means (scoring 3.0, docs/scoring-3.md). An agent that reads only "security: 100" must not take it for "good token".
+const MEANING =
+  "The overall score (0-100) measures whether a token can be traded and who holds it, not whether the project is worth anything. It is a weighted average (security 25%, tokenomics 30%, liquidity 30%, community 7.5%, development 7.5%) held down by `limits`: dangers such as 'It barely trades' or 'Selling $10,000 would lose about 62%', each with the maximum it allows. `average` is the number before limits. " +
+  "security: the contract code only (can it be sold, changed, paused, taxed). tokenomics: who holds the supply on this network, how much circulates, unlocks in 90 days. liquidity: what selling $10,000 and $100,000 costs, volume, pools that trade. community: people posting, holding, buying, online. development: people writing public code in 90 days. " +
+  "overall_score is null when security, tokenomics or liquidity could not be scored (read `limits` anyway) and for stablecoins, wrapped, bridged and staked tokens (`token_class`). `partial` names what was missing.";
+
 const TOOLS = [
   {
     name: "scan_token",
     description:
-      "PAID, 0.02 USDC per call on Solana, Base or Monad via x402 (no account or API key). Run a full health scan on a crypto token. Analyzes security, liquidity, tokenomics, community, and development across EVM chains and Solana. Returns a 0–100 score per dimension and an overall health score. Takes 5–20 seconds. Call without payment to receive the x402 PaymentRequired; retry with the signed payment in _meta[\"x402/payment\"]. USDC only moves after the scan succeeds.",
+      "PAID, 0.02 USDC per call on Solana, Base or Monad via x402 (no account or API key). Run a full health scan on a crypto token on EVM chains or Solana. Returns an overall score, five category scores, the limits that hold it down and a verdict. Takes 5 to 20 seconds. Call without payment to receive the x402 PaymentRequired; retry with the signed payment in _meta[\"x402/payment\"]. USDC only moves after the scan succeeds with a full score. " + MEANING,
     inputSchema: {
       type: "object",
       properties: {
@@ -36,7 +43,7 @@ const TOOLS = [
   {
     name: "get_cached_scores",
     description:
-      "Return the last known health scores for a token from the database cache. Fast (<500ms). Returns null if the token has never been scanned. Use scan_token to get fresh data.",
+      "Return the last known health scores for a token from the database cache. Fast (<500ms). Returns null if the token has never been scanned. Use scan_token to get fresh data. " + MEANING,
     inputSchema: {
       type: "object",
       properties: {
@@ -96,7 +103,7 @@ async function handleGetCachedScores(args: { address: string; chain: string }) {
     supabase.from("token_tokenomics_cache").select("score, updated_at").eq("token_address", addr).eq("chain_id", chain_id).maybeSingle(),
     supabase.from("token_community_cache").select("score, updated_at").eq("token_address", addr).eq("chain_id", chain_id).maybeSingle(),
     supabase.from("token_development_cache").select("score, updated_at").eq("token_address", addr).eq("chain_id", chain_id).maybeSingle(),
-    supabase.from("token_scans").select("partial:dimension_scores->partial").eq("token_address", addr).eq("chain_id", chain_id).not("dimension_scores", "is", null).order("scanned_at", { ascending: false }).limit(1).maybeSingle(),
+    supabase.from("token_scans").select("dimension_scores, scanned_at, started:field_data->>scanned_at").eq("token_address", addr).eq("chain_id", chain_id).not("dimension_scores", "is", null).order("scanned_at", { ascending: false }).limit(1).maybeSingle(),
     supabase.from("token_moves").select("status, notice, new_symbol, new_chain, new_address, source_url").eq("token_address", addr).eq("chain_id", chain_id).eq("status", "moved").maybeSingle(),
   ]);
 
@@ -120,7 +127,21 @@ async function handleGetCachedScores(args: { address: string; chain: string }) {
 
   // the token moved to another contract: its old scores say nothing about it (Gabriel 2026-12-26)
   if (moved.data) return { cached: false, moved: true, message: moved.data.notice, new_symbol: moved.data.new_symbol, new_chain: moved.data.new_chain, new_address: moved.data.new_address, source: moved.data.source_url };
-  const partial = Array.isArray(lastScan.data?.partial) && lastScan.data.partial.length ? lastScan.data.partial : null;
+  // 3.x: the stored result is the answer. Averaging the categories here would undo the limits and the weights.
+  const v3 = asV3((lastScan.data as any)?.dimension_scores);
+  if (v3) {
+    const at = ((lastScan.data as any).started ?? (lastScan.data as any).scanned_at) as string; // the scan's own start time, as on the token page
+    return {
+      cached: true, name: dataCache.data.name, symbol: dataCache.data.symbol, address: args.address, chain: args.chain,
+      overall_score: v3.overall, overall_reason: v3.overall_reason ?? null, average: v3.average ?? null, limits: v3.limits ?? [], token_class: v3.token_class ?? null,
+      partial: v3.partial?.length ? v3.partial : null,
+      scores: Object.fromEntries(["security", "liquidity", "tokenomics", "community", "development"].map((k) => [k, v3.dimensions[k]?.score ?? null])),
+      scoring_version: v3.scoring_version, last_scanned_at: at, cache_age_hours: Math.round((Date.now() - new Date(at).getTime()) / 3600000),
+      verdict: verdictText(v3),
+    };
+  }
+  const oldPartial = (lastScan.data as any)?.dimension_scores?.partial;
+  const partial = Array.isArray(oldPartial) && oldPartial.length ? oldPartial : null;
 
   const timestamps = [secCache, liqCache, tokCache, comCache, devCache]
     .map((c) => c.data?.updated_at)
@@ -159,7 +180,7 @@ async function handlePaidScan(
     input: { address: args.address, chain: args.chain },
     resource: {
       url: `mcp://tool/scan_token?chain=${encodeURIComponent(args.chain)}&address=${encodeURIComponent(args.address)}`,
-      description: "Token Health Scan: 0-100 health score across security, liquidity, tokenomics, community and development",
+      description: "Token Health Scan: can the token be traded and who holds it, as a 0-100 health score with the dangers that limit it",
       mimeType: "application/json",
       serviceName: "Token Health Scan",
       tags: ["token-risk", "security", "solana"],
@@ -176,7 +197,7 @@ async function handlePaidScan(
     case "not_scored":
       return ok({
         isError: true,
-        content: [{ type: "text", text: JSON.stringify({ error: outcome.result.partial ? "Partial score only: a security check has no agreed answer. You were not charged." : "Not scored: not enough verified data for a verdict. You were not charged.", partial: outcome.result }, null, 2) }],
+        content: [{ type: "text", text: JSON.stringify({ error: `${notChargedText(outcome.result)} You were not charged.`, partial: outcome.result }, null, 2) }],
       });
     case "scan_failed":
       return err(-32603, `Scan failed. You were not charged. ${outcome.message}`);
