@@ -1,4 +1,5 @@
 
+import ScanScene from "@/components/scene/ScanScene";
 import { useState, useEffect } from "react";
 import { Helmet } from "react-helmet-async";
 import { useNavigate } from "react-router-dom";
@@ -193,8 +194,9 @@ export default function Auth() {
         <meta name="robots" content="noindex, nofollow" />
       </Helmet>
       {/* Left panel with branding */}
-      <div className="hidden lg:flex lg:w-1/2 bg-primary text-primary-foreground p-8 flex-col justify-center">
-        <div className="max-w-md mx-auto">
+      <div className="on-scene tone-brand relative isolate hidden overflow-hidden p-8 lg:flex lg:w-1/2 flex-col justify-center [--horizon:72%]">
+        <ScanScene focusX="50%" focusY="72%" />
+        <div className="relative max-w-md mx-auto">
           <h1 className="text-3xl font-bold mb-6">Token Health Scan</h1>
           <p className="text-xl opacity-90 mb-6">
             Scan any token and get a free health report across 5 key risk factors.

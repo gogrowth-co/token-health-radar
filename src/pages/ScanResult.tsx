@@ -589,18 +589,6 @@ export default function ScanResult() {
             </div>
           )}
 
-          {/* CoinGecko MCP Copilot Panel */}
-          {isMcpEnabled() && (
-            <CopilotPanel 
-              token={{
-                chain: chainId,
-                address: tokenAddress,
-                coingeckoId: tokenInfo?.coingecko_id || coinGeckoId,
-                symbol: properSymbol
-              }}
-            />
-          )}
-
           <HolderWarningBanner top10Pct={scanData.top10Pct ?? null} top10ExcludingKnownPct={scanData.top10KnownPct ?? null} />
 
           <CategoryScoresGrid
@@ -623,6 +611,18 @@ export default function ScanResult() {
             isPro={isPro()}
             onCategoryChange={handleCategoryChange}
           />
+
+          {/* CoinGecko MCP Copilot Panel */}
+          {isMcpEnabled() && (
+            <CopilotPanel 
+              token={{
+                chain: chainId,
+                address: tokenAddress,
+                coingeckoId: tokenInfo?.coingecko_id || coinGeckoId,
+                symbol: properSymbol
+              }}
+            />
+          )}
         </div>
       </main>
 

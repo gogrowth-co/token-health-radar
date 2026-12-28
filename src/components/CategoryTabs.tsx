@@ -85,13 +85,13 @@ export default function CategoryTabs({
   };
   
   return (
-    <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
-      <TabsList className="w-full grid grid-cols-5 mb-6">
+    <Tabs value={activeTab} onValueChange={handleTabChange} className="w-auto shrink-0 px-4 md:w-full">
+      <TabsList className="mb-6 flex w-full justify-start overflow-x-auto md:grid md:grid-cols-5">
         <TooltipProvider>
           <Tooltip>
             <TooltipTrigger asChild>
               <div className="flex items-center w-full">
-                <TabsTrigger value={ScanCategory.Security} className="w-full">
+                <TabsTrigger value={ScanCategory.Security} className="w-auto shrink-0 px-4 md:w-full">
                   Security
                   <Info className="h-3.5 w-3.5 ml-1 text-muted-foreground" />
                 </TabsTrigger>
@@ -107,7 +107,7 @@ export default function CategoryTabs({
           <Tooltip>
             <TooltipTrigger asChild>
               <div className="flex items-center w-full">
-                <TabsTrigger value={ScanCategory.Tokenomics} className="w-full">
+                <TabsTrigger value={ScanCategory.Tokenomics} className="w-auto shrink-0 px-4 md:w-full">
                   Tokenomics
                   <Info className="h-3.5 w-3.5 ml-1 text-muted-foreground" />
                 </TabsTrigger>
@@ -123,7 +123,7 @@ export default function CategoryTabs({
           <Tooltip>
             <TooltipTrigger asChild>
               <div className="flex items-center w-full">
-                <TabsTrigger value={ScanCategory.Liquidity} className="w-full">
+                <TabsTrigger value={ScanCategory.Liquidity} className="w-auto shrink-0 px-4 md:w-full">
                   Liquidity
                   <Info className="h-3.5 w-3.5 ml-1 text-muted-foreground" />
                 </TabsTrigger>
@@ -139,7 +139,7 @@ export default function CategoryTabs({
           <Tooltip>
             <TooltipTrigger asChild>
               <div className="flex items-center w-full">
-                <TabsTrigger value={ScanCategory.Community} className="w-full">
+                <TabsTrigger value={ScanCategory.Community} className="w-auto shrink-0 px-4 md:w-full">
                   Community
                   <Info className="h-3.5 w-3.5 ml-1 text-muted-foreground" />
                 </TabsTrigger>
@@ -155,7 +155,7 @@ export default function CategoryTabs({
           <Tooltip>
             <TooltipTrigger asChild>
               <div className="flex items-center w-full">
-                <TabsTrigger value={ScanCategory.Development} className="w-full">
+                <TabsTrigger value={ScanCategory.Development} className="w-auto shrink-0 px-4 md:w-full">
                   Development
                   <Info className="h-3.5 w-3.5 ml-1 text-muted-foreground" />
                 </TabsTrigger>

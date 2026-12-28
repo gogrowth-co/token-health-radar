@@ -260,7 +260,7 @@ export default function AIAgents() {
                 key={f.key}
                 onClick={() => setFilter(f.key)}
                 className={cn(
-                  "px-3 py-1 rounded-full text-xs font-medium border whitespace-nowrap transition-colors",
+                  "inline-flex min-h-[44px] items-center px-4 py-1 rounded-full text-xs font-medium border md:min-h-[32px] whitespace-nowrap transition-colors",
                   filter === f.key
                     ? "border-primary bg-primary/10 text-primary"
                     : "border-border text-muted-foreground hover:border-primary/50"
@@ -274,7 +274,7 @@ export default function AIAgents() {
             <button
               onClick={() => setSort("mcap")}
               className={cn(
-                "px-3 py-1 rounded-full text-xs font-medium border transition-colors",
+                "inline-flex min-h-[44px] items-center px-4 py-1 rounded-full text-xs font-medium border md:min-h-[32px] transition-colors",
                 sort === "mcap"
                   ? "border-primary bg-primary/10 text-primary"
                   : "border-border text-muted-foreground hover:border-primary/50"
@@ -285,7 +285,7 @@ export default function AIAgents() {
             <button
               onClick={() => setSort("score")}
               className={cn(
-                "px-3 py-1 rounded-full text-xs font-medium border transition-colors",
+                "inline-flex min-h-[44px] items-center px-4 py-1 rounded-full text-xs font-medium border md:min-h-[32px] transition-colors",
                 sort === "score"
                   ? "border-primary bg-primary/10 text-primary"
                   : "border-border text-muted-foreground hover:border-primary/50"
