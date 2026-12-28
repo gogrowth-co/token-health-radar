@@ -23,7 +23,8 @@ function rng(seed: string) {
 }
 
 // The ground is real: NASA's Black Marble 2016 map of Earth's lights at night (NASA Earth Observatory, Suomi NPP VIIRS;
-// public domain), the Europe to India crop, turned so the denser lights sit nearest the camera. One file, loaded once after
+// public domain), Europe, the Mediterranean and the Nile with north up and west on the left, as on any map: never flip it, a
+// flipped map is a mirror image of the Earth and people notice (Gabriel, 2026-12-28). One file, loaded once after
 // the first paint; until then (and if it fails) the scene shows the drawn sky, atmosphere and signals only.
 let groundImage: HTMLImageElement | null = null;
 let groundLoading: Promise<void> | null = null;
@@ -34,7 +35,7 @@ function loadGround(): Promise<void> {
       img.decoding = "async";
       img.onload = () => { groundImage = img; resolve(); };
       img.onerror = () => resolve();
-      img.src = "/scene/ground-night.jpg";
+      img.src = "/scene/ground-europe-night.jpg";
     });
   }
   return groundLoading;
