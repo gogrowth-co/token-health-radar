@@ -9,7 +9,7 @@ export default function Footer() {
         {/* Footer Content */}
         <div className="flex flex-col md:flex-row items-center justify-between w-full">
           <p className="text-center text-sm text-muted-foreground md:text-left">
-            &copy; {new Date().getFullYear()} TokenHealthScan. All rights reserved.
+            &copy; {new Date().getFullYear()} Token Health Scan. All rights reserved.
           </p>
           <nav className="mt-4 flex flex-col gap-0 text-center md:mt-0 md:flex-row md:flex-wrap md:justify-end md:gap-x-6 md:gap-y-2 md:text-left">
             <Link to="/token-scan-guide" className="inline-flex min-h-[44px] items-center justify-center whitespace-nowrap text-sm text-muted-foreground underline-offset-4 hover:underline md:min-h-0">

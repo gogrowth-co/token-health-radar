@@ -208,7 +208,7 @@ export default function TokenDirectory() {
     return (
       <>
         <Helmet>
-          <title>Token Risk Reports Directory - TokenHealthScan</title>
+          <title>Token Risk Reports Directory - Token Health Scan</title>
           <meta 
             name="description" 
             content="Explore comprehensive crypto token risk analysis across top cryptocurrencies. Real-time security, liquidity, and tokenomics assessments." 
@@ -237,7 +237,7 @@ export default function TokenDirectory() {
   return (
     <>
       <Helmet>
-        <title>Token Risk Reports Directory - TokenHealthScan</title>
+        <title>Token Risk Reports Directory - Token Health Scan</title>
         <meta 
           name="description" 
           content="Explore comprehensive crypto token risk analysis across top cryptocurrencies. Real-time security, liquidity, and tokenomics assessments." 

@@ -12,15 +12,15 @@ export default function TokenSnifferComparison() {
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Article",
-    "headline": "Token Sniffer vs TokenHealthScan: What's Better for Scanning Tokens?",
-    "description": "Compare Token Sniffer and TokenHealthScan to find the best crypto token scanner. Learn how to avoid scams, spot legit projects, and invest smarter in DeFi.",
+    "headline": "Token Sniffer vs Token Health Scan: What's Better for Scanning Tokens?",
+    "description": "Compare Token Sniffer and Token Health Scan to find the best crypto token scanner. Learn how to avoid scams, spot legit projects, and invest smarter in DeFi.",
     "author": {
       "@type": "Person",
       "name": "Token Health Scan Editors"
     },
     "publisher": {
       "@type": "Organization",
-      "name": "TokenHealthScan",
+      "name": "Token Health Scan",
       "logo": {
         "@type": "ImageObject",
         "url": "https://tokenhealthscan.com/lovable-uploads/token-health-scan-product.png"
@@ -45,28 +45,28 @@ export default function TokenSnifferComparison() {
   return (
     <div className="flex flex-col min-h-screen">
       <Helmet>
-        <title>Token Sniffer vs TokenHealthScan: What's Better for Scanning Tokens?</title>
-        <meta name="description" content="Compare Token Sniffer and TokenHealthScan to find the best crypto token scanner. Learn how to avoid scams, spot legit projects, and invest smarter in DeFi." />
+        <title>Token Sniffer vs Token Health Scan: What's Better for Scanning Tokens?</title>
+        <meta name="description" content="Compare Token Sniffer and Token Health Scan to find the best crypto token scanner. Learn how to avoid scams, spot legit projects, and invest smarter in DeFi." />
         <meta name="keywords" content="token scanner, Token Sniffer, TokenHealthScan, crypto analysis, DeFi security, token due diligence" />
         <link rel="canonical" href="https://tokenhealthscan.com/token-sniffer-vs-tokenhealthscan" />
         
         {/* Open Graph tags */}
-        <meta property="og:title" content="Token Sniffer vs TokenHealthScan: What's Better for Scanning Tokens?" />
-        <meta property="og:description" content="Compare Token Sniffer and TokenHealthScan to find the best crypto token scanner. Learn how to avoid scams, spot legit projects, and invest smarter in DeFi." />
+        <meta property="og:title" content="Token Sniffer vs Token Health Scan: What's Better for Scanning Tokens?" />
+        <meta property="og:description" content="Compare Token Sniffer and Token Health Scan to find the best crypto token scanner. Learn how to avoid scams, spot legit projects, and invest smarter in DeFi." />
         <meta property="og:type" content="article" />
         <meta property="og:url" content="https://tokenhealthscan.com/token-sniffer-vs-tokenhealthscan" />
         <meta property="og:image" content="https://tokenhealthscan.com/lovable-uploads/token-sniffer-vs-tokenhealthscan-cover.png" />
         <meta property="og:image:width" content="1200" />
         <meta property="og:image:height" content="630" />
-        <meta property="og:site_name" content="TokenHealthScan" />
+        <meta property="og:site_name" content="Token Health Scan" />
         <meta property="article:published_time" content="2025-06-23T00:00:00Z" />
         <meta property="article:modified_time" content="2025-06-23T00:00:00Z" />
         <meta property="article:author" content="Token Health Scan Editors" />
         
         {/* Twitter Card tags */}
         <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:title" content="Token Sniffer vs TokenHealthScan: What's Better for Scanning Tokens?" />
-        <meta name="twitter:description" content="Compare Token Sniffer and TokenHealthScan to find the best crypto token scanner. Learn how to avoid scams, spot legit projects, and invest smarter in DeFi." />
+        <meta name="twitter:title" content="Token Sniffer vs Token Health Scan: What's Better for Scanning Tokens?" />
+        <meta name="twitter:description" content="Compare Token Sniffer and Token Health Scan to find the best crypto token scanner. Learn how to avoid scams, spot legit projects, and invest smarter in DeFi." />
         <meta name="twitter:image" content="https://tokenhealthscan.com/lovable-uploads/token-sniffer-vs-tokenhealthscan-cover.png" />
         
         {/* Additional SEO tags */}
@@ -101,10 +101,10 @@ export default function TokenSnifferComparison() {
             />
             
             <p className="text-lg text-muted-foreground mb-4 leading-relaxed">
-              In decentralized finance (DeFi), rapid token launches and limited regulation create high risk. Without scanning tools, investors face threats like honeypots, rug pulls, and hidden minting privileges. Using scanners helps reduce these risks, which is why <Link to="/" className="text-primary hover:underline font-medium">TokenHealthScan</Link> was built to provide comprehensive analysis.
+              In decentralized finance (DeFi), rapid token launches and limited regulation create high risk. Without scanning tools, investors face threats like honeypots, rug pulls, and hidden minting privileges. Using scanners helps reduce these risks, which is why <Link to="/" className="text-primary hover:underline font-medium">Token Health Scan</Link> was built to provide comprehensive analysis.
             </p>
             <p className="text-lg text-muted-foreground leading-relaxed">
-              This guide compares <a href="https://tokensniffer.com/" target="_blank" rel="nofollow noopener noreferrer" className="text-primary hover:underline font-medium">Token Sniffer</a> and TokenHealthScan — two leading token analysis tools — based on scope, data depth, and real-world usefulness.
+              This guide compares <a href="https://tokensniffer.com/" target="_blank" rel="nofollow noopener noreferrer" className="text-primary hover:underline font-medium">Token Sniffer</a> and Token Health Scan — two leading token analysis tools — based on scope, data depth, and real-world usefulness.
             </p>
           </section>
 
@@ -119,7 +119,7 @@ export default function TokenSnifferComparison() {
               If you only want fast contract checks, <a href="https://tokensniffer.com/" target="_blank" rel="nofollow noopener noreferrer" className="text-primary hover:underline font-medium">Token Sniffer</a> works.
             </p>
             <p className="text-lg text-muted-foreground leading-relaxed">
-              But if you're serious about avoiding scams and finding real opportunities, <Link to="/" className="text-primary hover:underline font-medium">TokenHealthScan</Link> provides the insights you actually need — from verified API sources like <a href="https://coingecko.com/" target="_blank" rel="nofollow noopener noreferrer" className="text-primary hover:underline font-medium">CoinGecko</a>, not guesswork.
+              But if you're serious about avoiding scams and finding real opportunities, <Link to="/" className="text-primary hover:underline font-medium">Token Health Scan</Link> provides the insights you actually need — from verified API sources like <a href="https://coingecko.com/" target="_blank" rel="nofollow noopener noreferrer" className="text-primary hover:underline font-medium">CoinGecko</a>, not guesswork.
             </p>
           </section>
 

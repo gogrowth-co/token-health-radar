@@ -35,7 +35,7 @@ export default function AgentActionPlan({ actions }: AgentActionPlanProps) {
       </CardHeader>
       <CardContent>
         <ol className="space-y-3">
-          {actions.slice(0, 8).map((action, i) => {
+          {actions.map((action, i) => {
             const priority = action.priority || "low";
             const styles = PRIORITY_STYLES[priority] || PRIORITY_STYLES.low;
             return (

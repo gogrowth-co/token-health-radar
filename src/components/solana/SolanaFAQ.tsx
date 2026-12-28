@@ -50,7 +50,7 @@ export default function SolanaFAQ() {
               <ul className="list-disc list-inside mt-2 space-y-1">
                 <li><strong>Solscan</strong> to monitor token creation and activity</li>
                 <li><strong>Dune Analytics</strong> to visualize trends across launchpads</li>
-                <li><strong>TokenHealthScan (THS)</strong> to analyze token safety and legitimacy</li>
+                <li><strong>Token Health Scan (THS)</strong> to analyze token safety and legitimacy</li>
               </ul>
               These tools help filter signal from noise in a chaotic ecosystem.
             </AccordionContent>
@@ -74,7 +74,7 @@ export default function SolanaFAQ() {
                 <li>No renounced mint authority</li>
                 <li>Suspicious trading patterns or bot activity</li>
               </ul>
-              Use tools like TokenHealthScan to get automated risk assessments before investing.
+              Use tools like Token Health Scan to get automated risk assessments before investing.
             </AccordionContent>
           </AccordionItem>
         </Accordion>

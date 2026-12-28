@@ -31,7 +31,7 @@ export default function Landing() {
         <meta property="og:image" content="https://tokenhealthscan.com/lovable-uploads/tokenhealthscan-og.png" />
         <meta property="og:image:width" content="1200" />
         <meta property="og:image:height" content="630" />
-        <meta property="og:site_name" content="TokenHealthScan" />
+        <meta property="og:site_name" content="Token Health Scan" />
         
         {/* Twitter Card tags */}
         <meta name="twitter:card" content="summary_large_image" />

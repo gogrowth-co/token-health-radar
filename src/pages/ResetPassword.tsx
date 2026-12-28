@@ -3,7 +3,7 @@ import { Helmet } from "react-helmet-async";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
+import { Card, CardHeader, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { toast } from "@/components/ui/use-toast";
 import { supabase } from "@/integrations/supabase/client";
@@ -101,7 +101,7 @@ export default function ResetPassword() {
         {isRecovery ? (
           <>
             <CardHeader>
-              <CardTitle>Set a new password</CardTitle>
+              <h1 className="text-xl font-semibold leading-tight tracking-tight">Set a new password</h1>
               <CardDescription>Choose a password with at least 6 characters.</CardDescription>
             </CardHeader>
             <CardContent>
@@ -142,7 +142,7 @@ export default function ResetPassword() {
         ) : (
           <>
             <CardHeader>
-              <CardTitle>Reset your password</CardTitle>
+              <h1 className="text-xl font-semibold leading-tight tracking-tight">Reset your password</h1>
               <CardDescription>
                 {linkSent
                   ? "If an account exists for that email, a reset link is on its way. Check your inbox and spam folder."

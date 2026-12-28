@@ -14,9 +14,8 @@ export default function Navbar() {
         <div className="flex items-center gap-4 sm:gap-6">
           <Link to="/" className="flex min-h-[44px] items-center space-x-2">
             <BrandMark className="h-8 w-8" />
-            <span className="text-base font-semibold tracking-tight">
-              <span className="hidden sm:inline">TokenHealthScan</span>
-              <span className="sm:hidden">THS</span>
+            <span className="whitespace-nowrap text-base font-semibold tracking-tight">
+              Token Health Scan
             </span>
           </Link>
           
@@ -47,7 +46,10 @@ export default function Navbar() {
         </div>
         
         <div className="flex items-center gap-1 sm:gap-2">
-          <ThemeToggle />
+          {/* on a phone the theme switch lives in the menu, so the full brand name fits beside the Scan button */}
+          <div className="hidden sm:block">
+            <ThemeToggle />
+          </div>
           {/* the primary action stays visible below the full menu too */}
           <Button asChild size="sm" className="h-9 px-4 xl:hidden">
             <Link to="/">Scan</Link>

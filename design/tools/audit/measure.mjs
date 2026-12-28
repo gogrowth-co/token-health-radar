@@ -24,7 +24,8 @@ const lum = ([r, g, b]) => { const f = v => { v /= 255; return v <= 0.03928 ? v 
 const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
 const out = [];
 const b = await NA.launch(chromium, { headless: true });
-for (const theme of ['dark', 'light']) for (const [w, h] of [[390, 844], [1440, 900]]) {
+const [TH, WI] = [process.argv[3], Number(process.argv[4]) || 0]; // optional: one theme and one width, so the four parts run side by side
+for (const theme of ['dark', 'light'].filter(t => !TH || t === TH)) for (const [w, h] of [[390, 844], [1440, 900]].filter(x => !WI || x[0] === WI)) {
   const ctx = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, isMobile: w < 700, hasTouch: w < 700, colorScheme: theme, reducedMotion: 'reduce' });
   await ctx.addCookies([{ name: 'ths_consent', value: 'deny', url: B }]);
   await ctx.addInitScript(t => { try { localStorage.setItem('theme', t); } catch {} }, theme);

@@ -12,7 +12,7 @@ export default function TypesOfScansSection() {
           <h3 className="text-2xl font-bold mb-4">Smart Contract Security Scans</h3>
           <img 
             src="/lovable-uploads/ths-smart-contract-security-risks.png" 
-            alt="Screenshot of TokenHealthScan security analysis showing red warning flags for a risky token including honeypot detection, mint function risks, and ownership concerns"
+            alt="Screenshot of Token Health Scan security analysis showing red warning flags for a risky token including honeypot detection, mint function risks, and ownership concerns"
             className="w-full mb-6 rounded-lg shadow-lg"
             loading="lazy"
           />
@@ -46,7 +46,7 @@ export default function TypesOfScansSection() {
           <h3 className="text-2xl font-bold mb-4">Liquidity Verification</h3>
           <img 
             src="/lovable-uploads/ths-liquidity-verification.png" 
-            alt="TokenHealthScan liquidity analysis dashboard showing liquidity pool health, trading volume metrics, and holder distribution charts for comprehensive token assessment"
+            alt="Token Health Scan liquidity analysis dashboard showing liquidity pool health, trading volume metrics, and holder distribution charts for comprehensive token assessment"
             className="w-full mb-6 rounded-lg shadow-lg"
             loading="lazy"
           />

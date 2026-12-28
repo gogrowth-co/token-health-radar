@@ -97,11 +97,12 @@ export default function AgentDirectory() {
 
         {/* Filters */}
         <div className="flex flex-wrap gap-3 items-center">
-          <div className="max-w-sm flex-1">
+          <div className="w-full sm:max-w-md sm:flex-1">
             <AgentSearchInput />
           </div>
+          <span className="text-sm text-muted-foreground" id="agent-list-chain">Show agents on</span>
           <Select value={chain} onValueChange={setChain}>
-            <SelectTrigger className="w-[140px]">
+            <SelectTrigger className="w-[140px]" aria-labelledby="agent-list-chain">
               <SelectValue placeholder="Chain" />
             </SelectTrigger>
             <SelectContent>

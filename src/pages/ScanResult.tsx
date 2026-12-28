@@ -561,7 +561,7 @@ export default function ScanResult() {
           ]}
           onCategoryClick={handleCategoryClick}
           meta={scanData?.lastUpdated
-            ? `Generated on ${new Date(scanData.lastUpdated).toLocaleDateString('en-US', { year: 'numeric', month: 'numeric', day: 'numeric' })} · Updated Weekly${scanData.scoringVersion ? ` · Scoring v${scanData.scoringVersion}` : ''}`
+            ? `Generated on ${new Date(scanData.lastUpdated).toLocaleDateString('en-US', { year: 'numeric', month: 'numeric', day: 'numeric' })}${scanData.scoringVersion ? ` · Scoring v${scanData.scoringVersion}` : ''}`
             : undefined}
           action={
             <DownloadReportButton

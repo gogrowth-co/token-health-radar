@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Menu, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import ThemeToggle from "./ThemeToggle";
 import { AuthButton } from "./auth/AuthButton";
 
 export default function MobileNav() {
@@ -45,6 +46,13 @@ export default function MobileNav() {
                 Home
               </Link>
               <Link 
+                to="/copilot" 
+                className="text-base font-medium py-3 px-3 rounded hover:bg-accent min-h-[44px] flex items-center"
+                onClick={closeNav}
+              >
+                Copilot
+              </Link>
+              <Link 
                 to="/ai-agents" 
                 className="text-base font-medium py-3 px-3 rounded hover:bg-accent min-h-[44px] flex items-center"
                 onClick={closeNav}
@@ -79,6 +87,10 @@ export default function MobileNav() {
               >
                 Pricing
               </Link>
+              <div className="flex items-center justify-between px-3 sm:hidden">
+                <span className="text-base font-medium">Light or dark</span>
+                <ThemeToggle />
+              </div>
               <div className="pt-4 border-t">
                 <AuthButton />
               </div>
