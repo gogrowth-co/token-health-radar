@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
-# apple.sh <yes|""> "<name>=<device type>;...": desktop Safari when asked, then each simulator in turn. One failure does not stop the rest.
+# apple.sh <yes|""> "<name>=<device type>;...": desktop Safari and its engine when asked, then each simulator in turn. One failure does not stop the rest.
 set -uo pipefail
 bad=0; touch check.log
 node design/tools/devices/serve.mjs dist 5394 > serve.log 2>&1 &
-npm install -g appium@3 --no-audit --no-fund && appium driver install xcuitest || exit 1
 if [ -n "$1" ]; then
   sudo safaridriver --enable; safaridriver -p 4444 > safaridriver.log 2>&1 & sleep 3
   node design/tools/devices/devices.mjs safari shots --name safari --sizes 1440x900 2>&1 | tee -a check.log || bad=1
+  export PW_DIR=$(mktemp -d); (cd "$PW_DIR" && npm init -y > /dev/null && npm install playwright@1.59.1 --no-audit --no-fund > /dev/null && npx playwright install webkit > /dev/null)
+  node design/tools/devices/devices.mjs webkit shots --name webkit --sizes 1440x900,1024x768 2>&1 | tee -a check.log || bad=1
 fi
+[ -z "$2" ] && exit $bad
+npm install -g appium@3 --no-audit --no-fund && appium driver install xcuitest || exit 1
 appium --port 4723 --log-level info > appium.log 2>&1 &
 for i in $(seq 30); do curl -sf http://127.0.0.1:4723/status > /dev/null && break; sleep 2; done
 RT=$(xcrun simctl list runtimes -j | python3 -c "import json,sys;r=[x for x in json.load(sys.stdin)['runtimes'] if x['isAvailable'] and x['platform']=='iOS'];r.sort(key=lambda x:[int(n) for n in x['version'].split('.')]);print(r[-1]['identifier'])")
