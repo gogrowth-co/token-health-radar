@@ -1071,23 +1071,36 @@ const HAND: Array<[string, string, string[]]> = [
 ];
 for (const [a, exchange, own] of HAND) if (!BY_ADDRESS.has(a)) BY_ADDRESS.set(a, { exchange, own });
 
+// A symbol is not an identity: any Solana token can call itself GT. Where we know the CoinGecko id of an exchange's own token, a token
+// with that symbol and ANOTHER id is not it (hostile review, 2026-12-28). An unknown id falls back to the symbol, the cautious side:
+// the wallet then counts as the issuer's.
+const OWN_IDS: Record<string, string[]> = {
+  BNB: ['binancecoin'], LEO: ['leo-token'], BGB: ['bitget-token'], GT: ['gatechain-token'], KCS: ['kucoin-shares'], MX: ['mx-token'], OKB: ['okb'],
+  CRO: ['crypto-com-chain'], MNT: ['mantle'], HT: ['huobi-token'], HTX: ['htx-dao'], NEXO: ['nexo'], WOO: ['woo-network'],
+};
+const isOwn = (hit: { own: string[] }, symbol: string | null, coingeckoId?: string | null): boolean => {
+  const s = symbol?.toUpperCase();
+  if (!s || !hit.own.includes(s)) return false;
+  return !(coingeckoId && OWN_IDS[s]) || OWN_IDS[s].includes(coingeckoId);
+};
+
 /** The exchange, when this wallet is on its list AND the token is that exchange's own: there the wallet may be the issuer's. */
-export function issuerExchangeOf(address: string, symbol: string | null): string | null {
+export function issuerExchangeOf(address: string, symbol: string | null, coingeckoId?: string | null): string | null {
   const hit = BY_ADDRESS.get(address.toLowerCase());
-  return hit && symbol && hit.own.includes(symbol.toUpperCase()) ? hit.exchange : null;
+  return hit && isOwn(hit, symbol, coingeckoId) ? hit.exchange : null;
 }
 
-export function exchangeOf(address: string, symbol: string | null): string | null {
+export function exchangeOf(address: string, symbol: string | null, coingeckoId?: string | null): string | null {
   const hit = BY_ADDRESS.get(address.toLowerCase());
-  return hit && !(symbol && hit.own.includes(symbol.toUpperCase())) ? hit.exchange : null;
+  return hit && !isOwn(hit, symbol, coingeckoId) ? hit.exchange : null;
 }
 
 /** Solana: the wallet that OWNS the token account, exact case (a lowercased Solana address is a different address). */
-export function solanaExchangeOf(owner: string | undefined, symbol: string | null): string | null {
+export function solanaExchangeOf(owner: string | undefined, symbol: string | null, coingeckoId?: string | null): string | null {
   const hit = owner ? BY_SOLANA_OWNER.get(owner) : undefined;
-  return hit && !(symbol && hit.own.includes(symbol.toUpperCase())) ? hit.exchange : null;
+  return hit && !isOwn(hit, symbol, coingeckoId) ? hit.exchange : null;
 }
-export function solanaIssuerExchangeOf(owner: string | undefined, symbol: string | null): string | null {
+export function solanaIssuerExchangeOf(owner: string | undefined, symbol: string | null, coingeckoId?: string | null): string | null {
   const hit = owner ? BY_SOLANA_OWNER.get(owner) : undefined;
-  return hit && symbol && hit.own.includes(symbol.toUpperCase()) ? hit.exchange : null;
+  return hit && isOwn(hit, symbol, coingeckoId) ? hit.exchange : null;
 }

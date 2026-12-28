@@ -49,7 +49,7 @@ interface ReportData {
     overallScore: number | null;
     partial?: string[] | null;
     notice?: { status: "moved" | "bridged" | "labelled"; label?: string; text: string; newSymbol?: string | null; sourceUrl?: string | null } | null;
-    limits?: Array<{ code: string; max: number; text: string }>; // 3.x only, with the two below
+    limits?: Array<{ code: string; max: number; text: string; source?: string }>; // 3.x only, with the two below
     limitLine?: string | null;
     dimensionNotes?: Record<string, { limit: string | null; partial: string[] }>;
     scores: Record<"security" | "tokenomics" | "liquidity" | "community" | "development", number | null>;

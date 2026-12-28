@@ -297,7 +297,11 @@ export function overallLimits(rec: ScanRecord): Limit[] {
   if (failed) out.push({ code: 'issuer_failed', max: 20, text: failed.what });
   if (barelyTrades(rec)) out.push({ code: 'barely_trades', max: 20, text: 'It barely trades' });
   const cost = val(rec.liquidity.slippage_10k_pct);
-  if (cost !== null && cost >= 20) out.push(busyElsewhere(rec) ? { code: 'costly_exit_here', max: 100, text: `Selling $10,000 on this network would lose about ${Math.round(cost)}%` } : { code: 'costly_exit', max: 35, text: `Selling $10,000 would lose about ${Math.round(cost)}%` });
+  // `cost` is the best quote on any network the token lives on; `here` is the scanned network's own, when that is a different figure.
+  // "On this network" always carries this network's number, never another one's (hostile review, 2026-12-28).
+  const here = val(rec.liquidity.slippage_10k_here_pct) ?? cost;
+  if (cost !== null && cost >= 20 && !busyElsewhere(rec)) out.push({ code: 'costly_exit', max: 35, text: `Selling $10,000 would lose about ${Math.round(cost)}%` });
+  else if (here !== null && here >= 20) out.push({ code: 'costly_exit_here', max: 100, text: `Selling $10,000 on this network would lose about ${Math.round(here)}%` });
   const few = fewWallets(rec);
   if (few) out.push({ code: 'few_wallets', max: few.max, text: few.text });
   const un = unlock90(rec);

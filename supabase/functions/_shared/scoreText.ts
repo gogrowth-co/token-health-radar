@@ -168,6 +168,8 @@ export function limitLine(s: V3Score): string | null {
   if (!l) return null;
   return `${l.held ? "" : "Found: "}${l.held ? l.headline : lower(l.headline)}.${l.others.length ? ` Also found: ${l.others.map(lower).join("; ")}.` : ""}`;
 }
+/** A finding that holds the score down. A notice or a caution (max 100) is shown, in plain colours: it is not a danger. */
+export const hasDanger = (s: V3Score): boolean => (s.limits ?? []).some((l) => l.max < 100);
 /** The public records behind the findings that have one (a failed issuer, a notice): the site's name and its link. */
 export function limitSources(s: V3Score): Array<{ site: string; url: string }> {
   const out: Array<{ site: string; url: string }> = [];

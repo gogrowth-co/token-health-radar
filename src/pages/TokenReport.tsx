@@ -35,7 +35,7 @@ import {
 } from "lucide-react";
 import { Loader2 } from "lucide-react";
 import { isScore, notScoredReason, scoreBand, scoreLabel, type MaybeScore } from "@/utils/scoreDisplay";
-import { SCOPE_LINE, SECURITY_LINE, WEIGHT_LINES } from "../../supabase/functions/_shared/scoreText";
+import { SCOPE_LINE, SECURITY_LINE, WEIGHT_LINES, hasDanger, limitSources } from "../../supabase/functions/_shared/scoreText";
 import {
   generateTokenTitle,
   generateTokenDescription,
@@ -575,11 +575,19 @@ export default function TokenReport() {
 
         {v3 && !noScores && (
           <section className="mb-8" role="note" data-score-limits>
-            <Card className={metadata.limitLine ? "border-red-600/60" : undefined}>
+            <Card className={hasDanger(metadata as any) ? "border-red-600/60" : undefined}>
               <CardContent className="pt-6 flex gap-3">
-                {metadata.limitLine ? <AlertTriangle className="h-5 w-5 shrink-0 text-red-600 dark:text-red-400" /> : <Info className="h-5 w-5 shrink-0 text-muted-foreground" />}
+                {hasDanger(metadata as any) ? <AlertTriangle className="h-5 w-5 shrink-0 text-red-600 dark:text-red-400" /> : <Info className="h-5 w-5 shrink-0 text-muted-foreground" />}
                 <div className="space-y-2">
                   {metadata.limitLine && <p className="leading-relaxed font-medium">{metadata.limitLine}</p>}
+                  {limitSources(metadata as any).length > 0 && (
+                    <p className="text-sm" data-score-sources>
+                      {limitSources(metadata as any).length > 1 ? "Sources: " : "Source: "}
+                      {limitSources(metadata as any).map((x, i) => (
+                        <span key={x.url}>{i > 0 ? ", " : ""}<a href={x.url} target="_blank" rel="noopener noreferrer nofollow" className="underline">{x.site}</a></span>
+                      ))}
+                    </p>
+                  )}
                   <p className="text-sm text-muted-foreground">{SCOPE_LINE}</p>
                 </div>
               </CardContent>

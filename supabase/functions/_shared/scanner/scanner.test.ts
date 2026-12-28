@@ -1965,7 +1965,7 @@ Deno.test('http: a website that blocks bots keeps answering "blocked", it never 
 import { solanaExchangeOf, solanaIssuerExchangeOf } from './exchange-wallets.ts';
 import { NOTICES, noticeFor } from './issuers.ts';
 import { otherNetworks, pickBestQuotes } from './collect.ts';
-import { limitSources, verdictText } from '../scoreText.ts';
+import { hasDanger, limitSources, verdictText } from '../scoreText.ts';
 
 Deno.test('test 4: a Solana wallet an exchange publishes is that exchange, by the exact-case owner', () => {
   const bybit = '42brAgAVNzMBP7aaktPvAmBSPEkehnFQejiZc53EpJFd', gate = 'CLNEVwuSAiGsvPtE74yLhda4beNfd8qfZXVKkUcAJZDL', mexc = '5PAhQiYdLBd6SVdjzBQDxUAEFyDdF5ExNPQfcscnPRj5';
@@ -1986,14 +1986,19 @@ Deno.test('test 4: a notice is shown with its source and limits nothing', () => 
   assertEquals([s.overall, s.limits!.map((l) => [l.code, l.max])], [plain.overall, [['notice', 100]]] as any);
   assert(s.limits![0].text.includes('Chapter 11') && s.limits![0].source!.startsWith('https://'));
   assertEquals(limitSources(s as any), [{ site: 'cointelegraph.com', url: NOTICES.movement.source }]);
+  const f0 = scoreRecord(good3({ 'market.coingecko_id': ok('dohrnii-2', ref) }));
+  assertEquals([f0.overall, f0.limits![0].code, f0.limits![0].source], [20, 'issuer_failed', FAILED_ISSUERS['dohrnii-2'].source]);
   assert(!verdictText(s as any).includes('High risk')); // an accusation or a related bankruptcy is not a verdict
   assertEquals(noticeFor(null, '0x1', '0xabc'), null);
   // undecided cases must say so, every entry carries a date and a link we read
   for (const [id, n] of Object.entries(NOTICES)) assert(/^https:\/\//.test(n.source) && /20\d\d/.test(n.text) && !/\bfraudster|scam\b/i.test(n.text), id);
-  for (const id of ['zerebro', 'ben-pasternak', 'unicoin-2']) assert(/No court has ruled/.test(NOTICES[id].text), id);
+  // whatever is only charged or alleged must say that nothing is decided, or name who alleges it: for EVERY entry, also future ones
+  for (const [id, n] of Object.entries(NOTICES)) if (/accuses|charged|lawsuit|class action/i.test(n.text)) assert(/No court has ruled|is not decided/.test(n.text), id);
+  for (const [id, n] of Object.entries(NOTICES)) assert(!/\b(fraudsters?|scam(mer)?s?|ponzi|rug ?pull|stole|criminal)\b/i.test(n.text) || /alleged/.test(n.text), id);
+  for (const [id, f] of Object.entries(FAILED_ISSUERS)) assert(!/\b(scam|ponzi|rug ?pull)\b/i.test(f.what), id);
+  assert(hasDanger(f0 as any) && !hasDanger(s as any)); // red is for findings that limit
   // a failed issuer still limits, and now carries its source
-  const f = scoreRecord(good3({ 'market.coingecko_id': ok('dohrnii-2', ref) }));
-  assertEquals([f.overall, f.limits![0].code, f.limits![0].source], [20, 'issuer_failed', FAILED_ISSUERS['dohrnii-2'].source]);
+
 });
 
 Deno.test('test 4: no circulating figure anywhere is listed as a caution, a source that did not answer is not', () => {
@@ -2021,4 +2026,25 @@ Deno.test('test 4: the sell cost is the best quote on any of the token\'s networ
   const nets = otherNetworks('0x1', ok({ ethereum: { address: '0xa', decimals: 18 }, 'binance-smart-chain': { address: '0xb', decimals: 18 }, monad: { address: '0xc', decimals: 18 }, solana: { address: 'So', decimals: null } }, ref) as any);
   assertEquals(nets, [{ chainId: '0x38', address: '0xb', decimals: 18 }]); // not the scanned one, not a network we do not scan, not one without decimals
   assertEquals(otherNetworks('0x1', undefined), []);
+});
+
+Deno.test('test 4 review: a quote service that is down here is never replaced by another network; "on this network" carries this network\'s number', () => {
+  const q = (a: any, b: any) => ({ slippage_10k_pct: typeof a === 'number' ? ok(a, ref) : unknown<number>(a), slippage_100k_pct: typeof b === 'number' ? ok(b, ref) : unknown<number>(b) });
+  for (const down of ['rate_limited', 'timeout', 'provider_failed', 'circuit_open']) {
+    const kept = pickBestQuotes(q(down, down), [{ chainId: '0x1', quotes: q(62, 90) }]);
+    assertEquals([kept.slippage_10k_pct.reason, kept.slippage_100k_pct.reason, kept.slippage_10k_here_pct], [down, down, undefined] as any);
+  }
+  // the best quote limits; this network's own figure is what "on this network" says
+  const liq = (best: number, here: number | null, volume: number) => {
+    const rec = good3({ 'liquidity.slippage_10k_pct': ok(best, ref), 'market.volume_24h_usd': ok(volume, ref), 'liquidity.dex_volume_24h_usd': ok(volume, ref) });
+    if (here !== null) (rec.liquidity as any).slippage_10k_here_pct = ok(here, ref);
+    return scoreRecord(rec).limits!.map((l) => [l.code, l.max, l.text.match(/\d+%/)?.[0]]);
+  };
+  assertEquals(liq(25, 34, 5_000_000), [['costly_exit_here', 100, '34%']]); // busy elsewhere: this network's 34, never the other network's 25
+  assertEquals(liq(8, 24, 400_000), [['costly_exit_here', 100, '24%']]); // APR: no limit from the best quote, the local cost is still told
+  assertEquals(liq(24, null, 400_000), [['costly_exit', 35, '24%']]);
+  assertEquals(liq(3, null, 400_000), []);
+  // a symbol is not an identity: a token that calls itself GT is not Gate's own
+  const gate = 'CLNEVwuSAiGsvPtE74yLhda4beNfd8qfZXVKkUcAJZDL';
+  assertEquals([solanaIssuerExchangeOf(gate, 'GT', 'some-memecoin'), solanaExchangeOf(gate, 'GT', 'some-memecoin'), solanaIssuerExchangeOf(gate, 'GT', 'gatechain-token'), solanaIssuerExchangeOf(gate, 'GT', null)], [null, 'gate', 'gate', 'gate']);
 });

@@ -202,9 +202,10 @@ export const solanaAdapter: ChainAdapter = {
           // A wallet an exchange publishes as its own is thousands of customers, and Raydium's pool authority is a pool: neither is
           // "one of ten wallets" (ZEREBRO read 76% in ten wallets with Bybit's 46% among them; the true figure was 22%).
           const sym = market?.symbol && usable(market.symbol) ? String(market.symbol.value) : null;
+          const cgId = market?.coingecko_id && usable(market.coingecko_id) ? String(market.coingecko_id.value) : null;
           for (const h of holders) {
             const known = h.owner ? KNOWN_OWNERS[h.owner] : undefined;
-            const issuer = solanaIssuerExchangeOf(h.owner, sym), ex = solanaExchangeOf(h.owner, sym);
+            const issuer = solanaIssuerExchangeOf(h.owner, sym, cgId), ex = solanaExchangeOf(h.owner, sym, cgId);
             if (known) Object.assign(h, { category: known.category, category_confidence: 'high', label: known.name, label_source: 'onchain_program' });
             else if (h.category !== 'unknown') continue; // a program-owned account is whatever its program says
             else if (issuer) Object.assign(h, { category: 'project_controlled', category_confidence: 'high', label: `${issuer}, the exchange that issued this token`, label_source: 'issuer_exchange' });
@@ -303,16 +304,16 @@ export const solanaAdapter: ChainAdapter = {
     };
   },
 
-  async sellQuotes(ctx, mint, decimals, priceUsd) {
+  async sellQuotes(ctx, mint, decimals, priceUsd, _chainId, side = false) {
     // Real sell quotes from Jupiter; slippage relative to a $100 reference quote on the same route.
     const quote = async (usd: number) => {
       const amount = BigInt(Math.floor((usd / priceUsd) * 10 ** decimals));
-      return ctx.fetchJson('jupiter_quote', `https://lite-api.jup.ag/swap/v1/quote?inputMint=${mint}&outputMint=${USDC_MINT}&amount=${amount}&slippageBps=5000`, {
+      return ctx.fetchJson(side ? 'jupiter_quote_side' : 'jupiter_quote', `https://lite-api.jup.ag/swap/v1/quote?inputMint=${mint}&outputMint=${USDC_MINT}&amount=${amount}&slippageBps=5000`, {
         excerpt: (d) => ({ inAmount: d.inAmount, outAmount: d.outAmount }),
         retries: 3,
       }).then((r) => (r.ok && r.data?.outAmount ? { ok: true as const, rate: Number(r.data.outAmount) / 1e6 / (Number(amount) / 10 ** decimals), ref: r.ref } : { ok: false as const, reason: quoteReason(r), ref: r.ref }));
     };
-    return sellImpact(quote, mint === USDC_MINT);
+    return sellImpact(quote, mint === USDC_MINT, side ? priceUsd : undefined);
   },
 };
 
@@ -324,6 +325,7 @@ export const quoteReason = (r: { ok: boolean; reason?: any; status?: number | nu
 export async function sellImpact(
   quote: (usd: number) => Promise<{ ok: true; rate: number; ref: SourceRef } | { ok: false; reason: any; ref: SourceRef }>,
   skip = false,
+  expectRate?: number, // the market price, for a quote on ANOTHER network: a contract with other decimals or another asset must not pass as this token
 ): Promise<{ slippage_10k_pct: Field<number>; slippage_100k_pct: Field<number> }> {
   if (skip) {
     const f = unknown<number>('not_applicable', 'quote asset', [], { unit: 'pct' });
@@ -331,6 +333,10 @@ export async function sellImpact(
   }
   // Aggregator quote APIs rate-limit bursts (Jupiter lite-api 429s on back-to-back calls): space them out.
   const ref = await quote(100);
+  if (expectRate && ref.ok && !(ref.rate > expectRate / 2 && ref.rate < expectRate * 2)) {
+    const f = unknown<number>('failed_plausibility', `a $100 sale there prices the token at ${ref.rate}, the market price is ${expectRate}: not the same asset or not the same decimals`, [ref.ref], { unit: 'pct' });
+    return { slippage_10k_pct: f, slippage_100k_pct: f };
+  }
   const at = async (usd: number): Promise<Field<number>> => {
     if (!ref.ok) return unknown(ref.reason, 'reference quote failed', [ref.ref], { unit: 'pct' });
     await new Promise((r) => setTimeout(r, 1100));

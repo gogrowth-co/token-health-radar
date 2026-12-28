@@ -1,6 +1,6 @@
 import { AlertTriangle, Info } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { SCOPE_LINE, isLabelled, limitSources, limitSummary, networkNote, noOverallText, type V3Score } from "../../supabase/functions/_shared/scoreText";
+import { SCOPE_LINE, hasDanger, isLabelled, limitSources, limitSummary, networkNote, noOverallText, type V3Score } from "../../supabase/functions/_shared/scoreText";
 
 /**
  * What holds the overall score down, right under it (scoring 3.x). One message, three cases: a stablecoin or wrapped token gets its
@@ -12,7 +12,7 @@ export default function ScoreFindings({ scoring }: { scoring: V3Score }) {
   const noOverall = typeof scoring.overall !== "number";
 
   if (labelled || noOverall || found) {
-    const danger = !!found;
+    const danger = hasDanger(scoring);
     return (
       <Alert className={danger ? "border-red-500/50 bg-red-50 dark:bg-red-950/30" : "border-border bg-muted/40"} data-score-findings={labelled ? "label" : noOverall ? "no-overall" : "limit"}>
         {danger ? <AlertTriangle className="h-4 w-4 !text-red-600 dark:!text-red-400" /> : <Info className="h-4 w-4" />}

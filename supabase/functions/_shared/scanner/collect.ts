@@ -238,11 +238,15 @@ export async function collectLiquidity(ctx: ScanContext, chainId: string, addres
   }
   // A token that lives on several networks is sold where it is cheapest. APR read "Selling $10,000 would lose about 24%" from its
   // Ethereum pools while the same sale on BNB Chain lost 8% (fourth unseen test). Asked only when a better quote could change anything.
-  if (quotePrice && !fullMarks(slip)) slip = await bestSellQuotes(ctx, chainId, slip, quotePrice, platforms);
+  if (quotePrice && !fullMarks(slip) && (answered(slip.slippage_10k_pct) || answered(slip.slippage_100k_pct))) slip = await bestSellQuotes(ctx, chainId, slip, quotePrice, platforms);
   return { ...base, ...slip };
 }
 
-type Quotes = Pick<LiquidityFacts, 'slippage_10k_pct' | 'slippage_100k_pct'>;
+type Quotes = Pick<LiquidityFacts, 'slippage_10k_pct' | 'slippage_100k_pct' | 'slippage_10k_here_pct'>;
+// A quote service that did not answer on the scanned network is a gap in this scan, and stays one: another network's figure must
+// never stand in for it (hostile review: Jupiter down plus a thin Ethereum copy read "selling loses 62%" and capped the token).
+const QUOTE_DOWN = /^(provider_failed|timeout|rate_limited|circuit_open|budget_exhausted)/;
+const answered = (f: Field<number>): boolean => usable(f) || (f.reason === 'no_data' && !f.lost);
 const fullMarks = (q: Quotes): boolean => usable(q.slippage_10k_pct) && q.slippage_10k_pct.value < 0.5 && usable(q.slippage_100k_pct) && q.slippage_100k_pct.value < 1;
 const NETWORK_NAME: Record<string, string> = { solana: 'Solana', '0x1': 'Ethereum', '0x38': 'BNB Chain', '0x2105': 'Base', '0xa4b1': 'Arbitrum', '0x89': 'Polygon', '0xa': 'Optimism' };
 /** The token's contracts on the other networks we scan, per CoinGecko. */
@@ -258,8 +262,9 @@ export function otherNetworks(chainId: string, platforms: MarketData['platforms'
 }
 /** Per sale size, the lowest loss found on any of the token's networks. A quote from another network says which one. */
 export function pickBestQuotes(own: Quotes, others: Array<{ chainId: string; quotes: Quotes }>): Quotes {
-  const best = (key: keyof Quotes): Field<number> => {
+  const best = (key: 'slippage_10k_pct' | 'slippage_100k_pct'): Field<number> => {
     let f = own[key], from: string | null = null;
+    if (!answered(f) || QUOTE_DOWN.test(String(f.reason ?? ''))) return f;
     for (const o of others) {
       const g = o.quotes[key];
       if (usable(g) && (!usable(f) || g.value < f.value)) { f = g; from = o.chainId; }
@@ -268,7 +273,8 @@ export function pickBestQuotes(own: Quotes, others: Array<{ chainId: string; quo
     const here = usable(own[key]) ? `${own[key].value}% on the scanned network` : 'no route on the scanned network';
     return { ...f, detail: `${f.detail ?? ''}; best quote, found on ${NETWORK_NAME[from] ?? from} (${here})`, sources: [...f.sources, ...own[key].sources] };
   };
-  return { slippage_10k_pct: best('slippage_10k_pct'), slippage_100k_pct: best('slippage_100k_pct') };
+  const ten = best('slippage_10k_pct');
+  return { slippage_10k_pct: ten, slippage_100k_pct: best('slippage_100k_pct'), ...(ten !== own.slippage_10k_pct ? { slippage_10k_here_pct: own.slippage_10k_pct } : {}) };
 }
 async function bestSellQuotes(ctx: ScanContext, chainId: string, own: Quotes, priceUsd: number, platforms: MarketData['platforms']): Promise<Quotes> {
   const nets = otherNetworks(chainId, platforms);
@@ -277,8 +283,10 @@ async function bestSellQuotes(ctx: ScanContext, chainId: string, own: Quotes, pr
   // scan is complete, and whether it is charged for).
   const side = new ScanContext();
   side.failProviders = ctx.failProviders;
+  // A bonus with a deadline: a slow quote service elsewhere must not hold this scan (a failed reference quote can take 30 s).
+  const late = <T>(p: Promise<T>): Promise<T | null> => { let id: ReturnType<typeof setTimeout> | undefined; return Promise.race([p, new Promise<null>((r) => { id = setTimeout(() => r(null), 12_000); })]).finally(() => clearTimeout(id)); };
   const others = await Promise.all(nets.map(async (n) => {
-    try { return { chainId: n.chainId, quotes: await adapterFor(n.chainId).sellQuotes(side, n.address, n.decimals, priceUsd, n.chainId) }; }
+    try { const quotes = await late(adapterFor(n.chainId).sellQuotes(side, n.address, n.decimals, priceUsd, n.chainId, true)); return quotes ? { chainId: n.chainId, quotes } : null; }
     catch { return null; } // another network's quote is a bonus: its failure never costs this scan anything
   }));
   return pickBestQuotes(own, others.filter((o): o is { chainId: string; quotes: Quotes } => !!o));
