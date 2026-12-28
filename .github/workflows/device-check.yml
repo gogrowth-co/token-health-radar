@@ -100,7 +100,10 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_7
+          ram-size: 4096M
           disable-animations: true
+          # swangle: with the default software graphics the emulator itself dies while Chrome draws (2026-12-28, 6 setups tried)
+          emulator-options: -no-window -gpu swangle_indirect -no-snapshot -noaudio -no-boot-anim
           script: bash design/tools/devices/android.sh
       - if: always()
         run: mkdir -p shots; cp *.log shots/ || true

@@ -220,6 +220,14 @@
 }
 
 @layer components {
+  /* a strip of tabs or filters that slides sideways: the faded edge says there is more, a grey bar under it only gets in the way */
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
   /* 5. layered glass: only for panels that float over a scene or the page light, a few per screen */
   .glass {
     background: hsl(var(--glass-bg));

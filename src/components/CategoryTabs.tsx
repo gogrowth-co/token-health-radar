@@ -125,7 +125,7 @@ export default function CategoryTabs({
   
   return (
     <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
-      <TabsList ref={stripRef} onScroll={readEnd} className={`mb-6 flex w-full snap-x justify-start overflow-x-auto md:grid md:grid-cols-5 ${atEnd ? "" : "max-md:[mask-image:linear-gradient(90deg,#000_82%,transparent)]"}`}>
+      <TabsList ref={stripRef} onScroll={readEnd} className={`mb-6 flex w-full snap-x no-scrollbar justify-start overflow-x-auto md:grid md:grid-cols-5 ${atEnd ? "" : "max-md:[mask-image:linear-gradient(90deg,#000_82%,transparent)]"}`}>
         <TooltipProvider>
           <Tooltip>
             <TooltipTrigger asChild>

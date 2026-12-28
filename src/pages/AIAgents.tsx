@@ -254,7 +254,7 @@ export default function AIAgents() {
 
         {/* Filters + Sort */}
         <div className="flex flex-wrap items-center gap-2 mb-6">
-          <div className="flex min-w-0 max-w-full gap-1.5 overflow-x-auto pb-1 max-md:[mask-image:linear-gradient(90deg,#000_82%,transparent)]">
+          <div className="flex min-w-0 max-w-full gap-1.5 no-scrollbar overflow-x-auto pb-1 max-md:[mask-image:linear-gradient(90deg,#000_82%,transparent)]">
             {FILTERS.map((f) => (
               <button
                 key={f.key}
