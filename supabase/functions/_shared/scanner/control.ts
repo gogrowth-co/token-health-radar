@@ -24,12 +24,14 @@ const OUT = new Set(['burn', 'dex_pool', 'lock_or_vesting', 'bridge', 'bonding_c
 export const isExcluded = (h: Holder): boolean => OUT.has(h.category) && h.category_confidence === 'high';
 // An ordinary wallet: not a contract, and nothing (not even a weak label) says it is an exchange, a pool, a lock or a burn address.
 export const isWallet = (h: Holder): boolean => (h.category === 'unknown' || h.category === 'project_controlled') && !isExcluded(h);
-const isMultisig = (h: Holder): boolean => h.category === 'project_controlled' && /^multisig wallet/.test(h.label ?? '');
+// two signers or more: a Safe with one signer is one key
+const isMultisig = (h: Holder): boolean => h.category === 'project_controlled' && Number((h.label ?? '').match(/^multisig wallet \((\d+) signature/)?.[1] ?? 0) >= 2;
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
-/** `realTotal`: the token's total supply per the market sources. A holder with more than that holds retired tokens (GT's old contract). */
-export function buildControl(holders: Field<Holder[]> | undefined, realTotal: number | null = null): ControlFacts {
+// A holder with more tokens than the market sources say exist (GT's old contract) is NOT taken out: a stale market total next to a
+// freshly minted 60% looks exactly the same, and that is the rug this limit exists for (second code review, 2026-12-27).
+export function buildControl(holders: Field<Holder[]> | undefined): ControlFacts {
   const none = (reason: any, detail: string, refs: SourceRef[] = []): ControlFacts => {
     const f = unknown<number>(reason, detail, refs, { unit: 'pct' });
     return { excluded_pct: f, top10_tradable_pct: f, wallets_top10_tradable_pct: f, wallet_top1_tradable_pct: f };
@@ -39,7 +41,7 @@ export function buildControl(holders: Field<Holder[]> | undefined, realTotal: nu
   if (list.some((h) => h.unchecked)) return none('provider_failed', 'could not check which of the largest holders are contracts', holders.sources);
   if (list.length < 10) return none('no_data', `the source lists only ${list.length} holders`, holders.sources);
   const sum = (hs: Holder[]) => hs.reduce((a, h) => a + h.pct, 0);
-  const out = (h: Holder) => isExcluded(h) || (realTotal !== null && realTotal > 0 && h.amount > realTotal);
+  const out = isExcluded;
   const excluded = sum(list.filter(out));
   const listed = sum(list);
   if (listed > 100.5) return none('failed_plausibility', `listed balances add up to ${r1(listed)}% of supply`, holders.sources);

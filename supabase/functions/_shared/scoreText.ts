@@ -190,8 +190,9 @@ export const dimensionLevel = (key: string, d: V3Dimension | undefined): { level
 /** One verdict for the API and the MCP tool. A finding that sets a limit always reads as high risk. */
 export function verdictText(s: V3Score): string {
   const found = limitLine(s);
-  if (isLabelled(s)) return `Not scored. ${s.token_class!.label}: ${s.token_class!.note}${found ? ` High risk. ${found}` : ""}`;
-  if (typeof s.overall !== "number") return `Not enough data. ${noOverallText(s)}${found ? ` High risk. ${found}` : ""}`;
+  const risky = s.limits?.some((l) => l.max < 100) ? " High risk." : ""; // a finding shown for this network only (max 100) is not a verdict
+  if (isLabelled(s)) return `Not scored. ${s.token_class!.label}: ${s.token_class!.note}${found ? `${risky} ${found}` : ""}`;
+  if (typeof s.overall !== "number") return `Not enough data. ${noOverallText(s)}${found ? `${risky} ${found}` : ""}`;
   const word = s.limits?.some((l) => l.max < 100) || s.overall < 40 ? "High risk token" : s.overall >= 80 ? "Healthy token" : s.overall >= 60 ? "Moderate risk token" : "Elevated risk token";
   const weakest = Object.entries(s.dimensions).filter(([, d]) => typeof d?.score === "number").sort(([, a], [, b]) => (a.score as number) - (b.score as number))[0];
   return `${s.partial?.length ? "Partial score. " : ""}${word} (${s.overall}/100).${found ? ` ${found}` : ""}${weakest ? ` Weakest dimension: ${weakest[0]} at ${weakest[1].score}/100.` : ""}${networkNote(s) ? ` ${networkNote(s)}` : ""}`;

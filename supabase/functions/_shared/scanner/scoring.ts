@@ -157,16 +157,16 @@ function tokenomics(rec: ScanRecord): DimensionScore {
     else if (supply.single) s.note('circulating_ratio', 'only one source reports the circulating supply');
   } else s.skip('circulating_ratio', why(rec.market.circulating_supply));
   if (held === null) return s.none(rec.chain.top_holders?.reason === 'failed_plausibility' && /incomplete/.test(rec.chain.top_holders.detail ?? '') ? 'holder list incomplete' : 'no holder list to read');
-  // MAGIC: the only source left out a bridge with 92% and the ten largest read 1.7%. No real token is this widely held on one reading.
-  if (held < 10 && rec.chain.top10_pct?.corroborated !== true) return s.none('holder list incomplete');
   if (!supply) return s.none('no source reports the circulating supply');
 
   const un = unlock90(rec, supply.low);
   const cap = Math.max(val(rec.market.max_supply) ?? 0, supply.low / supply.ratio);
-  if (un && !un.least) s.add('unlock_90d_pct_of_circ', un.pct, unlockBand(un.pct), 25);
-  else if (supply.low >= cap * 0.95) s.add('unlock_90d_pct_of_circ', 0, 25, 25); // nearly everything circulates: little is left to unlock
   // An incomplete schedule gives a minimum: it can cost points, never earn more than a missing one.
-  else if (un) { s.add('unlock_90d_min_pct_of_circ', un.pct, Math.min(NO_SCHEDULE, unlockBand(un.pct)), 25); s.note('unlock_90d_min_pct_of_circ', 'the unlock schedule is incomplete'); }
+  const least = () => { s.add('unlock_90d_min_pct_of_circ', un!.pct, Math.min(NO_SCHEDULE, unlockBand(un!.pct)), 25); s.note('unlock_90d_min_pct_of_circ', 'the unlock schedule is incomplete'); };
+  if (un && !un.least) s.add('unlock_90d_pct_of_circ', un.pct, unlockBand(un.pct), 25);
+  else if (un && un.pct > 0) least(); // a dated unlock outranks "nearly everything circulates"
+  else if (supply.low >= cap * 0.95) s.add('unlock_90d_pct_of_circ', 0, 25, 25); // nearly everything circulates: little is left to unlock
+  else if (un) least();
   else if (/^(provider_failed|timeout|rate_limited|circuit_open)/.test(why(rec.unlocks.emissions_source))) s.skip('unlock_90d_pct_of_circ', why(rec.unlocks.emissions_source));
   else { s.add('unlock_90d_pct_of_circ', null, NO_SCHEDULE, 25); s.note('unlock_90d_pct_of_circ', 'unlock schedule not found'); }
   const c = fewWallets(rec);

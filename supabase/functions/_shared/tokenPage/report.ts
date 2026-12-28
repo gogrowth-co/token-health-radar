@@ -2,7 +2,7 @@
 // the page the X QA already checks; keep the two in step until the script calls this function instead of building pages itself.
 // The report for token_reports, built from the scan's own inputs (no model text).
 // Scans of 3.x take their words from ../scoreText.ts; the tables below serve stored scans of 2.x.
-import { DEFILLAMA_LINE, SCOPE_LINE, SECURITY_LINE, asV3, inputSentence, isLabelled, limitLine, lowerFirst, missingText, noOverallText, noPublicCode, notScoredText, partialNotes } from "../scoreText.ts";
+import { DEFILLAMA_LINE, SCOPE_LINE, SECURITY_LINE, asV3, inputSentence, isLabelled, limitLine, lowerFirst, networkNote, missingText, noOverallText, noPublicCode, notScoredText, partialNotes } from "../scoreText.ts";
 export const DIMS = ["security", "liquidity", "tokenomics", "community", "development"];
 // The scan's own start time: the scores endpoint (token-health-mcp last_scanned_at) returns exactly this.
 export const scanTime = (scan) => scan.field_data?.scanned_at || scan.scanned_at;
@@ -88,7 +88,7 @@ function dimensionSectionV3(dim, d, at) {
 function v3Metadata(ds) {
   if (!ds) return {};
   return {
-    limits: ds.limits || [], average: ds.average ?? null, tokenClass: isLabelled(ds) ? ds.token_class : null, limitLine: limitLine(ds),
+    limits: ds.limits || [], average: ds.average ?? null, tokenClass: isLabelled(ds) ? ds.token_class : null, limitLine: [limitLine(ds), networkNote(ds)].filter(Boolean).join(' ') || null,
     dimensionNotes: Object.fromEntries(DIMS.map((k) => [k, { limit: ds.dimensions[k]?.limit?.text ?? null, partial: partialNotes(ds.dimensions[k]) }])),
   };
 }

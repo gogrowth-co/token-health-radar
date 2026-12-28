@@ -1873,8 +1873,8 @@ Deno.test('3.0 copies: under 10% of the supply on the scanned contract is a labe
   const s = scoreRecord(rec);
   assertEquals([s.overall, s.dimensions.security.score, s.limits!.map((l) => l.code)], [null, null, ['barely_trades']]); // the danger is still told
   // every source must agree: the SMALLEST reported total decides, and burned supply is not subtracted (STG burned 94% on its own contract)
-  const two = fakeRecord({ 'chain.total_supply_onchain': ok(1.5e8, ref), 'market.total_supply_market': { status: 'disputed', value: null, reason: 'sources_disagree', sources: [src('coingecko', 1e9), src('coinmarketcap', 20e9)] } as any });
-  assertEquals([classInputs(two).networkShare, classInputs(two).realTotal], [0.15, 20e9]);
+  const two = fakeRecord({ 'market.platform_count': ok(3, ref), 'chain.total_supply_onchain': ok(1.5e8, ref), 'market.total_supply_market': { status: 'disputed', value: null, reason: 'sources_disagree', sources: [src('coingecko', 1e9), src('coinmarketcap', 20e9)] } as any });
+  assertEquals([classInputs(two).networkShare, classInputs(fakeRecord({ 'chain.total_supply_onchain': ok(5e7, ref), 'market.total_supply_market': ok(1e9, ref), 'market.platform_count': ok(1, ref) })).networkShare], [0.15, null]); // one network: a stale total, not a copy
 });
 
 Deno.test('3.0 unlocks: an incomplete schedule gives a minimum that can only cost points; 25% of circulating in 90 days holds the total at 40 (ONDO)', () => {
@@ -1884,6 +1884,8 @@ Deno.test('3.0 unlocks: an incomplete schedule gives a minimum that can only cos
   const least = tok({ 'unlocks.unlock_90d_amount': ok(1.75e8, ref, { bound: 'lower' }) });
   assertEquals([least.limits![0].text, least.dimensions.tokenomics.inputs_used.unlock_90d_min_pct_of_circ, least.dimensions.tokenomics.partial?.unlock_90d_min_pct_of_circ.why], ['At least 35% of the circulating supply unlocks within 90 days', { value: 35, points: 0, max: 25 }, 'the unlock schedule is incomplete'] as any);
   const nothingSeen = tok({ 'unlocks.unlock_90d_amount': ok(0, ref, { bound: 'lower' }) }).dimensions.tokenomics;
+  const full = scoreRecord(good3({ 'unlocks.unlock_90d_amount': ok(3e8, ref, { bound: 'lower' }) })).dimensions.tokenomics; // all of it "circulates", yet 30% is dated to unlock
+  assertEquals([full.inputs_used.unlock_90d_pct_of_circ, full.inputs_used.unlock_90d_min_pct_of_circ.points], [undefined, 0] as any);
   assertEquals([nothingSeen.inputs_used.unlock_90d_min_pct_of_circ.points, tok({ 'unlocks.unlock_90d_amount': ok(1.2e8, ref) }).limits], [6, []] as any); // never more than a missing schedule; 24% is under the line
 });
 
@@ -1902,17 +1904,15 @@ Deno.test('3.0 wallets: a treasury in multisigs that fits inside the non-circula
   const rec = good3({}, [{ ...hold(98, 'project_controlled', 'high', 'bitfinex, the exchange that issued this token'), label_source: 'issuer_exchange' }, ...many(12, 0.1)]);
   assertEquals(fewWallets(rec)!.text, 'The exchange that issued it holds 98% of the supply on this network');
   assert(issuerExchangeOf('0x1d48963dd8fada6ab5c2c7b92eba81ecc5030270', 'LINK') === null);
-  // GT: one wallet holds more tokens than exist: retired, out of the base
-  const gt = buildControl(ok([{ ...hold(64), amount: 192e6 }, { ...hold(20), amount: 60e6 }, ...many(12, 1)], ref) as any, 117e6);
-  assertEquals([gt.excluded_pct.value, gt.wallet_top1_tradable_pct.value], [64, 55.6]);
+  // one signer is one key, whatever the contract is called
+  assertEquals(lim(good3(half, [{ ...hold(60, 'project_controlled', 'medium', 'multisig wallet (1 signature needed)'), amount: 6e8 }, ...many(12, 1)])), [['few_wallets', 40]]);
 });
 
 Deno.test('3.0 dead tokens and broken lists: volume alone decides "barely trades"; ten holders with 4% from one source is not a reading (MAGIC)', () => {
   assertEquals(lim(good3({ 'market.volume_24h_usd': ok(374, ref), 'liquidity.dex_volume_24h_usd': ok(374, ref), 'liquidity.live_liquidity_usd': ok(59_000, ref) })), [['barely_trades', 20]]); // Salt
-  const one = { 'chain.top10_pct': ok(4, ref) };
-  const magic = scoreRecord(good3(one, many(20, 0.4)));
-  assertEquals([magic.dimensions.tokenomics.score, magic.dimensions.tokenomics.reason, magic.overall], [null, 'holder list incomplete', null]);
-  assertEquals(scoreRecord(good3({}, many(20, 0.4))).dimensions.tokenomics.score, 100); // two sources agree: it really is that widely held
+  const magic = good3({ 'chain.top_holders': unknown('failed_plausibility', 'the holder list is incomplete: it accounts for 4.0% of supply') }); magic.control = buildControl(magic.chain.top_holders);
+  assertEquals([scoreRecord(magic).dimensions.tokenomics.score, scoreRecord(magic).dimensions.tokenomics.reason, scoreRecord(magic).overall], [null, 'holder list incomplete', null]);
+  assertEquals(scoreRecord(good3({ 'chain.top10_pct': ok(4, ref) }, many(20, 0.4))).dimensions.tokenomics.score, 100); // widely held on one reading is still a reading
   // 100 listed holders with 4% between them and 5,685 holders in all: the other 5,585 would hold 0.017% each, three times the smallest listed
   assert(holderListGap(Array.from({ length: 100 }, (_, i) => ({ pct: i < 10 ? 0.17 : 0.006 })), 5685)!.includes('incomplete'));
   assertEquals([holderListGap(Array.from({ length: 100 }, (_, i) => ({ pct: i < 10 ? 2.4 : 0.3 })), 400_000), holderListGap(many(20, 1), null)], [null, null]); // PEPE-like: fine
