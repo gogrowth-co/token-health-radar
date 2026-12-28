@@ -107,7 +107,7 @@ const highlightText = (text: string, searchTerm: string) => {
   
   return parts.map((part, index) => 
     regex.test(part) ? (
-      <mark key={index} className="bg-warning/10 px-0.5 rounded">
+      <mark key={index} className="rounded bg-warning/25 px-0.5 text-inherit">
         {part}
       </mark>
     ) : part
@@ -348,7 +348,7 @@ export default function TokenSearchAutocomplete({
 
       {/* Enhanced Results dropdown with dual-logo display */}
       {isOpen && (
-        <div className="absolute top-full left-0 right-0 z-50 mt-2 bg-card border border-border  rounded-xl shadow-lg max-h-80 overflow-y-auto">
+        <div className="off-scene absolute top-full left-0 right-0 z-50 mt-2 bg-card border border-border rounded-xl shadow-lg max-h-80 overflow-y-auto">
           {results.length > 0 ? (
             <div className="py-2">
               {results.map((token, index) => (

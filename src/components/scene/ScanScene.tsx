@@ -5,6 +5,8 @@ interface ScanSceneProps {
   horizon?: string;
   /** the same seed draws the same ground: pass the token address so every token has its own place */
   seed?: string;
+  /** the verdict behind the light; the scene repaints when it changes (a fresh scan, a scan that just succeeded) */
+  tone?: string;
   children?: ReactNode;
 }
 
@@ -73,7 +75,7 @@ function draw(canvas: HTMLCanvasElement, seed: string) {
   atm.addColorStop(0.22, `hsl(${tone} / 0.16)`); atm.addColorStop(0.55, "hsl(226 85% 58% / 0.07)"); atm.addColorStop(1, "hsl(226 85% 58% / 0)");
   ctx.fillStyle = atm; ctx.fillRect(0, 0, w, h);
   // the ground
-  const ground = ctx.createRadialGradient(cx, cy, R - Math.max(260, h * 0.6), cx, cy, R);
+  const ground = ctx.createRadialGradient(cx, cy, Math.max(0, R - Math.max(260, h * 0.6)), cx, cy, R);
   ground.addColorStop(0, "hsl(222 40% 3%)"); ground.addColorStop(0.75, "hsl(224 46% 7%)"); ground.addColorStop(1, "hsl(226 52% 13%)");
   ctx.fillStyle = ground; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 6.2832); ctx.fill();
   // the real lights, laid on the ground in perspective: far rows squeezed toward the horizon, near rows wide
@@ -142,7 +144,7 @@ function draw(canvas: HTMLCanvasElement, seed: string) {
  * in the colour of the verdict (a tone-* class on an ancestor), the scan's signals on the ground in that colour. Painted once
  * on a canvas, no animation; it is a night scene in both themes, so text on it is always light.
  */
-export default function ScanScene({ horizon, seed = "token-health-scan", children }: ScanSceneProps) {
+export default function ScanScene({ horizon, seed = "token-health-scan", tone, children }: ScanSceneProps) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = ref.current; if (!canvas?.parentElement) return;
@@ -152,7 +154,7 @@ export default function ScanScene({ horizon, seed = "token-health-scan", childre
     loadGround().then(paint);
     const ro = new ResizeObserver(paint); ro.observe(canvas.parentElement);
     return () => { ro.disconnect(); cancelAnimationFrame(frame); };
-  }, [seed, horizon]);
+  }, [seed, horizon, tone]);
   const style = (horizon ? { "--horizon": horizon } : {}) as CSSProperties;
   return (
     <div className="scene" style={style} aria-hidden="true">

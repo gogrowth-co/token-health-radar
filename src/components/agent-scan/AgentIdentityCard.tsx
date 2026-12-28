@@ -39,7 +39,7 @@ export default function AgentIdentityCard({ data, score, label }: AgentIdentityC
 
   return (
     <div ref={sectionRef} className={`on-scene ${toneClass(tone)} relative isolate overflow-hidden rounded-xl border`}>
-      <ScanScene seed={`${data.agent.chain}:${data.agent.agentId}`} horizon={horizon} />
+      <ScanScene seed={`${data.agent.chain}:${data.agent.agentId}`} horizon={horizon} tone={tone} />
 
       <div className="relative grid gap-8 p-6 md:grid-cols-2 md:items-end md:px-8 md:pb-24 md:pt-12">
         {/* the verdict */}
@@ -51,7 +51,7 @@ export default function AgentIdentityCard({ data, score, label }: AgentIdentityC
           </div>
           <div className="mt-4 flex items-center gap-2 text-xl font-medium">
             <span className="h-2 w-2 rounded-full bg-tone shadow-[0_0_12px_hsl(var(--tone))]" />
-            <span style={{ color: "hsl(var(--tone))" }}>{label}</span>
+            <span className="tone-ink">{label}</span>
           </div>
         </div>
 

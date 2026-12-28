@@ -58,7 +58,11 @@ const VERDICT_TONE: Record<string, ScoreTone> = { "Healthy": "healthy", "Moderat
 /** The overall score. 3.x: the same verdict word the API and the MCP tool give (verdictText), never a second rule here. */
 export function overallLook(score: number | null | undefined, scoring: V3Score | null | undefined): OverallLook {
   if (!scoring) return isScore(score) ? { kind: "scored", tone: scoreTone(score), word: scoreBand(score) } : { kind: "none", tone: "none", word: "Not scored" };
-  if (isLabelled(scoring)) return { kind: "labelled", tone: "none", word: scoring.token_class!.label, detail: scoring.token_class!.note };
+  if (isLabelled(scoring)) {
+    // a stablecoin or wrapped token has no scores, but a danger found on it ("cannot be sold", "issuer failed") must still show
+    const danger = limitSummary(scoring)?.headline;
+    return { kind: "labelled", tone: danger ? "critical" : "none", word: scoring.token_class!.label, detail: scoring.token_class!.note, finding: danger };
+  }
   if (!isScore(scoring.overall)) return { kind: "no-data", tone: limitSummary(scoring) ? "critical" : "none", word: "Not enough data", detail: noOverallText(scoring), finding: limitSummary(scoring)?.headline };
   const word = verdictText(scoring).match(/(Healthy|Moderate risk|Elevated risk|High risk) token/)?.[1] ?? scoreBand(score);
   return { kind: "scored", tone: VERDICT_TONE[word] ?? scoreTone(score), word, detail: limitSummary(scoring)?.headline };

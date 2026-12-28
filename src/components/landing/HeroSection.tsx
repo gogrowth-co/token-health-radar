@@ -7,7 +7,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 
 const HeroSection = memo(() => {
   return (
-    <section className="on-scene tone-brand relative isolate overflow-hidden [--horizon:70%]">
+    <section className="on-scene tone-brand relative isolate z-10 [--horizon:70%]">
       <ScanScene />
 
       <div className="container relative space-y-8 px-4 pb-32 pt-16 text-center md:px-6 md:pb-48 md:pt-24">

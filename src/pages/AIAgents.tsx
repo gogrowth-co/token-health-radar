@@ -1,3 +1,4 @@
+import type React from "react";
 import { toneColor } from "@/lib/scoreBand";
 import AgentCrossSell from "@/components/agent-scan/AgentCrossSell";
 import { useEffect, useState, useMemo, useCallback } from "react";
@@ -337,7 +338,7 @@ export default function AIAgents() {
                 <div
                   key={agent.coingecko_id}
                   onClick={() => handleRowClick(agent)}
-                  className="grid grid-cols-[2rem_2.5rem_1fr_auto] lg:grid-cols-[2rem_2.5rem_minmax(10rem,1fr)_5rem_6rem_5rem_6rem_5.5rem_5rem] gap-3 items-center px-4 py-3 rounded-lg border border-border bg-card hover:bg-accent/40 cursor-pointer transition-colors"
+                  className="grid grid-cols-[1.5rem_2.5rem_minmax(0,1fr)_3.5rem] lg:grid-cols-[2rem_2.5rem_minmax(10rem,1fr)_5rem_6rem_5rem_6rem_5.5rem_5rem] gap-3 items-center px-4 py-3 rounded-lg border border-border bg-card hover:bg-accent/40 cursor-pointer transition-colors"
                 >
                   {/* Rank */}
                   <span className="text-xs text-muted-foreground font-mono">
@@ -368,25 +369,19 @@ export default function AIAgents() {
                     <p className="font-semibold text-sm truncate">{agent.name}</p>
                     <p className="text-xs text-muted-foreground">{agent.symbol}</p>
                     {/* Mobile-only inline data */}
-                    <div className="flex items-center gap-2 mt-1 lg:hidden text-xs">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1 lg:hidden text-xs">
                       {chain && (
                         <span
-                          className="px-1.5 py-0.5 rounded text-xs font-bold"
-                          style={{
-                            backgroundColor: `${chain.color}22`,
-                            color: chain.color,
-                          }}
+                          className="tint-chip whitespace-nowrap px-1.5 py-0.5 rounded text-xs font-bold"
+                          style={{ "--c": chain.color } as React.CSSProperties}
                         >
                           {chain.label}
                         </span>
                       )}
                       {cat && (
                         <span
-                          className="px-1.5 py-0.5 rounded text-xs font-medium"
-                          style={{
-                            backgroundColor: `${cat.color}22`,
-                            color: cat.color,
-                          }}
+                          className="tint-chip whitespace-nowrap px-1.5 py-0.5 rounded text-xs font-medium"
+                          style={{ "--c": cat.color } as React.CSSProperties}
                         >
                           {cat.label}
                         </span>
@@ -423,11 +418,8 @@ export default function AIAgents() {
                   <div className="hidden lg:flex">
                     {chain && (
                       <span
-                        className="px-2 py-0.5 rounded text-xs font-bold"
-                        style={{
-                          backgroundColor: `${chain.color}22`,
-                          color: chain.color,
-                        }}
+                        className="tint-chip px-2 py-0.5 rounded text-xs font-bold"
+                        style={{ "--c": chain.color } as React.CSSProperties}
                       >
                         {chain.label}
                       </span>
@@ -438,11 +430,8 @@ export default function AIAgents() {
                   <div className="hidden lg:flex">
                     {cat && (
                       <span
-                        className="px-2 py-0.5 rounded text-xs font-medium"
-                        style={{
-                          backgroundColor: `${cat.color}22`,
-                          color: cat.color,
-                        }}
+                        className="tint-chip px-2 py-0.5 rounded text-xs font-medium"
+                        style={{ "--c": cat.color } as React.CSSProperties}
                       >
                         {cat.label}
                       </span>

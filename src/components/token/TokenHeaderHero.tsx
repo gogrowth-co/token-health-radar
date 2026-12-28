@@ -26,10 +26,11 @@ export default function TokenHeaderHero({ symbol, name, logoUrl, overallScore, c
   const legacyTone: ScoreTone = limited ? "critical" : ({ good: "healthy", medium: "risk", bad: "critical", none: "none" } as const)[band]
   const scoredNow = typeof overallScore === "number"
   const legacyWord = limited ? "High Risk" : ({ good: "Excellent", medium: "Moderate", bad: "High Risk", none: emptyText } as const)[band]
+  // no score: say why, never a verdict
   // a 3.x report reads the same verdict as the scan page (Healthy, Moderate risk, Elevated risk, High risk)
   const v3Look = v3 && scoredNow ? reportLook(overallScore, limited) : null
-  const word = v3Look?.word ?? legacyWord
-  const tone: ScoreTone = v3Look?.tone ?? legacyTone
+  const word = !scoredNow ? emptyText : v3Look?.word ?? legacyWord
+  const tone: ScoreTone = !scoredNow ? "none" : v3Look?.tone ?? legacyTone
 
   // the horizon sits 32 px under the verdict, measured: it never runs through the words
   const sectionRef = useRef<HTMLElement & HTMLDivElement>(null)
@@ -39,7 +40,7 @@ export default function TokenHeaderHero({ symbol, name, logoUrl, overallScore, c
   return (
     <header ref={sectionRef} className={`on-scene ${toneClass(tone)} relative isolate overflow-hidden rounded-xl border`} aria-label={`${symbol} hero header`}>
       {/* the scene, not the token's cover picture: the cover has its own score drawn in and would show the number twice */}
-      <ScanScene seed={symbol} horizon={horizon} />
+      <ScanScene seed={symbol} horizon={horizon} tone={tone} />
       {/* scrim for legibility, lit from below in the colour of the verdict */}
 
       <div className="relative grid gap-8 p-6 md:grid-cols-2 md:items-end md:px-8 md:pb-24 md:pt-12">
@@ -53,7 +54,7 @@ export default function TokenHeaderHero({ symbol, name, logoUrl, overallScore, c
             </div>
             <div className="mt-4 flex items-center gap-2 text-xl font-medium">
               <span className="h-2 w-2 rounded-full bg-tone shadow-[0_0_12px_hsl(var(--tone))]" />
-              <span style={{ color: "hsl(var(--tone))" }}>{word}{scored && partial ? " · Partial score" : ""}</span>
+              <span className="tone-ink">{word}{scored && partial ? " · Partial score" : ""}</span>
             </div>
             </>
           ) : (

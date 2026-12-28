@@ -13,14 +13,14 @@ const ReportPreviewSection = memo(() => {
           <div className="relative overflow-hidden rounded-xl border">
             {/* a phone gets the phone capture: the desktop one shrunk to 390 px is unreadable */}
             <picture>
-              <source media="(max-width: 1023px)" srcSet="/lovable-uploads/token-health-scan-product-phone.png" width="780" height="1696" />
+              <source media="(max-width: 1023px)" srcSet="/lovable-uploads/token-health-scan-product-phone.webp" width="780" height="1696" />
               <img 
-                src="/lovable-uploads/token-health-scan-product.png" 
+                src="/lovable-uploads/token-health-scan-product.webp" 
                 alt="Token Health Scan result for Pendle: the health score out of 100 with its verdict, and the scores for security, tokenomics, liquidity, community and development" 
                 className="w-full h-auto"
                 loading="lazy"
-                width="1600"
-                height="1100"
+                width="2048"
+                height="1408"
             />
             </picture>
           </div>

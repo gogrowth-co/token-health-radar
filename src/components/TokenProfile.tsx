@@ -86,6 +86,8 @@ export default function TokenProfile({
   const scored = look.kind === "scored";
   const showAngles = look.kind !== "labelled" && categories.length > 0;
   const hasPrice = typeof price === "number" && price > 0;
+  // a score built on fewer than five angles is partial, also on older scans that do not carry the flag
+  const isPartial = partial || (scored && categories.some((c) => c.score === null));
 
   // The horizon is placed by what is on the screen, never by a fixed number: on a phone just under the verdict (and the
   // finding, when there is one), on desktop under the whole left column, so the lit line never runs through a sentence.
@@ -152,10 +154,10 @@ export default function TokenProfile({
       className={`on-scene ${toneClass(tone)} relative isolate overflow-hidden`}
       aria-label={`${name} scan result`}
     >
-      <ScanScene seed={`${chainId}:${address}`} horizon={horizon} />
+      <ScanScene seed={`${chainId}:${address}`} horizon={horizon} tone={tone} />
 
       {/* the same column as the page below, so the hero and the body share their edges */}
-      <div className="container relative px-4">
+      <div className="container relative px-4 md:px-6">
         <div className="mx-auto grid max-w-6xl gap-x-12 gap-y-6 pb-12 pt-8 md:grid-cols-2 md:grid-rows-[auto_auto] md:pb-40 md:pt-12 lg:gap-x-16">
           {/* the verdict */}
           <div ref={verdictRef} className="min-w-0 md:self-end">
@@ -184,8 +186,8 @@ export default function TokenProfile({
                 </div>
                 <div className="mt-4 flex flex-wrap items-center gap-2 text-xl font-medium">
                   <span className="h-2 w-2 rounded-full bg-tone shadow-[0_0_12px_hsl(var(--tone))]" />
-                  <span style={{ color: "hsl(var(--tone))" }}>{look.word}</span>
-                  {partial && <span className="on-scene-muted text-sm font-normal">· Partial score</span>}
+                  <span className="tone-ink">{look.word}</span>
+                  {isPartial && <span className="on-scene-muted text-sm font-normal">· Partial score</span>}
                 </div>
                 {/* 3.x: the finding that sets the maximum of this score sits with the number it explains */}
                 {look.detail && <p className="mt-2 max-w-md text-base font-medium leading-snug [text-shadow:0_0_12px_hsl(222_40%_4%)]">{look.detail}</p>}
@@ -194,7 +196,7 @@ export default function TokenProfile({
               /* no number is a state of its own (a label, not enough data, not scored), never a dash the size of a score */
               <>
                 <p className="mt-2 text-3xl font-medium">{look.word}</p>
-                {look.finding && <p className="mt-2 max-w-md text-base font-medium leading-snug" style={{ color: "hsl(var(--tone))" }}>{look.finding}</p>}
+                {look.finding && <p className="tone-ink mt-2 max-w-md text-base font-medium leading-snug">{look.finding}</p>}
                 {look.detail && <p className="on-scene-muted mt-2 max-w-md text-base leading-snug [text-shadow:0_0_12px_hsl(222_40%_4%)]">{look.detail}</p>}
               </>
             )}
@@ -210,13 +212,13 @@ export default function TokenProfile({
                 size={48}
               />
               <div className="min-w-0 flex-1">
-                <h2 className="line-clamp-2 break-words text-xl font-semibold leading-tight" title={name}>{name}</h2>
+                <h1 className="line-clamp-2 break-words text-xl font-semibold leading-tight tracking-normal" title={name}>{name}</h1>
                 <span className="data on-scene-muted text-sm">${symbol.toUpperCase()}</span>
               </div>
-              <div className="flex flex-shrink-0 items-baseline gap-2 max-[479px]:w-full max-[479px]:pl-16 min-[480px]:block min-[480px]:text-right">
+              <div className="flex flex-shrink-0 items-baseline gap-2 max-[479px]:w-full max-[479px]:pl-16 min-[480px]:block min-[480px]:text-right md:max-lg:flex md:max-lg:w-full md:max-lg:pl-16 md:max-lg:text-left">
                 <div className="data text-xl font-medium">{hasPrice ? `$${formatPrice(price)}` : "\u2014"}</div>
                 {hasPrice && (
-                  <div className="data text-sm" style={{ color: priceChange >= 0 ? "hsl(142 71% 62%)" : "hsl(0 92% 78%)" }}>
+                  <div className="data text-sm" style={{ color: priceChange >= 0 ? "hsl(142 71% 66%)" : "hsl(0 92% 82%)" }}>
                     {priceChange >= 0 ? "+" : ""}
                     {priceChange.toFixed(2)}%
                   </div>
@@ -235,21 +237,21 @@ export default function TokenProfile({
                         type="button"
                         onClick={() => onCategoryClick?.(c.key)}
                         className="group w-full py-2 text-left text-sm"
-                        aria-label={`${c.label}: ${c.score === null ? a.word : `${c.score} out of 100, ${a.word}`}`}
+                        aria-label={[`${c.label}: ${c.score === null ? a.word : `${c.score} out of 100, ${a.word}`}`, ...more].join(". ")}
                       >
                         <span className="grid min-h-[28px] grid-cols-[7rem_1fr_2.5rem_1rem] items-center gap-4">
                           <span className="truncate">{c.label}</span>
                           <span className="h-1 overflow-hidden rounded-full bg-white/15">
                             <span className="block h-full rounded-full bg-tone" style={{ width: `${c.score ?? 0}%` }} />
                           </span>
-                          <span className="data text-right text-base font-medium" style={{ color: "hsl(var(--tone))" }}>
+                          <span className="data tone-ink text-right text-base font-medium">
                             {c.score === null ? "\u2014" : c.score}
                           </span>
                           <ChevronRight className="h-4 w-4 opacity-50 transition-opacity group-hover:opacity-100" />
                         </span>
                         {/* the word of the band, and for 3.x what holds the score down or what was missing */}
                         <span className="on-scene-muted block text-xs leading-snug">
-                          <span style={{ color: "hsl(var(--tone))" }}>{a.word}</span>
+                          <span className="tone-ink">{a.word}</span>
                           {more.length > 0 && <> · {more.join(" · ")}</>}
                         </span>
                       </button>
@@ -259,7 +261,7 @@ export default function TokenProfile({
               </ul>
             )}
 
-            <div className={`grid grid-cols-2 gap-4 border-t border-white/15 pt-4 ${showAngles ? "mt-2" : "mt-4"}`}>
+            <div className={`grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-4 border-t border-white/15 pt-4 ${showAngles ? "mt-2" : "mt-4"}`}>
               <div className="min-w-0">
                 <div className="on-scene-muted text-xs">Market Cap</div>
                 <div className="data mt-1 text-base font-medium">{(parseFloat(marketCap?.toString().replace(/[^0-9.]/g, "")) || 0) > 0 ? formatMarketCap(marketCap) : "\u2014"}</div>
@@ -269,7 +271,7 @@ export default function TokenProfile({
                 <TooltipProvider>
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <button onClick={copyAddress} className="data -my-2 inline-flex min-h-[44px] items-center gap-2 text-sm font-medium">
+                      <button onClick={copyAddress} className="data -my-2 inline-flex min-h-[44px] max-w-full items-center gap-1 text-sm font-medium">
                         {shortenAddress(address)}
                         <Copy className="h-4 w-4 opacity-70" />
                       </button>

@@ -540,7 +540,7 @@ export default function TokenReport() {
             marketCap={seoData.market_cap_usd}
             emptyText={metadata.notice?.label ? `${metadata.notice.label}: no score` : v3 ? "Not enough data" : "Score not available"}
             partial={!!metadata.partial?.length}
-            limited={!!metadata.limitLine}
+            limited={!!metadata.limits?.some((l) => l.max < 100)}
             v3={!!v3}
           />
         </section>
@@ -764,7 +764,8 @@ export default function TokenReport() {
         </section>}
 
         {/* How to Buy */}
-        {metadata.notice?.status !== "labelled" && <section className="mb-8">
+        {/* only when there is something to show: an empty box under the heading reads as a broken page */}
+        {metadata.notice?.status !== "labelled" && (Array.isArray(reportData.howToBuy) ? reportData.howToBuy.length > 0 : typeof reportData.howToBuy === "string" && reportData.howToBuy.trim().length > 0) && <section className="mb-8">
           <h2 className="text-2xl font-semibold mb-4 flex items-center">
             <Wallet className="mr-2 h-6 w-6" />
             How to Buy {seoData.symbol.toUpperCase()}

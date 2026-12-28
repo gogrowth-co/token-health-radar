@@ -1,5 +1,5 @@
 
-import { scoreTone, toneClass } from "@/lib/scoreBand";
+import { reportLook, toneClass } from "@/lib/scoreBand";
 import { useState, useMemo, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
@@ -24,6 +24,8 @@ interface TokenReport {
   logo: string;
   score: number | null; // null = not scored
   partial: boolean;
+  v3: boolean; // a report of scoring 3.x: its colour is its verdict
+  limited: boolean; // 3.x: a finding sets the maximum of the score
   note: string | null; // "Moved" for a token whose contract was replaced
   categories: string[];
   color: string;
@@ -166,6 +168,8 @@ export default function TokenDirectory() {
             logo: tokenData?.logo_url || '/placeholder.svg',
             score,
             partial: !!(report.report_content as any)?.metadata?.partial?.length,
+            v3: Array.isArray((report.report_content as any)?.metadata?.limits),
+            limited: !!(report.report_content as any)?.metadata?.limits?.some((l: { max: number }) => l.max < 100),
             note: (report.report_content as any)?.metadata?.notice?.status === "moved" ? "Moved" : (report.report_content as any)?.metadata?.notice?.label ?? null, // a label: stablecoin, wrapped token (3.x)
             categories,
             color: getTokenColor(report.token_symbol),
@@ -301,7 +305,7 @@ export default function TokenDirectory() {
           {/* Token Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 mb-12">
             {filteredTokens.map((token) => (
-              <Link key={token.id} to={`/token/${token.symbol.toLowerCase()}`} className={`${toneClass(scoreTone(token.score))} group block rounded-lg`}>
+              <Link key={token.id} to={`/token/${token.symbol.toLowerCase()}`} className={`${toneClass(token.v3 ? reportLook(token.score, token.limited).tone : "none")} group block rounded-lg`}>
                 <Card className="h-full transition-colors duration-200 group-hover:border-tone/60">
                   <CardContent className="flex h-full flex-col gap-4 p-6">
                     <div className="flex items-center gap-4">
@@ -312,18 +316,24 @@ export default function TokenDirectory() {
                       </div>
                     </div>
 
-                    {/* Score Display */}
-                    <div>
-                      <div className="flex items-baseline justify-between gap-2">
+                    {/* Score Display: a number with its bar, or the label of a token that has none */}
+                    {typeof token.score === "number" ? (
+                      <div>
                         <span className="data text-3xl font-medium" style={{ color: "hsl(var(--tone))" }}>
-                          {scoreLabel(token.score, token.note ?? "Not scored")}
+                          {scoreLabel(token.score)}
+                        </span>
+                        <div className="mt-2 h-1 overflow-hidden rounded-full bg-muted">
+                          <div className="h-full rounded-full bg-tone" style={{ width: `${token.score}%` }} />
+                        </div>
+                        <div className="mt-2 text-xs text-muted-foreground">{token.partial ? "Health Score (partial)" : "Health Score"}</div>
+                      </div>
+                    ) : (
+                      <div>
+                        <span className="inline-flex min-h-8 items-center rounded-full bg-muted px-3 py-1 text-sm font-medium text-muted-foreground">
+                          {token.note ?? "Not scored"}
                         </span>
                       </div>
-                      <div className="mt-2 h-1 overflow-hidden rounded-full bg-muted">
-                        <div className="h-full rounded-full bg-tone" style={{ width: `${typeof token.score === "number" ? token.score : 0}%` }} />
-                      </div>
-                      <div className="mt-2 text-xs text-muted-foreground">{token.partial ? "Health Score (partial)" : "Health Score"}</div>
-                    </div>
+                    )}
 
                     {/* Category Tags */}
                     <div className="mt-auto flex flex-wrap gap-2">

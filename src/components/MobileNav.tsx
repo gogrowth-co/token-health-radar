@@ -1,4 +1,5 @@
 
+import { createPortal } from "react-dom";
 import { useState } from "react";
 import { Menu, X } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -25,13 +26,13 @@ export default function MobileNav() {
       </Button>
 
       {/* Mobile menu overlay */}
-      {isOpen && (
+      {isOpen && createPortal(
         <div className="fixed inset-0 z-50 xl:hidden">
-          <div className="fixed inset-0 bg-black/20" onClick={closeNav} />
+          <div className="fixed inset-0 bg-black/50" onClick={closeNav} />
           <div className="fixed top-0 right-0 bottom-0 w-64 bg-background border-l shadow-lg">
             <div className="flex items-center justify-between p-4 border-b min-h-[56px]">
               <span className="font-semibold text-base">Menu</span>
-              <Button variant="ghost" size="icon" onClick={closeNav}>
+              <Button variant="ghost" size="icon" onClick={closeNav} aria-label="Close menu">
                 <X className="h-5 w-5" />
               </Button>
             </div>
@@ -83,7 +84,8 @@ export default function MobileNav() {
               </div>
             </nav>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </>
   );

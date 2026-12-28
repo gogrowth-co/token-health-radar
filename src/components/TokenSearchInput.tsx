@@ -72,11 +72,9 @@ export default function TokenSearchInput({
           />
           {large && (
             <Button 
-              onClick={() => {
-                const searchInput = document.querySelector('input[placeholder*="Search token"]') as HTMLInputElement;
-                if (searchInput?.value) {
-                  handleManualSubmit(searchInput.value);
-                }
+              onClick={(e) => {
+                const searchInput = e.currentTarget.parentElement?.querySelector('input') as HTMLInputElement | null;
+                handleManualSubmit(searchInput?.value ?? "");
               }}
               className="h-12 px-6 md:px-8 text-base min-h-[44px] min-w-[120px]"
             >

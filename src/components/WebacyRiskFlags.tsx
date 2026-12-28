@@ -49,13 +49,13 @@ export default function WebacyRiskFlags({
   const getSeverityColor = (severity?: string) => {
     switch (severity?.toLowerCase()) {
       case 'critical':
-        return 'bg-danger hover:bg-danger/90';
+        return 'bg-danger text-white hover:bg-danger/90';
       case 'warning':
-        return 'bg-warning hover:bg-warning/90';
+        return 'bg-warning text-black hover:bg-warning/90';
       case 'info':
-        return 'bg-primary hover:bg-primary/90';
+        return 'bg-primary text-white hover:bg-primary/90';
       default:
-        return 'bg-secondary hover:bg-secondary';
+        return 'bg-secondary text-secondary-foreground hover:bg-secondary';
     }
   };
 
@@ -85,7 +85,7 @@ export default function WebacyRiskFlags({
               </Badge>
               {webacySeverity && (
                 <Badge 
-                  className={`text-white ${getSeverityColor(webacySeverity)}`}
+                  className={`${getSeverityColor(webacySeverity)}`}
                 >
                   {webacySeverity.toUpperCase()}
                 </Badge>
@@ -109,7 +109,7 @@ export default function WebacyRiskFlags({
                       <h4 className="font-medium text-sm">{flag.name}</h4>
                       {flag.severity && (
                       <Badge 
-                        className={`text-white ${getSeverityColor(flag.severity)}`}
+                        className={`${getSeverityColor(flag.severity)}`}
                       >
                         {flag.severity}
                       </Badge>

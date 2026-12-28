@@ -13,7 +13,7 @@ export default function TokenHealthScanSection() {
       </p>
 
       <img 
-        src="/lovable-uploads/token-health-scan-product.png" 
+        src="/lovable-uploads/token-health-scan-product.webp" 
         alt="TokenHealthScan dashboard interface showing token risk analysis, liquidity data, community metrics, and token health scores" 
         className="w-full max-w-4xl h-auto rounded-lg shadow-lg mb-6 mx-auto"
         loading="lazy"

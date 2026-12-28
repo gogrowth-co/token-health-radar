@@ -309,7 +309,7 @@ export default function ScanLoading() {
       <Navbar />
       
       <main className={`on-scene ${scanStatus === 'success' ? 'tone-healthy' : 'tone-brand'} relative isolate flex-1 overflow-hidden [--horizon:66%]`}>
-        <ScanScene seed={String(address || token || 'scan')} />
+        <ScanScene seed={String(address || token || 'scan')} tone={scanStatus} />
         <div className="container relative px-4 py-12 md:py-16">
           <div className="mx-auto max-w-2xl">
             <div className="mb-8 text-center">
@@ -324,10 +324,10 @@ export default function ScanLoading() {
                 </div>
               )}
               <p className="on-scene-muted text-sm">Analysis Progress</p>
-              <div className="relative mt-2 flex items-baseline justify-center gap-2" aria-live="polite">
-                <div className="scene-rings -z-10" aria-hidden="true">{scanStatus === 'scanning' && <div className="scene-sweep" />}</div>
-                <span className="display-number">{Math.round(progress)}</span>
-                <span className="display-unit">%</span>
+              <div className="relative mt-2 flex items-baseline justify-center gap-2">
+                <div className="scene-rings z-0" aria-hidden="true">{scanStatus === 'scanning' && <div className="scene-sweep" />}</div>
+                <span className="display-number relative z-10">{Math.round(progress)}</span>
+                <span className="display-unit relative z-10">%</span>
               </div>
               <h1 className="mt-8 text-xl font-medium">
                 {scanStatus === 'success' ? 'Comprehensive Analysis Complete!' : 'Comprehensive Token Health Analysis'}
@@ -341,8 +341,8 @@ export default function ScanLoading() {
             </div>
 
             <div className="glass mb-4 rounded-xl p-6">
-              <Progress value={progress} className="h-2 bg-white/15" />
-              <p className="on-scene-muted mt-4 text-center text-sm">
+              <Progress value={progress} className="h-2 bg-white/15" aria-label="Analysis progress" />
+              <p className="on-scene-muted mt-4 text-center text-sm" role="status">
                 {scanStatus === 'success' ? 'Comprehensive analysis complete!' : steps[currentStep]}
               </p>
             </div>

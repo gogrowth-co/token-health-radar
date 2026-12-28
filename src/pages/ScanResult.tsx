@@ -26,7 +26,7 @@ import { useUserRole } from "@/hooks/useUserRole";
 import { normalizeChainId } from "@/utils/tokenCacheUtils";
 import { normalizeAddress } from "@/utils/addressUtils";
 import { getChainConfigByMoralisId } from "../../supabase/functions/_shared/chainConfig";
-import { asV3, isLabelled, isV3Version, type V3Score } from "../../supabase/functions/_shared/scoreText";
+import { asV3, isLabelled, isV3Version, limitSummary, type V3Score } from "../../supabase/functions/_shared/scoreText";
 
 enum ScanCategory {
   Security = "security",
@@ -343,7 +343,10 @@ export default function ScanResult() {
   const handleCategoryClick = (categoryName: string) => {
     const category = categoryName as ScanCategory;
     setActiveTab(category);
-    document.getElementById("category-detail")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const detail = document.getElementById("category-detail");
+    detail?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+    // keyboard and screen reader users land on the tab they opened
+    window.setTimeout(() => (detail?.querySelector('[role="tab"][data-state="active"]') as HTMLElement | null)?.focus({ preventScroll: true }), 0);
   };
 
   // The signup bar waits until the verdict has left the screen: the first thing a visitor gets is the result, not an ask.
@@ -355,7 +358,7 @@ export default function ScanResult() {
     const io = new IntersectionObserver(([entry]) => setPastHero(!entry.isIntersecting && entry.boundingClientRect.bottom < 0), { threshold: 0 });
     io.observe(el);
     return () => io.disconnect();
-  });
+  }, [loading, scanData]);
 
   // Determine isPro based on user status and scan limits
   const isPro = () => {
@@ -573,7 +576,7 @@ export default function ScanResult() {
         />
       </div>
 
-      <main className="flex-1 container px-4 py-8 pb-24">
+      <main className="flex-1 container px-4 py-8 pb-24 md:px-6">
         <div className={`${isMobile ? 'max-w-full' : 'max-w-6xl'} mx-auto space-y-8`}>
           {/* Show scan limit indicator for authenticated users */}
           {isAuthenticated && scanLimitData && (
@@ -612,7 +615,8 @@ export default function ScanResult() {
             <p className="max-w-3xl text-base leading-relaxed text-muted-foreground">{displayDescription}</p>
           )}
 
-          {scoring && !labelled && <ScoreFindings scoring={scoring} />}
+          {/* a labelled token's label and note are in the hero; the box stays whenever a danger was found on it */}
+          {scoring && (!labelled || !!limitSummary(scoring)) && <ScoreFindings scoring={scoring} />}
 
           {/* 3.x says who holds the supply in its own findings and in Tokenomics: one message, not two */}
           {!scoring && <HolderWarningBanner top10Pct={scanData.top10Pct ?? null} top10ExcludingKnownPct={scanData.top10KnownPct ?? null} />}
