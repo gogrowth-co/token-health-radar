@@ -8,7 +8,11 @@ interface HoldersData {
     address: string;
     percentage: number;
     balance?: number;
+    label?: string;
   }>;
+  network?: string;
+  source?: string;
+  top10OutsidePercentage?: number;
   top10Percentage: number;
   concentrationRisk: string;
   giniCoefficient?: number;
@@ -67,6 +71,11 @@ export default function HoldersTable({ holders }: HoldersTableProps) {
           <div className="bg-muted/50 rounded-lg p-3">
             <p className="text-xs text-muted-foreground">Top 10 Own</p>
             <p className="text-lg font-semibold">{holders.top10Percentage.toFixed(1)}%</p>
+            {holders.top10OutsidePercentage !== undefined && (
+              <p className="text-xs text-muted-foreground">
+                {holders.top10OutsidePercentage.toFixed(1)}% without known exchanges, pools, bridges, locks and burned tokens
+              </p>
+            )}
           </div>
         </div>
 
@@ -99,7 +108,10 @@ export default function HoldersTable({ holders }: HoldersTableProps) {
                 {holders.topHolders.slice(0, 10).map((holder, index) => (
                   <tr key={holder.address} className="border-b last:border-0">
                     <td className="py-2 text-muted-foreground">{index + 1}</td>
-                    <td className="py-2 font-mono text-xs">{formatAddress(holder.address)}</td>
+                    <td className="py-2 font-mono text-xs">
+                      {formatAddress(holder.address)}
+                      {holder.label && <span className="block font-sans text-muted-foreground">{holder.label}</span>}
+                    </td>
                     <td className="py-2 text-right">
                       <span className={holder.percentage > 10 ? 'text-destructive font-medium' : ''}>
                         {holder.percentage.toFixed(2)}%
@@ -118,7 +130,8 @@ export default function HoldersTable({ holders }: HoldersTableProps) {
         )}
 
         <p className="text-xs text-muted-foreground text-center">
-          Source: Moralis Token API
+          {holders.source ? `Source: ${holders.source}` : 'Source: Helius'}
+          {holders.network ? `. Shares are of the supply on ${holders.network}.` : ''}
         </p>
       </CardContent>
     </Card>
