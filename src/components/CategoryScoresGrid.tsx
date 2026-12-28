@@ -1,5 +1,6 @@
 
 import CategoryScoreCard from "./CategoryScoreCard";
+import { scoreTone } from "@/lib/scoreBand";
 
 interface CategoryScore {
   category: string;
@@ -25,19 +26,11 @@ export default function CategoryScoresGrid({
   developmentScore,
   onCategoryClick
 }: CategoryScoresGridProps) {
-  const getScoreLevel = (score: number | null) => {
-    if (score === null) return "not_scored";
-    if (score >= 70) return "high";
-    if (score >= 40) return "medium";
-    return "low";
-  };
+  const getScoreLevel = (score: number | null) =>
+    ({ healthy: "high", risk: "medium", critical: "low", none: "not_scored" })[scoreTone(score)];
 
-  const getScoreColor = (score: number | null) => {
-    if (score === null) return "muted";
-    if (score >= 70) return "success";
-    if (score >= 40) return "warning";
-    return "danger";
-  };
+  const getScoreColor = (score: number | null) =>
+    ({ healthy: "success", risk: "warning", critical: "danger", none: "muted" })[scoreTone(score)];
 
   const categories: CategoryScore[] = [
     {

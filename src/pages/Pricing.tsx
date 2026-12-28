@@ -118,7 +118,7 @@ export default function Pricing() {
       <Navbar />
       
       <main className="flex-1">
-        <section className="py-12 md:py-24 bg-muted">
+        <section className="py-12 md:py-24">
           <div className="container px-4 md:px-6">
             <div className="mx-auto max-w-3xl text-center mb-12">
               <h1 className="text-3xl md:text-4xl font-bold mb-4">
@@ -254,7 +254,7 @@ export default function Pricing() {
           </div>
         </section>
         
-        <section className="py-16 bg-muted">
+        <section className="py-16">
           <div className="container px-4 md:px-6 text-center">
             <div className="mx-auto max-w-3xl">
               <h2 className="text-2xl md:text-3xl font-bold mb-4">

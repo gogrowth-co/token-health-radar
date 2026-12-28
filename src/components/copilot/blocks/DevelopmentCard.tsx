@@ -59,7 +59,7 @@ export function DevelopmentCard({ development }: DevelopmentCardProps) {
           </div>
           <div className="flex items-center gap-2">
             {development.score !== undefined && (
-              <Badge variant={development.score >= 70 ? "default" : development.score >= 40 ? "secondary" : "destructive"}>
+              <Badge variant={development.score >= 80 ? "default" : development.score >= 60 ? "secondary" : "destructive"}>
                 Score: {development.score}
               </Badge>
             )}

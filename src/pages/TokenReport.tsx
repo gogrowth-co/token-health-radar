@@ -46,6 +46,7 @@ import {
 } from "@/utils/seoUtils";
 import { storagePublicUrl, pathHero, pathScore, pathChartPrice } from "@/lib/urls";
 import TokenHeaderHero from "@/components/token/TokenHeaderHero";
+import { scoreBand as bandWord } from "@/lib/scoreBand";
 
 interface AnalysisSection {
   keyPoints?: string[];
@@ -233,7 +234,7 @@ export default function TokenReport() {
   };
 
   const getScoreDescription = (score: MaybeScore) =>
-    ({ good: "Excellent", medium: "Moderate", bad: "High Risk", none: "Not measured" })[scoreBand(score)];
+    bandWord(isScore(score) ? score : null, "Not measured");
 
   const renderAnalysisContent = (content: string | AnalysisSection) => {
     if (!content) return null;
@@ -529,11 +530,6 @@ export default function TokenReport() {
           <h1 className="text-4xl font-bold mb-4">
             {seoData.name} ({seoData.symbol.toUpperCase()}) Risk Report
           </h1>
-          <div className="flex flex-wrap items-center gap-4 mb-4">
-            <Badge variant="outline">Overall Score: {scoreLabel(reportData.metadata.overallScore, "not scored")}{metadata.partial?.length ? " (partial)" : ""}</Badge>
-            {metadata.currentPrice ? <Badge variant="outline">${metadata.currentPrice.toFixed(4)}</Badge> : null}
-            {metadata.marketCap ? <Badge variant="outline">Market Cap: ${metadata.marketCap.toLocaleString()}</Badge> : null}
-          </div>
           <p className="text-muted-foreground text-sm">
             Generated on {new Date(metadata.generatedAt).toLocaleDateString('en-US', { 
               year: 'numeric', 

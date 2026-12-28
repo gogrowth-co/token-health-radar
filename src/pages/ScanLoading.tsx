@@ -309,7 +309,7 @@ export default function ScanLoading() {
       <Navbar />
       
       <main className={`on-scene ${scanStatus === 'success' ? 'tone-healthy' : 'tone-brand'} relative isolate flex-1 overflow-hidden [--horizon:66%]`}>
-        <ScanScene focusX="50%" focusY="66%" sweep={scanStatus === 'scanning'} />
+        <ScanScene seed={String(address || token || 'scan')} />
         <div className="container relative px-4 py-12 md:py-16">
           <div className="mx-auto max-w-2xl">
             <div className="mb-8 text-center">
@@ -324,7 +324,8 @@ export default function ScanLoading() {
                 </div>
               )}
               <p className="on-scene-muted text-sm">Analysis Progress</p>
-              <div className="mt-2 flex items-baseline justify-center gap-2" aria-live="polite">
+              <div className="relative mt-2 flex items-baseline justify-center gap-2" aria-live="polite">
+                <div className="scene-rings -z-10" aria-hidden="true">{scanStatus === 'scanning' && <div className="scene-sweep" />}</div>
                 <span className="display-number">{Math.round(progress)}</span>
                 <span className="display-unit">%</span>
               </div>

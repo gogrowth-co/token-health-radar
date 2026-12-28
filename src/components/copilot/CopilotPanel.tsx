@@ -385,7 +385,7 @@ export default function CopilotPanel({ token, standalone = false }: CopilotPanel
 
       <CardContent className="space-y-4 p-0">
         {/* Messages Area */}
-        <ScrollArea className={`${standalone ? 'h-[500px]' : 'h-96'} px-6 pt-6`}>
+        <ScrollArea className={`${standalone ? 'h-[500px]' : 'h-auto max-h-96'} px-6 pt-6`}>
           <div className="space-y-4">
             {messages.map(renderMessageBubble)}
             <div ref={messagesEndRef} />

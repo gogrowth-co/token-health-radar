@@ -2,7 +2,7 @@ import { Copy, ExternalLink } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import type { AgentScanData } from "@/lib/agent-scoring";
 import ScanScene from "@/components/scene/ScanScene";
-import { toneClass } from "@/lib/scoreBand";
+import { scoreTone, toneClass } from "@/lib/scoreBand";
 
 interface AgentIdentityCardProps {
   data: AgentScanData;
@@ -27,13 +27,12 @@ export default function AgentIdentityCard({ data, score, label }: AgentIdentityC
     toast({ title: "Copied!", description: addr.slice(0, 20) + "..." });
   }
 
-  // the agent bands (lib/agent-scoring TRUST_LEVELS): trusted from 60, caution and low trust from 20, unverified below
-  const tone = score >= 60 ? "healthy" : score >= 20 ? "risk" : "critical";
+  // colour on the same scale as token scores, so amber and red mean the same on every result; the word is the agent's own band
+  const tone = scoreTone(score);
 
   return (
-    <div className={`on-scene ${toneClass(tone)} relative isolate overflow-hidden rounded-xl border [--horizon:70%]`}>
-      <ScanScene rings={false} />
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2" style={{ background: "radial-gradient(80% 100% at 50% 100%, hsl(var(--tone) / 0.28), transparent)" }} />
+    <div className={`on-scene ${toneClass(tone)} relative isolate overflow-hidden rounded-xl border [--horizon:88%]`}>
+      <ScanScene seed={`${data.agent.chain}:${data.agent.agentId}`} />
 
       <div className="relative grid gap-8 p-6 md:grid-cols-2 md:items-end md:p-8">
         {/* the verdict */}

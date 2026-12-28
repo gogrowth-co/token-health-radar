@@ -12,7 +12,7 @@
     4. hero        key screens open on a full-bleed scene (.scene)
     5. glass       details float on layered glass over the scene (.glass)
     6. light       the scene and the page glow in the colour of the verdict (--tone)
-  Dark is the first theme; light is the daylight version of the same scene.
+  Dark is the first theme. The scene is a night scene in both themes; in light only the page around it changes.
 */
 
 @layer base {
@@ -59,10 +59,6 @@
     --glass-bg: 0 0% 100% / 0.62;
     --glass-border: 0 0% 100% / 0.8;
     --glass-shadow: 0 24px 48px -24px hsl(220 40% 30% / 0.35);
-    --scene-sky-top: 222 60% 22%;
-    --scene-sky-bottom: 214 70% 52%;
-    --scene-ground: 214 55% 40%;
-    --scene-ground-far: 220 55% 24%;
     --scene-ink: 0 0% 100%;
 
     --sidebar-background: 0 0% 98%;
@@ -115,10 +111,6 @@
     --glass-bg: 220 40% 70% / 0.09;
     --glass-border: 0 0% 100% / 0.14;
     --glass-shadow: 0 24px 48px -24px hsl(220 60% 2% / 0.8);
-    --scene-sky-top: 226 45% 6%;
-    --scene-sky-bottom: 228 55% 16%;
-    --scene-ground: 224 40% 7%;
-    --scene-ground-far: 220 23% 5%;
     --scene-ink: 0 0% 100%;
 
     --sidebar-background: 218 20% 8%;
@@ -211,10 +203,16 @@
 
   /* 1. the one number */
   .display-number {
-    @apply font-sans font-medium tabular-nums;
-    font-size: clamp(6rem, 26vw, 9rem);
+    @apply font-mono font-medium tabular-nums;
+    font-size: clamp(5.5rem, 25vw, 9rem);
     line-height: 0.86;
-    letter-spacing: -0.05em;
+    letter-spacing: -0.07em;
+    color: hsl(var(--tone));
+    text-shadow: 0 0 48px hsl(var(--tone) / 0.35);
+  }
+  .tone-brand .display-number, .display-number.plain {
+    color: inherit;
+    text-shadow: none;
   }
   .display-unit {
     @apply text-xl font-medium;
@@ -228,75 +226,31 @@
     @apply font-mono tabular-nums;
   }
 
-  /* 4 + 6. the scene: a horizon seen from above, lit in the colour of the verdict */
+  /* 4 + 6. the scene: the ground seen from low orbit at night, lit in the colour of the verdict.
+     components/scene/ScanScene.tsx draws it on a canvas; this is the frame and what shows before the first paint. */
   .scene {
     position: absolute;
     inset: 0;
     overflow: hidden;
     pointer-events: none;
-    background: linear-gradient(180deg, hsl(var(--scene-sky-top)) 0%, hsl(var(--scene-sky-bottom)) 62%, hsl(var(--tone) / 0.5) 100%);
+    background: linear-gradient(180deg, hsl(226 45% 4%) 0%, hsl(228 58% 11%) 100%);
   }
-  .scene-stars {
-    position: absolute;
-    inset: 0 0 45% 0;
-    opacity: 0.5;
-    background-image:
-      radial-gradient(1px 1px at 12% 22%, hsl(var(--scene-ink) / 0.9) 50%, transparent 51%),
-      radial-gradient(1px 1px at 31% 64%, hsl(var(--scene-ink) / 0.7) 50%, transparent 51%),
-      radial-gradient(1px 1px at 47% 14%, hsl(var(--scene-ink) / 0.8) 50%, transparent 51%),
-      radial-gradient(1px 1px at 63% 42%, hsl(var(--scene-ink) / 0.6) 50%, transparent 51%),
-      radial-gradient(1px 1px at 78% 18%, hsl(var(--scene-ink) / 0.9) 50%, transparent 51%),
-      radial-gradient(1px 1px at 91% 56%, hsl(var(--scene-ink) / 0.7) 50%, transparent 51%);
-  }
-  /* the curve of the ground: one very large circle, its top edge is the horizon */
-  .scene-limb {
-    position: absolute;
-    left: 50%;
-    top: var(--horizon, 58%);
-    width: max(260%, 1600px);
-    aspect-ratio: 1;
-    transform: translateX(-50%);
-    border-radius: 50%;
-    background: radial-gradient(circle at 50% 0%, hsl(var(--scene-ground)) 0%, hsl(var(--scene-ground-far)) 30%);
-    border-top: 1px solid hsl(0 0% 100% / 0.7);
-    box-shadow:
-      0 -2px 24px hsl(var(--tone) / 0.75),
-      0 -24px 96px hsl(var(--tone) / 0.45),
-      0 -64px 200px hsl(var(--tone) / 0.25);
-  }
-  /* signals on the ground: a field of points that thins out toward the horizon */
-  .scene-lights {
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: calc(var(--horizon, 58%) + 3%);
-    bottom: 0;
-    opacity: 0.8;
-    background-image:
-      radial-gradient(1.5px 1.5px at 25% 30%, hsl(var(--tone) / 0.95) 50%, transparent 52%),
-      radial-gradient(1px 1px at 60% 55%, hsl(var(--data-accent) / 0.9) 50%, transparent 52%),
-      radial-gradient(1px 1px at 80% 20%, hsl(var(--scene-ink) / 0.7) 50%, transparent 52%),
-      radial-gradient(1.5px 1.5px at 40% 80%, hsl(var(--data-accent) / 0.8) 50%, transparent 52%);
-    background-size: 56px 40px, 72px 56px, 40px 64px, 96px 48px;
-    -webkit-mask-image: radial-gradient(70% 90% at 50% 40%, #000 0%, transparent 75%);
-    mask-image: radial-gradient(70% 90% at 50% 40%, #000 0%, transparent 75%);
-  }
-  /* the scan itself: rings around the token, one sweep */
+  /* the scan itself: rings around the token, kept whole inside the frame */
   .scene-rings {
     position: absolute;
-    left: var(--focus-x, 50%);
-    top: var(--focus-y, 56%);
-    width: min(130vw, 720px);
+    left: 50%;
+    top: 50%;
+    width: min(88vw, 360px);
     aspect-ratio: 1;
     transform: translate(-50%, -50%);
     border-radius: 50%;
     overflow: hidden;
+    pointer-events: none;
     background:
-      radial-gradient(closest-side, transparent 24.6%, hsl(var(--tone) / 0.5) 25%, transparent 25.5%),
-      radial-gradient(closest-side, transparent 49.6%, hsl(var(--tone) / 0.3) 50%, transparent 50.5%),
-      radial-gradient(closest-side, transparent 74.6%, hsl(var(--tone) / 0.18) 75%, transparent 75.5%),
-      radial-gradient(closest-side, transparent 99.2%, hsl(var(--tone) / 0.1) 99.6%, transparent 100%),
-      radial-gradient(closest-side, hsl(var(--tone) / 0.22), transparent 70%);
+      radial-gradient(closest-side, transparent 32.4%, hsl(var(--tone) / 0.55) 33%, transparent 33.6%),
+      radial-gradient(closest-side, transparent 65.4%, hsl(var(--tone) / 0.3) 66%, transparent 66.6%),
+      radial-gradient(closest-side, transparent 98.6%, hsl(var(--tone) / 0.16) 99.2%, transparent 100%),
+      radial-gradient(closest-side, hsl(var(--tone) / 0.2), transparent 72%);
   }
   .scene-sweep {
     position: absolute;
@@ -305,13 +259,17 @@
     background: conic-gradient(from 0deg, hsl(var(--tone) / 0.3), transparent 18%, transparent 100%);
     animation: scene-sweep 6s linear infinite;
   }
+  /* in dark the scene melts into the page; in light it ends on a clean edge */
   .scene-fade {
     position: absolute;
     left: 0;
     right: 0;
     bottom: 0;
-    height: 12%;
-    background: linear-gradient(180deg, transparent, hsl(var(--background)));
+    height: 30%;
+    background: linear-gradient(180deg, transparent, hsl(220 23% 5%));
+  }
+  :root:not(.dark) .scene-fade {
+    display: none;
   }
   @keyframes scene-sweep {
     to { transform: rotate(360deg); }
@@ -327,8 +285,17 @@
     --score-critical: 0 84% 60%;
     --score-none: 215 12% 70%;
   }
-  .on-scene .eyebrow, .on-scene-muted {
-    color: hsl(var(--scene-ink) / 0.76);
+  .on-scene .eyebrow, .on-scene-muted, .on-scene .text-muted-foreground {
+    color: hsl(var(--scene-ink) / 0.8);
+  }
+  /* inputs and plain buttons on the scene keep the night palette in both themes */
+  .on-scene input {
+    background: hsl(222 40% 6% / 0.7);
+    border-color: hsl(0 0% 100% / 0.18);
+    color: hsl(var(--scene-ink));
+  }
+  .on-scene input::placeholder {
+    color: hsl(var(--scene-ink) / 0.6);
   }
 
   .token-score-card {

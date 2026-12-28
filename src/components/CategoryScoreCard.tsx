@@ -21,9 +21,9 @@ export default function CategoryScoreCard({
       case 'high':
         return 'Excellent';
       case 'medium':
-        return 'Good';
+        return 'Moderate';
       case 'low':
-        return 'Needs Improvement';
+        return 'High Risk';
       case 'not_scored':
         return 'Not scored';
       default:

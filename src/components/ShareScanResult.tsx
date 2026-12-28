@@ -125,7 +125,7 @@ export default function ShareScanResult({
         )}
       </button>
       <button type="button" onClick={handleTwitterShare} className="glass-chip">
-        <Twitter className="h-4 w-4" />
+        <Share2 className="h-4 w-4" />
         <span>Share</span>
       </button>
     </div>

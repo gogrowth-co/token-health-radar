@@ -50,7 +50,7 @@ export function CommunityCard({ community }: CommunityCardProps) {
             <CardDescription className="text-xs">Social Sentiment Data</CardDescription>
           </div>
           {community.score !== undefined && (
-            <Badge variant={community.score >= 70 ? "default" : community.score >= 40 ? "secondary" : "destructive"}>
+            <Badge variant={community.score >= 80 ? "default" : community.score >= 60 ? "secondary" : "destructive"}>
               Score: {community.score}
             </Badge>
           )}

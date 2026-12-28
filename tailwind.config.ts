@@ -19,7 +19,8 @@ export default {
         "2xl": "1400px",
       },
     },
-    // 3. type scale: six sizes site-wide (12, 14, 16, 20, 28, a fluid 32-44) plus one fluid display size.
+    // 3. type scale: five fixed sizes (12, 14, 16, 20, 28), one heading size that grows with the screen (32 to 48)
+    // and the display number in index.css.
     // The Tailwind names stay, several of them share a step, so a screen cannot drift past the scale.
     fontSize: {
       xs: ["0.75rem", { lineHeight: "1rem" }],
@@ -29,12 +30,12 @@ export default {
       xl: ["1.25rem", { lineHeight: "1.75rem" }],
       "2xl": ["1.25rem", { lineHeight: "1.75rem" }],
       "3xl": ["1.75rem", { lineHeight: "2rem", letterSpacing: "-0.02em" }],
-      "4xl": ["clamp(2rem, 1.25rem + 3.2vw, 2.75rem)", { lineHeight: "1.08", letterSpacing: "-0.035em" }],
-      "5xl": ["clamp(2rem, 1.25rem + 3.2vw, 2.75rem)", { lineHeight: "1.08", letterSpacing: "-0.035em" }],
-      "6xl": ["clamp(2.75rem, 1.5rem + 5vw, 4rem)", { lineHeight: "1", letterSpacing: "-0.04em" }],
-      "7xl": ["clamp(2.75rem, 1.5rem + 5vw, 4rem)", { lineHeight: "1", letterSpacing: "-0.04em" }],
-      "8xl": ["clamp(2.75rem, 1.5rem + 5vw, 4rem)", { lineHeight: "1", letterSpacing: "-0.04em" }],
-      "9xl": ["clamp(2.75rem, 1.5rem + 5vw, 4rem)", { lineHeight: "1", letterSpacing: "-0.04em" }],
+      "4xl": ["clamp(2rem, 1.25rem + 3.2vw, 3rem)", { lineHeight: "1.06", letterSpacing: "-0.035em" }],
+      "5xl": ["clamp(2rem, 1.25rem + 3.2vw, 3rem)", { lineHeight: "1.06", letterSpacing: "-0.035em" }],
+      "6xl": ["clamp(2rem, 1.25rem + 3.2vw, 3rem)", { lineHeight: "1.06", letterSpacing: "-0.035em" }],
+      "7xl": ["clamp(2rem, 1.25rem + 3.2vw, 3rem)", { lineHeight: "1.06", letterSpacing: "-0.035em" }],
+      "8xl": ["clamp(2rem, 1.25rem + 3.2vw, 3rem)", { lineHeight: "1.06", letterSpacing: "-0.035em" }],
+      "9xl": ["clamp(2rem, 1.25rem + 3.2vw, 3rem)", { lineHeight: "1.06", letterSpacing: "-0.035em" }],
     },
     extend: {
       fontFamily: {

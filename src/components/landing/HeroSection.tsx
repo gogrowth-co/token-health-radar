@@ -7,8 +7,8 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 
 const HeroSection = memo(() => {
   return (
-    <section className="on-scene tone-brand relative isolate overflow-hidden [--horizon:74%]">
-      <ScanScene focusX="50%" focusY="74%" sweep />
+    <section className="on-scene tone-brand relative isolate overflow-hidden [--horizon:70%]">
+      <ScanScene />
 
       <div className="container relative space-y-8 px-4 pb-32 pt-16 text-center md:px-6 md:pb-48 md:pt-24">
         {/* Notification Banner */}
@@ -30,8 +30,8 @@ const HeroSection = memo(() => {
 
         <div className="glass mx-auto max-w-xl rounded-xl p-4 text-left sm:p-6">
           <Tabs defaultValue="token" className="w-full">
-            <TabsList className="mb-4 grid h-auto w-full grid-cols-2 rounded-full bg-white/10 p-1">
-              <TabsTrigger value="token" className="min-h-[44px] whitespace-normal rounded-full text-white/80 data-[state=active]:bg-white data-[state=active]:text-black">Scan your protocol's token</TabsTrigger>
+            <TabsList className="mb-4 grid h-auto w-full grid-cols-[1.5fr_1fr] rounded-full bg-white/10 p-1">
+              <TabsTrigger value="token" className="min-h-[44px] rounded-full px-2 text-white/80 data-[state=active]:bg-white data-[state=active]:text-black">Scan your protocol's token</TabsTrigger>
               <TabsTrigger value="agent" className="min-h-[44px] rounded-full text-white/80 data-[state=active]:bg-white data-[state=active]:text-black">Scan Agent</TabsTrigger>
             </TabsList>
             <TabsContent value="token">

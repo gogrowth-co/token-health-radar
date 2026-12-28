@@ -17,11 +17,10 @@ export default function TokenHeaderHero({ symbol, name, logoUrl, overallScore, c
   const tone = scoreTone(overallScore)
 
   return (
-    <header className={`on-scene ${toneClass(tone)} relative isolate overflow-hidden rounded-xl border [--horizon:70%]`} aria-label={`${symbol} hero header`}>
+    <header className={`on-scene ${toneClass(tone)} relative isolate overflow-hidden rounded-xl border [--horizon:88%]`} aria-label={`${symbol} hero header`}>
       {/* the scene, not the token's cover picture: the cover has its own score drawn in and would show the number twice */}
-      <ScanScene rings={false} />
+      <ScanScene seed={symbol} />
       {/* scrim for legibility, lit from below in the colour of the verdict */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2" style={{ background: "radial-gradient(80% 100% at 50% 100%, hsl(var(--tone) / 0.28), transparent)" }} />
 
       <div className="relative grid gap-8 p-6 md:grid-cols-2 md:items-end md:p-8">
         <div className="min-w-0">

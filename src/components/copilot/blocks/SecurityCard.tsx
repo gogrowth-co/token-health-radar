@@ -82,7 +82,7 @@ export function SecurityCard({ security }: SecurityCardProps) {
           </div>
           <div className="flex items-center gap-2">
             {security.score !== undefined && (
-              <Badge variant={security.score >= 70 ? "default" : security.score >= 40 ? "secondary" : "destructive"}>
+              <Badge variant={security.score >= 80 ? "default" : security.score >= 60 ? "secondary" : "destructive"}>
                 Score: {security.score}
               </Badge>
             )}

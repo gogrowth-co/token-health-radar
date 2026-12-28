@@ -85,8 +85,8 @@ export default function CategoryTabs({
   };
   
   return (
-    <Tabs value={activeTab} onValueChange={handleTabChange} className="w-auto shrink-0 px-4 md:w-full">
-      <TabsList className="mb-6 flex w-full justify-start overflow-x-auto md:grid md:grid-cols-5">
+    <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
+      <TabsList className="mb-6 flex w-full snap-x justify-start overflow-x-auto max-md:[mask-image:linear-gradient(90deg,#000_82%,transparent)] md:grid md:grid-cols-5">
         <TooltipProvider>
           <Tooltip>
             <TooltipTrigger asChild>

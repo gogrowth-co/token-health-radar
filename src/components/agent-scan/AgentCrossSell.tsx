@@ -17,7 +17,7 @@ export default function AgentCrossSell({ tokenAddress, chain, variant = "card" }
 
   if (variant === "banner") {
     return (
-      <Alert className="border-primary/20 bg-primary/5 relative">
+      <Alert className="relative mb-8 border-primary/20 bg-primary/5">
         <AlertTitle className="text-sm font-semibold flex items-center gap-2">
           🤖 NEW: Agent Trust Score
         </AlertTitle>

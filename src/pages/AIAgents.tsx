@@ -1,3 +1,4 @@
+import { scoreTone, toneColor } from "@/lib/scoreBand";
 import AgentCrossSell from "@/components/agent-scan/AgentCrossSell";
 import { useEffect, useState, useMemo, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
@@ -203,9 +204,7 @@ export default function AIAgents() {
   }
 
   function scoreColor(s: number) {
-    if (s >= 75) return "#10b981";
-    if (s >= 50) return "#f59e0b";
-    return "#ef4444";
+    return toneColor(scoreTone(s));
   }
 
   return (
@@ -310,7 +309,7 @@ export default function AIAgents() {
         ) : (
           <div className="space-y-2">
             {/* Header row – desktop only */}
-            <div className="hidden md:grid grid-cols-[2rem_2.5rem_1fr_5rem_6rem_5rem_6rem_5.5rem_5rem] gap-3 px-4 py-2 text-xs font-medium text-muted-foreground uppercase tracking-wider">
+            <div className="hidden lg:grid grid-cols-[2rem_2.5rem_minmax(10rem,1fr)_5rem_6rem_5rem_6rem_5.5rem_5rem] gap-3 px-4 py-2 text-xs font-medium text-muted-foreground uppercase tracking-wider">
               <span>#</span>
               <span />
               <span>Name</span>
@@ -338,7 +337,7 @@ export default function AIAgents() {
                 <div
                   key={agent.coingecko_id}
                   onClick={() => handleRowClick(agent)}
-                  className="grid grid-cols-[2rem_2.5rem_1fr_auto] md:grid-cols-[2rem_2.5rem_1fr_5rem_6rem_5rem_6rem_5.5rem_5rem] gap-3 items-center px-4 py-3 rounded-lg border border-border bg-card hover:bg-accent/40 cursor-pointer transition-colors"
+                  className="grid grid-cols-[2rem_2.5rem_1fr_auto] lg:grid-cols-[2rem_2.5rem_minmax(10rem,1fr)_5rem_6rem_5rem_6rem_5.5rem_5rem] gap-3 items-center px-4 py-3 rounded-lg border border-border bg-card hover:bg-accent/40 cursor-pointer transition-colors"
                 >
                   {/* Rank */}
                   <span className="text-xs text-muted-foreground font-mono">
@@ -369,7 +368,7 @@ export default function AIAgents() {
                     <p className="font-semibold text-sm truncate">{agent.name}</p>
                     <p className="text-xs text-muted-foreground">{agent.symbol}</p>
                     {/* Mobile-only inline data */}
-                    <div className="flex items-center gap-2 mt-1 md:hidden text-xs">
+                    <div className="flex items-center gap-2 mt-1 lg:hidden text-xs">
                       {chain && (
                         <span
                           className="px-1.5 py-0.5 rounded text-xs font-bold"
@@ -401,7 +400,7 @@ export default function AIAgents() {
                   </div>
 
                   {/* Mobile score / scan */}
-                  <div className="flex items-center justify-end md:hidden">
+                  <div className="flex items-center justify-end lg:hidden">
                     {entry ? (
                       <ScoreCircle score={entry.score} size={36} />
                     ) : agent.token_address ? (
@@ -421,7 +420,7 @@ export default function AIAgents() {
 
                   {/* Desktop columns */}
                   {/* Chain */}
-                  <div className="hidden md:flex">
+                  <div className="hidden lg:flex">
                     {chain && (
                       <span
                         className="px-2 py-0.5 rounded text-xs font-bold"
@@ -436,7 +435,7 @@ export default function AIAgents() {
                   </div>
 
                   {/* Category */}
-                  <div className="hidden md:flex">
+                  <div className="hidden lg:flex">
                     {cat && (
                       <span
                         className="px-2 py-0.5 rounded text-xs font-medium"
@@ -451,7 +450,7 @@ export default function AIAgents() {
                   </div>
 
                   {/* Price */}
-                  <span className="hidden md:block text-right text-sm">
+                  <span className="hidden lg:block text-right text-sm">
                     {agent.current_price_usd != null
                       ? `$${Number(agent.current_price_usd).toFixed(
                           agent.current_price_usd < 1 ? 4 : 2
@@ -462,7 +461,7 @@ export default function AIAgents() {
                   {/* 24h change */}
                   <span
                     className={cn(
-                      "hidden md:block text-right text-sm font-medium",
+                      "hidden lg:block text-right text-sm font-medium",
                       pct != null && pct >= 0 ? "text-success" : "text-danger"
                     )}
                   >
@@ -472,14 +471,14 @@ export default function AIAgents() {
                   </span>
 
                   {/* Market Cap */}
-                  <span className="hidden md:block text-right text-sm text-muted-foreground">
+                  <span className="hidden lg:block text-right text-sm text-muted-foreground">
                     {agent.market_cap_usd != null
                       ? formatCurrencyValue(Number(agent.market_cap_usd))
                       : "—"}
                   </span>
 
                   {/* Score */}
-                  <div className="hidden md:flex flex-col items-center gap-0.5">
+                  <div className="hidden lg:flex flex-col items-center gap-0.5">
                     {entry ? (
                       <>
                         <ScoreCircle score={entry.score} size={36} />
@@ -514,8 +513,7 @@ export default function AIAgents() {
 }
 
 function ScoreCircle({ score, size = 36 }: { score: number; size?: number }) {
-  const color =
-    score >= 75 ? "#10b981" : score >= 50 ? "#f59e0b" : "#ef4444";
+  const color = toneColor(scoreTone(score));
   const r = (size - 6) / 2;
   const circ = 2 * Math.PI * r;
   const offset = circ - (score / 100) * circ;
@@ -535,7 +533,7 @@ function ScoreCircle({ score, size = 36 }: { score: number; size?: number }) {
           cx={size / 2}
           cy={size / 2}
           r={r}
-          stroke={color}
+          style={{ stroke: color }}
           strokeWidth={3}
           fill="transparent"
           strokeDasharray={circ}

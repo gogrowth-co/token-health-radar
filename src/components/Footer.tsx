@@ -11,29 +11,29 @@ export default function Footer() {
           <p className="text-center text-sm text-muted-foreground md:text-left">
             &copy; {new Date().getFullYear()} TokenHealthScan. All rights reserved.
           </p>
-          <nav className="mt-4 flex flex-col gap-0 text-center md:mt-0 md:flex-row md:gap-6 md:text-left">
-            <Link to="/token-scan-guide" className="inline-flex min-h-[44px] items-center justify-center text-sm text-muted-foreground underline-offset-4 hover:underline md:min-h-0">
+          <nav className="mt-4 flex flex-col gap-0 text-center md:mt-0 md:flex-row md:flex-wrap md:justify-end md:gap-x-6 md:gap-y-2 md:text-left">
+            <Link to="/token-scan-guide" className="inline-flex min-h-[44px] items-center justify-center whitespace-nowrap text-sm text-muted-foreground underline-offset-4 hover:underline md:min-h-0">
               Token Scan Guide
             </Link>
-            <Link to="/token-sniffer-vs-tokenhealthscan" className="inline-flex min-h-[44px] items-center justify-center text-sm text-muted-foreground underline-offset-4 hover:underline md:min-h-0">
+            <Link to="/token-sniffer-vs-tokenhealthscan" className="inline-flex min-h-[44px] items-center justify-center whitespace-nowrap text-sm text-muted-foreground underline-offset-4 hover:underline md:min-h-0">
               vs Token Sniffer
             </Link>
-            <Link to="/solana-launchpads" className="inline-flex min-h-[44px] items-center justify-center text-sm text-muted-foreground underline-offset-4 hover:underline md:min-h-0">
+            <Link to="/solana-launchpads" className="inline-flex min-h-[44px] items-center justify-center whitespace-nowrap text-sm text-muted-foreground underline-offset-4 hover:underline md:min-h-0">
               Solana Launchpads
             </Link>
-            <Link to="/ethereum-launchpads" className="inline-flex min-h-[44px] items-center justify-center text-sm text-muted-foreground underline-offset-4 hover:underline md:min-h-0">
+            <Link to="/ethereum-launchpads" className="inline-flex min-h-[44px] items-center justify-center whitespace-nowrap text-sm text-muted-foreground underline-offset-4 hover:underline md:min-h-0">
               Ethereum Launchpads
             </Link>
-            <Link to="/pricing" className="inline-flex min-h-[44px] items-center justify-center text-sm text-muted-foreground underline-offset-4 hover:underline md:min-h-0">
+            <Link to="/pricing" className="inline-flex min-h-[44px] items-center justify-center whitespace-nowrap text-sm text-muted-foreground underline-offset-4 hover:underline md:min-h-0">
               Pricing
             </Link>
-            <Link to="/privacy" className="inline-flex min-h-[44px] items-center justify-center text-sm text-muted-foreground underline-offset-4 hover:underline md:min-h-0">
+            <Link to="/privacy" className="inline-flex min-h-[44px] items-center justify-center whitespace-nowrap text-sm text-muted-foreground underline-offset-4 hover:underline md:min-h-0">
               Privacy
             </Link>
-            <Link to="/terms" className="inline-flex min-h-[44px] items-center justify-center text-sm text-muted-foreground underline-offset-4 hover:underline md:min-h-0">
+            <Link to="/terms" className="inline-flex min-h-[44px] items-center justify-center whitespace-nowrap text-sm text-muted-foreground underline-offset-4 hover:underline md:min-h-0">
               Terms
             </Link>
-            <ConsentLink className="inline-flex min-h-[44px] items-center justify-center text-sm text-muted-foreground underline-offset-4 hover:underline md:min-h-0" />
+            <ConsentLink className="inline-flex min-h-[44px] items-center justify-center whitespace-nowrap text-sm text-muted-foreground underline-offset-4 hover:underline md:min-h-0" />
           </nav>
         </div>
         
