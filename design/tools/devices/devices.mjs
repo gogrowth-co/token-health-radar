@@ -46,8 +46,9 @@ const caps = {
   ios: { platformName: 'iOS', browserName: 'Safari', 'appium:automationName': 'XCUITest', 'appium:udid': UDID, 'appium:simulatorStartupTimeout': 900000, 'appium:wdaLaunchTimeout': 900000, 'appium:wdaConnectionTimeout': 900000, 'appium:webviewConnectTimeout': 90000, 'appium:newCommandTimeout': 600, 'appium:safariIgnoreFraudWarning': true },
   android: { browserName: 'chrome', 'goog:chromeOptions': { androidPackage: 'com.android.chrome', androidUseRunningApp: true } },
 }[kind];
+// a cold simulator sometimes drops the first start
 const open = () => wd('POST', '/session', { capabilities: { alwaysMatch: caps } }, 1500000);
-const made = await open().catch(async e => { console.log('first start failed, once more:', e.message.slice(0, 160)); await sleep(20000); return open(); }); // a cold simulator sometimes drops the first one const S = '/session/' + made.sessionId;
+const made = await open().catch(async e => { console.log('first start failed, once more:', e.message.slice(0, 160)); await sleep(20000); return open(); }); const S = '/session/' + made.sessionId;
 console.log('session', NAME, made.capabilities.browserVersion || made.capabilities.platformVersion || '', made.capabilities.platformName || '');
 const js = (src, ...a) => wd('POST', S + '/execute/sync', { script: src, args: a });
 // a page counts as open when its own address is there, it has finished loading and the app has drawn something: a simulator can be slow
