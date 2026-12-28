@@ -19,10 +19,10 @@ export default function Terms() {
         <div className="container mx-auto px-4 md:px-6 py-16 max-w-4xl">
           <div className="prose prose-gray max-w-none">
             <h1 className="text-4xl font-bold mb-8">Terms and Conditions</h1>
-            <p className="text-muted-foreground mb-8">Last updated: May 27th, 2025</p>
+            <p className="text-muted-foreground mb-8">Last updated: December 28th, 2026</p>
             
             <p className="mb-6">
-              Welcome to Token Health Scan. These Terms and Conditions ("Terms") govern your access to and use of the Token Health Scan platform ("Service", "we", "our", "us") operated by [Your Legal Entity Name].
+              Welcome to Token Health Scan. These Terms and Conditions ("Terms") govern your access to and use of the Token Health Scan platform ("Service", "we", "our", "us") operated by MW Marketing Digital LTDA.
             </p>
             
             <p className="mb-8">
