@@ -15,6 +15,7 @@ const INJECT = `<script>(function(){
   var ce=console.error;console.error=function(){add('CONSOLE '+[].slice.call(arguments).join(' '));ce.apply(console,arguments)};
   document.cookie='ths_consent=deny; path=/; max-age=86400';
   try{var t=new URLSearchParams(location.search).get('__theme');if(t)localStorage.setItem('theme',t)}catch(e){}
+  window.__visit=new URLSearchParams(location.search).get('__visit');
   try{navigator.sendBeacon=function(){return true}}catch(e){}
   var f=window.fetch;window.fetch=function(i,o){var u=String((i&&i.url)||i),m=String((o&&o.method)||(i&&i.method)||'GET').toUpperCase();
     if(/\\/functions\\/v1\\/run-token-scan/.test(u))return new Promise(function(){});

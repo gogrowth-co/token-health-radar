@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# apple.sh <yes|""> "<name>=<device type>;...": desktop Safari when asked, then each simulator in turn. One failure does not stop the rest.
+set -uo pipefail
+bad=0; touch check.log
+node design/tools/devices/serve.mjs dist 5394 > serve.log 2>&1 &
+npm install -g appium@3 --no-audit --no-fund && appium driver install xcuitest || exit 1
+if [ -n "$1" ]; then
+  sudo safaridriver --enable; safaridriver -p 4444 > safaridriver.log 2>&1 & sleep 3
+  node design/tools/devices/devices.mjs safari shots --name safari --sizes 1440x900 2>&1 | tee -a check.log || bad=1
+fi
+appium --port 4723 --log-level info > appium.log 2>&1 &
+for i in $(seq 30); do curl -sf http://127.0.0.1:4723/status > /dev/null && break; sleep 2; done
+RT=$(xcrun simctl list runtimes -j | python3 -c "import json,sys;r=[x for x in json.load(sys.stdin)['runtimes'] if x['isAvailable'] and x['platform']=='iOS'];r.sort(key=lambda x:[int(n) for n in x['version'].split('.')]);print(r[-1]['identifier'])")
+IFS=';' read -ra LIST <<< "$2"
+for d in "${LIST[@]}"; do
+  name=${d%%=*}; UDID=$(xcrun simctl create "$name" "${d#*=}" "$RT") || { bad=1; continue; }
+  xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b > /dev/null
+  xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100
+  node design/tools/devices/devices.mjs ios shots --name "$name" --udid "$UDID" --driver http://127.0.0.1:4723 2>&1 | tee -a check.log || bad=1
+  xcrun simctl shutdown "$UDID"
+done
+exit $bad

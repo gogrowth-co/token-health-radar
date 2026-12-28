@@ -9,9 +9,6 @@ on:
     paths: ['src/**', 'index.html', 'tailwind.config.ts', 'design/tools/devices/**', '.github/workflows/device-check.yml']
 permissions:
   contents: read
-concurrency:
-  group: device-check-${{ github.ref }}
-  cancel-in-progress: true
 # bash with pipefail: a check that crashes must fail the job, not hide behind `tee`
 defaults:
   run:
@@ -36,7 +33,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { browser: safari, os: macos-26, sizes: '1440x900', driver: safaridriver -p 4444 }
           - { browser: firefox, os: ubuntu-latest, sizes: '1440x900', driver: geckodriver --port 4444 }
           - { browser: firefox, os: ubuntu-latest, sizes: '768x1024', driver: geckodriver --port 4444 }
     runs-on: ${{ matrix.os }}
@@ -50,7 +46,6 @@ jobs:
       - name: Check every screen
         run: |
           node design/tools/devices/serve.mjs dist 5394 > serve.log 2>&1 &
-          if [ "${{ matrix.browser }}" = safari ]; then sudo safaridriver --enable; fi
           ${{ matrix.driver }} > driver.log 2>&1 &
           sleep 4
           node design/tools/devices/devices.mjs ${{ matrix.browser }} shots --name ${{ matrix.browser }} --sizes ${{ matrix.sizes }} | tee check.log
@@ -60,43 +55,27 @@ jobs:
         uses: actions/upload-artifact@v7
         with: { name: 'shots-${{ matrix.browser }}-${{ matrix.sizes }}', path: shots, retention-days: 5 }
 
-  ios:
+  # GitHub is often short of Macs (a job that gets none in 15 minutes is dropped), so two Macs share the Apple devices
+  apple:
     needs: build
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: iphone-se, device: 'iPhone SE (3rd generation)' }
-          - { name: iphone-17, device: 'iPhone 17' }
-          - { name: iphone-17-pro-max, device: 'iPhone 17 Pro Max' }
-          - { name: ipad-mini, device: 'iPad mini (A17 Pro)' }
+          - { name: apple-1, safari: 'yes', devices: 'iphone-17=iPhone 17;iphone-se=iPhone SE (3rd generation)' }
+          - { name: apple-2, safari: '', devices: 'ipad-mini=iPad mini (A17 Pro);iphone-17-pro-max=iPhone 17 Pro Max' }
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 110
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: 22 }
       - uses: actions/download-artifact@v8
         with: { name: dist, path: dist }
-      - name: Start the simulator
-        run: |
-          RT=$(xcrun simctl list runtimes -j | python3 -c "import json,sys;r=[x for x in json.load(sys.stdin)['runtimes'] if x['isAvailable'] and x['platform']=='iOS'];r.sort(key=lambda x:[int(n) for n in x['version'].split('.')]);print(r[-1]['identifier'])")
-          UDID=$(xcrun simctl create "check" "${{ matrix.device }}" "$RT")
-          echo "UDID=$UDID" >> "$GITHUB_ENV"; echo "$RT $UDID"
-          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
-          xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100
-      - name: Install the driver
-        run: |
-          npm install -g appium@3 --no-audit --no-fund
-          appium driver install xcuitest
       - name: Check every screen
-        run: |
-          node design/tools/devices/serve.mjs dist 5394 > serve.log 2>&1 &
-          appium --port 4723 --log-level info > driver.log 2>&1 &
-          for i in $(seq 30); do curl -sf http://127.0.0.1:4723/status > /dev/null && break; sleep 2; done
-          node design/tools/devices/devices.mjs ios shots --name ${{ matrix.name }} --udid "$UDID" --driver http://127.0.0.1:4723 | tee check.log
+        run: bash design/tools/devices/apple.sh '${{ matrix.safari }}' '${{ matrix.devices }}'
       - if: always()
-        run: mkdir -p shots; tail -c 400000 driver.log > shots/driver.log || true; cp check.log serve.log shots/ || true
+        run: mkdir -p shots; tail -c 400000 appium.log > shots/driver.log || true; cp check.log serve.log shots/ || true
       - if: always()
         uses: actions/upload-artifact@v7
         with: { name: 'shots-${{ matrix.name }}', path: shots, retention-days: 5 }

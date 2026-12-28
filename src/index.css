@@ -207,6 +207,12 @@
     outline: 2px solid hsl(var(--ring));
     outline-offset: 2px;
   }
+  /* iPhone Safari zooms the whole page in when a field with text under 16px is tapped, and does not zoom back out */
+  @media (hover: none) and (pointer: coarse) {
+    input:not([type="checkbox"]):not([type="radio"]), textarea, select {
+      font-size: 16px !important;
+    }
+  }
   /* `:root` is needed: Tailwind's own .text-primary comes later in the file and would win. Cobalt as text takes the step that passes 4.5:1 in each theme (lighter on dark, deeper on light); fills keep --primary */
   :root .text-primary {
     color: hsl(var(--primary-hi));

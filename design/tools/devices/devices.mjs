@@ -33,7 +33,11 @@ const caps = {
 const made = await wd('POST', '/session', { capabilities: { alwaysMatch: caps } }, 1500000); const S = '/session/' + made.sessionId;
 console.log('session', NAME, made.capabilities.browserVersion || made.capabilities.platformVersion || '', made.capabilities.platformName || '');
 const js = (src, ...a) => wd('POST', S + '/execute/sync', { script: src, args: a });
-const go = async (p, theme) => { await wd('POST', S + '/url', { url: BASE + p + (p.includes('?') ? '&' : '?') + '__theme=' + theme }).catch(e => console.log('   slow load', p, e.message.slice(0, 80))); };
+// a page counts as open when its own address is there, it has finished loading and the app has drawn something: a simulator can be slow
+let visit = 0;
+const go = async (p, theme) => { const id = ++visit; await wd('POST', S + '/url', { url: BASE + p + (p.includes('?') ? '&' : '?') + '__theme=' + theme + '&__visit=' + id }).catch(e => console.log('   slow load', p, e.message.slice(0, 80)));
+  for (let i = 0; i < 60; i++) { if (await js('return window.__visit==arguments[0]&&document.readyState==="complete"&&!!document.querySelector("#root main,#root h1,#root form")', id).catch(e => { if (/invalid session/.test(e.message)) throw e; return false; })) return; await sleep(500); }
+  throw new Error('page did not open: ' + p); };
 const find = async x => Object.values(await wd('POST', S + '/element', { using: 'xpath', value: x }))[0];
 const tap = async x => wd('POST', `${S}/element/${await find(x)}/click`, {});
 const shot = async n => { const f = `${out}/${NAME}.${n}`;
@@ -60,6 +64,7 @@ if (kind === 'android') { // the tab that is really on the screen, not one in th
 const note = (n, m) => { const bad = []; if (m.seen !== 'visible') bad.push('PAGE NOT ON SCREEN'); if (m.y > 5) bad.push('opens scrolled to ' + m.y); if (m.docW > m.w + 1 && m.docW > 0) bad.push('scrolls sideways ' + m.docW + '>' + m.w); if (m.h1 !== 1 && m.h1 !== undefined) bad.push('h1=' + m.h1); if (m.over?.length) bad.push('over ' + m.over[0]); if (m.cut?.length) bad.push('cut ' + m.cut.join(' | ')); if (m.blur === 'none') bad.push('no blur'); if (m.zoom?.length && kind === 'ios') bad.push('zooms on focus ' + m.zoom.join(' | ')); if (m.broken?.length) bad.push('broken img ' + m.broken[0]); if (m.font === false) bad.push('font missing');
   const real = (m.errs || []).filter(e => !/404 Error: User attempted|Content.Security|blocked by the test server|Refused to|gpteng/i.test(e)); if (real.length) bad.push('errors ' + real.slice(0, 2).join(' | ').slice(0, 260)); if (typeof m.scene === 'string') bad.push(m.scene);
   rows.push({ n, ...m, bad }); console.log(bad.length ? 'BAD ' : 'ok  ', NAME, n, `${m.w}x${m.h}`, m.scene ?? '', bad.join(' ; ')); };
+const verdict = (n, ok, m) => { console.log(ok ? 'ok  ' : 'BAD ', NAME, n, JSON.stringify(m)); rows.push({ n, ...m, bad: ok ? [] : ['did not work'] }); };
 const guard = async (n, f) => { try { await f(); } catch (e) { rows.push({ n, failed: e.message }); console.log('FAIL', NAME, n, e.message.slice(0, 200)); } };
 const resolve = async (slug, theme) => { const p = SCREENS[slug]; if (typeof p === 'string') return p; if (!found[slug]) { await go(p[0], theme); await sleep(5000); found[slug] = await js(`var re=new RegExp(arguments[0]);var a=[].slice.call(document.querySelectorAll('a[href]')).map(function(x){return x.getAttribute('href')}).filter(function(h){return re.test(h)});return a[0]||null`, p[1]); } if (!found[slug]) throw new Error('no link found'); return found[slug]; };
 const settle = slug => /result|report|article|agents/.test(slug) ? 5000 : 2800;
@@ -70,14 +75,21 @@ async function screens(tag) {
   });
 }
 async function drive(tag) {
+  await guard(tag + 'footer link', async () => { await go('/', 'dark'); await sleep(2500); await js('window.scrollTo(0,document.documentElement.scrollHeight)'); await sleep(900); await tap('//footer//a[normalize-space()="Privacy"]'); await sleep(2500); const m = await js('return {path:location.pathname,y:Math.round(scrollY)}'); verdict(tag + 'footer link', m.path === '/privacy' && m.y < 5, m); });
+  await guard(tag + 'chat box', async () => { await go(SCREENS['scan-result'], 'dark'); await sleep(5000); const id = await find('//textarea'); await wd('POST', `${S}/element/${id}/click`, {}); await sleep(1500); const m = await js('return {scale:window.visualViewport?Math.round(visualViewport.scale*100)/100:1,focus:document.activeElement.tagName}'); verdict(tag + 'chat box', m.scale < 1.02 && m.focus === 'TEXTAREA', m); await shot(tag + 'chat'); });
   await guard(tag + 'search', async () => { await go('/', 'dark'); await sleep(2500); const id = await find('(//main//input | //section//input)[1]'); await wd('POST', `${S}/element/${id}/click`, {}); await sleep(900); await wd('POST', `${S}/element/${id}/value`, { text: 'pepe' }); await sleep(6000);
-    const z = await js(`var o=document.querySelector('.off-scene');return {scale:window.visualViewport?visualViewport.scale:1,rows:o?o.innerText.replace(/\\s+/g,' ').slice(0,80):null}`); console.log(z.rows && z.scale < 1.02 ? 'ok  ' : 'BAD ', NAME, tag + 'search', JSON.stringify(z)); rows.push({ n: tag + 'search', ...z }); await shot(tag + 'search'); });
+    const z = await js(`var o=document.querySelector('.off-scene');return {scale:window.visualViewport?visualViewport.scale:1,rows:o?o.innerText.replace(/\\s+/g,' ').slice(0,80):null}`); verdict(tag + 'search', !!z.rows && z.scale < 1.02, z); await shot(tag + 'search'); });
   await guard(tag + 'menu', async () => { await go('/', 'dark'); await sleep(2500); if (await js('return innerWidth>=1280')) return; await tap('//button[@aria-label="Open menu"]'); await sleep(900); await shot(tag + 'menu');
     const m = await js(`var d=document.querySelector('[role=dialog]');if(!d)return null;var r=d.getBoundingClientRect(),a=[].slice.call(d.querySelectorAll('a')).pop().getBoundingClientRect();return {right:Math.round(innerWidth-r.right),h:Math.round(r.height),win:innerHeight,last:Math.round(a.bottom)}`);
-    await tap('//*[@role="dialog"]//a[normalize-space()="Pricing"]'); await sleep(2500); const p = await js('return {path:location.pathname,open:!!document.querySelector("[role=dialog]")}'); console.log(m && p.path === '/pricing' && !p.open ? 'ok  ' : 'BAD ', NAME, tag + 'menu', JSON.stringify({ ...m, ...p })); rows.push({ n: tag + 'menu', ...m, ...p }); });
+    await tap('//*[@role="dialog"]//a[normalize-space()="Pricing"]'); await sleep(2500); const p = await js('return {path:location.pathname,open:!!document.querySelector("[role=dialog]")}'); verdict(tag + 'menu', !!m && p.path === '/pricing' && !p.open, { ...m, ...p }); });
   await guard(tag + 'row', async () => { await go(SCREENS['scan-result'], 'dark'); await sleep(6000); await tap('(//section//button[contains(.,"Development")])[1]'); await sleep(2200); const m = await js(`var t=document.querySelector('[role=tab][data-state=active]'),l=t.closest('[role=tablist]').getBoundingClientRect(),r=t.getBoundingClientRect();return {tab:t.textContent.trim(),inStrip:r.left>=l.left-2&&r.right<=l.right+2,onScreen:r.top>=0&&r.bottom<=innerHeight,tooltip:!!document.querySelector('[role=tooltip]')}`);
-    console.log(m.tab === 'Development' && m.inStrip && m.onScreen && !m.tooltip ? 'ok  ' : 'BAD ', NAME, tag + 'row', JSON.stringify(m)); rows.push({ n: tag + 'row', ...m }); await shot(tag + 'row'); });
+    verdict(tag + 'row', m.tab === 'Development' && m.inStrip && m.onScreen && !m.tooltip, m); await shot(tag + 'row'); });
 }
+if (kind === 'ios') await guard('safari tip', async () => { // Safari's own welcome tip covers the page and eats the first tap
+  await go('/', 'dark'); await sleep(8000); await wd('POST', S + '/context', { name: 'NATIVE_APP' });
+  try { for (let i = 0; i < 3; i++) { const id = await find('//XCUIElementTypeButton[contains(translate(@name,"CLOSE","close"),"close") or contains(translate(@label,"CLOSE","close"),"close")]').catch(() => null); if (!id) break; await wd('POST', `${S}/element/${id}/click`, {}); console.log('tip closed'); await sleep(1500); } }
+  finally { const all = await wd('GET', S + '/contexts'); await wd('POST', S + '/context', { name: all.find(c => String(c.id || c).startsWith('WEBVIEW')) }); }
+  await shot('start'); });
 if (PHONE) {
   await screens(''); await drive('');
   await guard('landscape', async () => { if (kind === 'ios') await wd('POST', S + '/orientation', { orientation: 'LANDSCAPE' }); else { execFileSync('adb', ['shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0']); execFileSync('adb', ['shell', 'settings', 'put', 'system', 'user_rotation', '1']); } await sleep(2500);
@@ -86,3 +98,4 @@ if (PHONE) {
 } else for (const [w, h] of SIZES) { await wd('POST', S + '/window/rect', { x: 0, y: 0, width: w, height: h }); await sleep(500); await screens(w + '.'); await drive(w + '.'); }
 fs.writeFileSync(`${out}/${NAME}.json`, JSON.stringify(rows)); await wd('DELETE', S).catch(() => {});
 console.log('DONE', NAME, 'checked', rows.length, 'bad', rows.filter(r => r.bad?.length).length, 'failed', rows.filter(r => r.failed).length);
+process.exitCode = rows.some(r => r.failed || r.bad?.length) ? 1 : 0; // green means every screen passed
