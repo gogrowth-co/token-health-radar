@@ -19,8 +19,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
-        with: { node-version: 22, cache: npm }
-      - run: npm ci --no-audit --no-fund
+        with: { node-version: 22 }
+      # not `npm ci`: package-lock.json is behind package.json (Lovable installs from bun.lock)
+      - run: npm install --no-save --no-audit --no-fund
       - run: npm run build
       - uses: actions/upload-artifact@v7
         with: { name: dist, path: dist, retention-days: 1 }
