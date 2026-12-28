@@ -23,7 +23,7 @@ for d in "${LIST[@]}"; do
   name=${d%%=*}; UDID=$(xcrun simctl create "$name" "${d#*=}" "$RT") || { bad=1; continue; }
   xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b > /dev/null
   xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100
-  node design/tools/devices/devices.mjs ios shots --name "$name" --udid "$UDID" --driver http://127.0.0.1:4723 2>&1 | tee -a check.log || bad=1
+  node design/tools/devices/devices.mjs ios shots --name "$name" --udid "$UDID" --driver http://127.0.0.1:4723 ${TAPS_ONLY:+--taps} 2>&1 | tee -a check.log || bad=1
   xcrun simctl shutdown "$UDID"
   # a browser that crashed on a page leaves a report: keep it, or "Safari is not running" cannot be told from a slow Mac
   mkdir -p shots/crash; find ~/Library/Logs/DiagnosticReports "$HOME/Library/Developer/CoreSimulator/Devices/$UDID/data/Library/Logs/CrashReporter" -type f \( -iname '*safari*' -o -iname '*webkit*' \) -newer serve.log -exec cp {} shots/crash/ \; 2>/dev/null

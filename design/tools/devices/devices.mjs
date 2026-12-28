@@ -63,11 +63,12 @@ const go = async (p, theme) => {
 const find = async x => Object.values(await wd('POST', S + '/element', { using: 'xpath', value: x }))[0];
 // A tap where a finger would land: the element is brought to the middle first (Safari's own bar floats over the bottom of the page),
 // and it must be the thing that is really under that point. On iOS the offset between page and screen is measured, not guessed.
-let shift = null;
+let shift = null, tries = 0;
 const nativeTap = (x, y) => wd('POST', S + '/execute/sync', { script: 'mobile: tap', args: [{ x, y }] });
 const measureShift = async () => { const [w, h] = await js('return [innerWidth,innerHeight]');
   await js("window.__tap=null;var stop=function(e){e.preventDefault();e.stopPropagation()};addEventListener('click',stop,{capture:true});addEventListener('touchstart',function(e){window.__tap=[e.touches[0].clientX,e.touches[0].clientY]},{capture:true,once:true});setTimeout(function(){removeEventListener('click',stop,{capture:true})},2500)");
-  const at = [Math.round(w / 2), Math.round(h / 2)]; await nativeTap(...at); await sleep(700); const got = await js('return window.__tap'); await sleep(2200); if (!got) return false; shift = [at[0] - got[0], at[1] - got[1]]; return true; };
+  const at = [Math.round(w / 2), Math.round(h * (0.35 + 0.1 * (tries++ % 4)))]; await nativeTap(...at); // another height each time: something of Safari's own may cover one
+  await sleep(700); const got = await js('return window.__tap'); await sleep(2200); if (!got) return false; shift = [at[0] - got[0], at[1] - got[1]]; return true; };
 const tap = async x => { const id = await find(x); if (kind === 'webkit') return wd('POST', `${S}/element/${id}/click`, {});
   const p = await js("var e=arguments[0],r=e.getBoundingClientRect();if(r.top<80||r.bottom>innerHeight*0.7){e.scrollIntoView({block:'center'})}return 1", { 'element-6066-11e4-a52e-4f735466cecf': id }) && (await sleep(700), await js("var e=arguments[0],r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,u=document.elementFromPoint(x,y);return [x,y,u===e||e.contains(u)||!!u&&u.contains(e),u?u.tagName+' '+String(u.className).slice(0,60):'nothing']", { 'element-6066-11e4-a52e-4f735466cecf': id }));
   if (!p[2]) throw new Error('covered by ' + p[3] + ' at ' + p.slice(0, 2)); if (kind !== 'ios') return wd('POST', `${S}/element/${id}/click`, {}); if (!shift) throw new Error('tap offset unknown'); return nativeTap(Math.round(p[0] + shift[0]), Math.round(p[1] + shift[1])); };
@@ -110,6 +111,7 @@ async function screens(tag) {
   });
 }
 async function drive(tag) {
+  if (kind === 'ios' && !shift) await guard('tap offset', async () => { await go('/', 'dark'); await sleep(4000); for (let i = 0; i < 8 && !shift; i++) await measureShift(); console.log('tap offset, second try', shift); await shot('before-taps'); if (!shift) throw new Error('taps do not reach the page'); });
   await guard(tag + 'footer link', async () => { await go('/', 'dark'); await sleep(2500); await js('window.scrollTo(0,document.documentElement.scrollHeight)'); await sleep(900); await tap('//footer//a[normalize-space()="Privacy"]'); await sleep(2500); const m = await js('return {path:location.pathname,y:Math.round(scrollY)}'); verdict(tag + 'footer link', m.path === '/privacy' && m.y < 5, m); });
   await guard(tag + 'chat box', async () => { await go(SCREENS['scan-result'], 'dark'); await sleep(5000); await tap('//textarea'); await sleep(1500); const m = JSON.parse(await js('return JSON.stringify({zoom:String(Math.round(100*document.documentElement.clientWidth/visualViewport.width)/100),focus:document.activeElement.tagName})')); verdict(tag + 'chat box', +m.zoom < 1.02 && m.focus === 'TEXTAREA', m); await shot(tag + 'chat'); });
   await guard(tag + 'search', async () => { await go('/', 'dark'); await sleep(2500); const id = await find('(//main//input | //section//input)[1]'); await tap('(//main//input | //section//input)[1]'); await sleep(900); await wd('POST', `${S}/element/${id}/value`, { text: 'pepe' }); await sleep(6000);
@@ -126,7 +128,7 @@ if (kind === 'ios') await guard('safari tip', async () => { // Safari's own welc
   try { for (let i = 0; i < 10 && !closed; i++) { const id = await find('//XCUIElementTypeButton[@name="Close" or @label="Close" or @name="close" or @name="xmark"]').catch(() => null); if (id) { await wd('POST', `${S}/element/${id}/click`, {}); closed = true; } else await sleep(3000); } }
   finally { await wd('POST', S + '/context', { name: web }); }
   console.log('safari tip', closed ? 'closed' : 'not seen'); await sleep(1500);
-  let ok = false; for (let i = 0; i < 4 && !ok; i++) ok = await measureShift(); console.log('tap offset', shift); if (!ok) throw new Error('taps do not reach the page'); await shot('start'); });
+  let ok = false; for (let i = 0; i < 4 && !ok; i++) ok = await measureShift(); console.log('tap offset', shift); await shot('start'); }); // no offset yet is not a failure: it is measured again before the taps
 if (PHONE) {
   await screens(''); await drive('');
   await guard('landscape', async () => { if (kind === 'ios') await wd('POST', S + '/orientation', { orientation: 'LANDSCAPE' }); else { execFileSync('adb', ['shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0']); execFileSync('adb', ['shell', 'settings', 'put', 'system', 'user_rotation', '1']); } await sleep(2500);
