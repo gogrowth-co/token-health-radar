@@ -345,8 +345,8 @@ export default function ScanResult() {
     setActiveTab(category);
     const detail = document.getElementById("category-detail");
     detail?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
-    // keyboard and screen reader users land on the tab they opened
-    window.setTimeout(() => (detail?.querySelector('[role="tab"][data-state="active"]') as HTMLElement | null)?.focus({ preventScroll: true }), 0);
+    // keyboard and screen reader users land on the panel they opened (not on the tab: its focus would pop the tooltip open)
+    window.setTimeout(() => (detail?.querySelector('[role="tabpanel"][data-state="active"]') as HTMLElement | null)?.focus({ preventScroll: true }), 0);
   };
 
   // The signup bar waits until the verdict has left the screen: the first thing a visitor gets is the result, not an ask.

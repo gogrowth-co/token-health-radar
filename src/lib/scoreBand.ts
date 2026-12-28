@@ -44,6 +44,9 @@ export function angleLook(key: string, score: number | null, scoring: V3Score | 
   };
 }
 
+/** A finding is a danger only when it holds the score down. A maximum of 100 (selling is costly here) is told, but it is not a verdict. */
+const isDanger = (s: V3Score) => (s.limits ?? []).some((l) => l.max < 100);
+
 export interface OverallLook {
   kind: "scored" | "labelled" | "no-data" | "none";
   tone: ScoreTone;
@@ -61,9 +64,9 @@ export function overallLook(score: number | null | undefined, scoring: V3Score |
   if (isLabelled(scoring)) {
     // a stablecoin or wrapped token has no scores, but a danger found on it ("cannot be sold", "issuer failed") must still show
     const danger = limitSummary(scoring)?.headline;
-    return { kind: "labelled", tone: danger ? "critical" : "none", word: scoring.token_class!.label, detail: scoring.token_class!.note, finding: danger };
+    return { kind: "labelled", tone: isDanger(scoring) ? "critical" : "none", word: scoring.token_class!.label, detail: scoring.token_class!.note, finding: danger };
   }
-  if (!isScore(scoring.overall)) return { kind: "no-data", tone: limitSummary(scoring) ? "critical" : "none", word: "Not enough data", detail: noOverallText(scoring), finding: limitSummary(scoring)?.headline };
+  if (!isScore(scoring.overall)) return { kind: "no-data", tone: isDanger(scoring) ? "critical" : "none", word: "Not enough data", detail: noOverallText(scoring), finding: limitSummary(scoring)?.headline };
   const word = verdictText(scoring).match(/(Healthy|Moderate risk|Elevated risk|High risk) token/)?.[1] ?? scoreBand(score);
   return { kind: "scored", tone: VERDICT_TONE[word] ?? scoreTone(score), word, detail: limitSummary(scoring)?.headline };
 }

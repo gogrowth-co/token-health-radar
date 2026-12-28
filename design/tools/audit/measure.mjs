@@ -45,8 +45,8 @@ for (const theme of ['dark', 'light'].filter(t => !TH || t === TH)) for (const [
     const texts = await p.evaluate(() => { const res = []; const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
       for (let n = tw.nextNode(); n; n = tw.nextNode()) { const t = n.textContent.trim(); if (t.length < 2) continue; const el = n.parentElement; if (!el) continue; const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || +cs.opacity < 0.9) continue;
         if (el.closest('.blur-sm, [aria-hidden=true], svg')) continue; let hidden = false; for (let a = el; a; a = a.parentElement) { if (+getComputedStyle(a).opacity < 0.9) { hidden = true; break; } } if (hidden) continue;
-        const rg = document.createRange(); rg.selectNodeContents(n); const r = rg.getBoundingClientRect(); if (!r.width || r.bottom < 0 || r.top > innerHeight - 4 || r.left < 0 || r.right > innerWidth) continue;
-        const m = cs.color.match(/[\d.]+/g).map(Number); if (m[3] !== undefined && m[3] < 0.5) continue;
+        const rg = document.createRange(); rg.selectNodeContents(n); const r = rg.getBoundingClientRect(); if (!r.width || el.offsetWidth === 1 || (el.closest('.sr-only')) || r.bottom < 0 || r.top > innerHeight - 4 || r.left < 0 || r.right > innerWidth) continue;
+        let m = cs.color.match(/[\d.]+/g).map(Number); if (/^color\(srgb/.test(cs.color)) m = m.map((v, i) => i < 3 ? v * 255 : v); if (m[3] !== undefined && m[3] < 0.5) continue;
         res.push({ t: t.slice(0, 40), x: r.left, y: r.top, w: r.width, h: r.height, c: m.slice(0, 3), fs: parseFloat(cs.fontSize), fw: +cs.fontWeight || 400 }); }
       return res; });
     const png = PNG.sync.read(await p.screenshot({ type: 'png' }));

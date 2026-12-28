@@ -166,9 +166,9 @@
    Outside @layer on purpose: the class names are built in code (`tone-${tone}`), and Tailwind drops layer classes it cannot
    find spelled out in a source file. Amber and red once rendered cobalt for exactly that reason. */
 .tone-brand { --tone: var(--primary); }
-.tone-healthy { --tone: var(--score-healthy); --tone-ink: 142 71% 60%; }
+.tone-healthy { --tone: var(--score-healthy); --tone-ink: 142 71% 64%; }
 .tone-risk { --tone: var(--score-risk); --tone-ink: 42 100% 68%; }
-.tone-critical { --tone: var(--score-critical); --tone-ink: 0 92% 78%; }
+.tone-critical { --tone: var(--score-critical); --tone-ink: 0 92% 81%; }
 .tone-none { --tone: var(--score-none); --tone-ink: 215 20% 80%; }
 
 @layer base {
@@ -207,8 +207,8 @@
     outline: 2px solid hsl(var(--ring));
     outline-offset: 2px;
   }
-  /* cobalt as text takes the step that passes 4.5:1 in each theme (lighter on dark, deeper on light); fills keep --primary */
-  .text-primary {
+  /* `:root` is needed: Tailwind's own .text-primary comes later in the file and would win. Cobalt as text takes the step that passes 4.5:1 in each theme (lighter on dark, deeper on light); fills keep --primary */
+  :root .text-primary {
     color: hsl(var(--primary-hi));
   }
 }
@@ -322,6 +322,7 @@
   /* text that sits on the scene is always light: the sky is dark in both themes above the horizon */
   .on-scene {
     color: hsl(var(--scene-ink));
+    --primary-hi: 228 100% 72%;
     --score-healthy: 142 71% 45%;
     --score-risk: 42 100% 62%;
     --score-critical: 0 84% 60%;
@@ -333,6 +334,9 @@
   /* a page-coloured surface that happens to sit inside a scene (the search results list) reads in the page's own colours */
   .on-scene .off-scene {
     color: hsl(var(--foreground));
+  }
+  :root:not(.dark) .on-scene .off-scene {
+    --primary-hi: 227 65% 48%;
   }
   .on-scene .off-scene .text-muted-foreground {
     color: hsl(var(--muted-foreground));

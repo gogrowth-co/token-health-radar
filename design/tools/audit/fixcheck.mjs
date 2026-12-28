@@ -22,7 +22,7 @@ for (const theme of ['dark', 'light']) {
   await p.context().close();
 }
 // 2. phone menu open
-{ const p = await mk(390, 844, 'dark'); await p.goto(B + '/pricing', { waitUntil: 'networkidle' }); await p.getByRole('button', { name: 'Toggle menu' }).click(); await p.waitForTimeout(500);
+{ const p = await mk(390, 844, 'dark'); await p.goto(B + '/pricing', { waitUntil: 'networkidle' }); await p.getByRole('button', { name: 'Open menu' }).click(); await p.waitForTimeout(500);
   console.log('menu', JSON.stringify(await p.evaluate(() => { const pnl = [...document.querySelectorAll('div.fixed')].find(e => /Menu/.test(e.textContent) && e.className.includes('w-64')); const r = pnl?.getBoundingClientRect(); return { h: r && Math.round(r.height), bg: pnl && getComputedStyle(pnl).backgroundColor, parent: pnl?.parentElement?.parentElement?.tagName }; })));
   await p.screenshot({ path: 'fx/menu.390.jpg', type: 'jpeg', quality: 72 }); await p.context().close(); }
 // 3. the other fixed screens

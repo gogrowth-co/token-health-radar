@@ -1,104 +1,63 @@
 
-import { createPortal } from "react-dom";
-import { useState } from "react";
-import { Menu, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Menu } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import ThemeToggle from "./ThemeToggle";
 import { AuthButton } from "./auth/AuthButton";
 
+const LINKS = [
+  ["/", "Home"],
+  ["/copilot", "Copilot"],
+  ["/ai-agents", "AI Agents"],
+  ["/agent-scan", "Agent Scan"],
+  ["/token", "Token Reports"],
+  ["/publications", "Publications"],
+  ["/pricing", "Pricing"],
+] as const;
+
+/** The menu below 1280 px. A dialog: focus moves in and comes back, Escape closes it, the page behind stands still. */
 export default function MobileNav() {
   const [isOpen, setIsOpen] = useState(false);
 
-  const toggleNav = () => setIsOpen(!isOpen);
-  const closeNav = () => setIsOpen(false);
+  // the full menu takes over from 1280 px
+  useEffect(() => {
+    const wide = window.matchMedia("(min-width: 1280px)");
+    const close = () => wide.matches && setIsOpen(false);
+    wide.addEventListener("change", close);
+    return () => wide.removeEventListener("change", close);
+  }, []);
 
   return (
-    <>
-      {/* Mobile menu button */}
-      <Button
-        variant="ghost"
-        size="icon"
-        className="xl:hidden"
-        onClick={toggleNav}
-        aria-label="Toggle menu"
+    <Sheet open={isOpen} onOpenChange={setIsOpen}>
+      <SheetTrigger asChild>
+        <Button variant="ghost" size="icon" className="xl:hidden" aria-label="Open menu">
+          <Menu className="h-5 w-5" />
+        </Button>
+      </SheetTrigger>
+      <SheetContent
+        aria-describedby={undefined}
+        className="w-64 overflow-y-auto overscroll-contain p-0"
+        // any link closes the menu, the sign up button included
+        onClick={(e) => (e.target as HTMLElement).closest("a") && setIsOpen(false)}
       >
-        {isOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-      </Button>
-
-      {/* Mobile menu overlay */}
-      {isOpen && createPortal(
-        <div className="fixed inset-0 z-50 xl:hidden">
-          <div className="fixed inset-0 bg-black/50" onClick={closeNav} />
-          <div className="fixed top-0 right-0 bottom-0 w-64 bg-background border-l shadow-lg">
-            <div className="flex items-center justify-between p-4 border-b min-h-[56px]">
-              <span className="font-semibold text-base">Menu</span>
-              <Button variant="ghost" size="icon" onClick={closeNav} aria-label="Close menu">
-                <X className="h-5 w-5" />
-              </Button>
-            </div>
-            <nav className="flex flex-col p-4 space-y-1">
-              <Link 
-                to="/" 
-                className="text-base font-medium py-3 px-3 rounded hover:bg-accent min-h-[44px] flex items-center"
-                onClick={closeNav}
-              >
-                Home
-              </Link>
-              <Link 
-                to="/copilot" 
-                className="text-base font-medium py-3 px-3 rounded hover:bg-accent min-h-[44px] flex items-center"
-                onClick={closeNav}
-              >
-                Copilot
-              </Link>
-              <Link 
-                to="/ai-agents" 
-                className="text-base font-medium py-3 px-3 rounded hover:bg-accent min-h-[44px] flex items-center"
-                onClick={closeNav}
-              >
-                AI Agents
-              </Link>
-              <Link 
-                to="/agent-scan" 
-                className="text-base font-medium py-3 px-3 rounded hover:bg-accent min-h-[44px] flex items-center"
-                onClick={closeNav}
-              >
-                Agent Scan
-              </Link>
-              <Link 
-                to="/token" 
-                className="text-base font-medium py-3 px-3 rounded hover:bg-accent min-h-[44px] flex items-center"
-                onClick={closeNav}
-              >
-                Token Reports
-              </Link>
-              <Link 
-                to="/publications" 
-                className="text-base font-medium py-3 px-3 rounded hover:bg-accent min-h-[44px] flex items-center"
-                onClick={closeNav}
-              >
-                Publications
-              </Link>
-              <Link 
-                to="/pricing" 
-                className="text-base font-medium py-3 px-3 rounded hover:bg-accent min-h-[44px] flex items-center"
-                onClick={closeNav}
-              >
-                Pricing
-              </Link>
-              <div className="flex items-center justify-between px-3 sm:hidden">
-                <span className="text-base font-medium">Light or dark</span>
-                <ThemeToggle />
-              </div>
-              <div className="pt-4 border-t">
-                <AuthButton />
-              </div>
-            </nav>
+        <SheetTitle className="flex min-h-[56px] items-center border-b px-7 text-base">Menu</SheetTitle>
+        <nav className="flex flex-col space-y-1 p-4">
+          {LINKS.map(([to, label]) => (
+            <Link key={to} to={to} className="flex min-h-[44px] items-center rounded px-3 py-3 text-base font-medium hover:bg-accent">
+              {label}
+            </Link>
+          ))}
+          <div className="flex items-center justify-between px-3 sm:hidden">
+            <span className="text-base font-medium">Light or dark</span>
+            <ThemeToggle />
           </div>
-        </div>,
-        document.body
-      )}
-    </>
+          <div className="border-t pt-4">
+            <AuthButton />
+          </div>
+        </nav>
+      </SheetContent>
+    </Sheet>
   );
 }

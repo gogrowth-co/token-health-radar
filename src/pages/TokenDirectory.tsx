@@ -329,9 +329,10 @@ export default function TokenDirectory() {
                       </div>
                     ) : (
                       <div>
-                        <span className="inline-flex min-h-8 items-center rounded-full bg-muted px-3 py-1 text-sm font-medium text-muted-foreground">
+                        <span className={`inline-flex min-h-8 items-center rounded-full px-3 py-1 text-sm font-medium ${token.limited ? "bg-tone/15 text-foreground ring-1 ring-tone/50" : "bg-muted text-muted-foreground"}`}>
                           {token.note ?? "Not scored"}
                         </span>
+                        {token.limited && <p className="mt-2 text-xs text-muted-foreground">A danger was found. Open the report.</p>}
                       </div>
                     )}
 

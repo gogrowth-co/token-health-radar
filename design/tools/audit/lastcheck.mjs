@@ -6,7 +6,8 @@ const NA = require('/Users/gabrielmangabeira/Documents/Gabriel Mangabeira/manga-
 const B = 'http://localhost:5394'; fs.mkdirSync('lc', { recursive: true });
 const b = await NA.launch(chromium, { headless: true });
 let agent;
-for (const [w, h] of [[360, 800], [390, 844], [1440, 900]]) {
+const W = Number(process.argv[2]) || 0; // optional: one width, so the parts run side by side
+for (const [w, h] of [[360, 800], [390, 844], [1440, 900]].filter(x => !W || x[0] === W)) {
   const ctx = await b.newContext({ viewport: { width: w, height: h }, isMobile: w < 700, hasTouch: w < 700, colorScheme: 'dark', reducedMotion: 'reduce' });
   await ctx.addCookies([{ name: 'ths_consent', value: 'deny', url: B }]);
   await ctx.route(/\/functions\/v1\/run-token-scan/, () => new Promise(() => {}));
@@ -22,7 +23,7 @@ for (const [w, h] of [[360, 800], [390, 844], [1440, 900]]) {
     const bad = m.h1 !== 1 || m.cut.length || m.over || m.hscroll;
     console.log(bad ? 'BAD ' : 'ok  ', n, w, JSON.stringify(m)); await p.screenshot({ path: `lc/${n}.${w}.jpg`, type: 'jpeg', quality: 70 });
     if (n === 'agent') console.log('   action plan', await p.evaluate(() => { const t = [...document.querySelectorAll('h3')].find(e => /Action Plan/.test(e.textContent)); return t && [t.textContent.trim(), t.closest('.rounded-xl').querySelectorAll('ol > li').length]; }));
-    if (n === 'home' && w === 390) { await p.getByRole('button', { name: 'Toggle menu' }).click(); await p.waitForTimeout(400); await p.screenshot({ path: 'lc/menu.jpg', type: 'jpeg', quality: 70 }); await p.getByRole('button', { name: 'Toggle theme' }).last().click(); console.log('   theme after toggle in menu:', await p.evaluate(() => document.documentElement.classList.contains('dark') ? 'dark' : 'light')); await p.evaluate(() => localStorage.setItem('theme', 'dark')); }
+    if (n === 'home' && w === 390) { await p.getByRole('button', { name: 'Open menu' }).click(); await p.waitForTimeout(400); await p.screenshot({ path: 'lc/menu.jpg', type: 'jpeg', quality: 70 }); await p.getByRole('button', { name: 'Toggle theme' }).last().click(); console.log('   theme after toggle in menu:', await p.evaluate(() => document.documentElement.classList.contains('dark') ? 'dark' : 'light')); await p.evaluate(() => localStorage.setItem('theme', 'dark')); }
   }
   await ctx.close();
 }

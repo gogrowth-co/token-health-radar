@@ -8,7 +8,6 @@ import { scoreBand } from "@/utils/scoreDisplay"
 type Props = {
   symbol: string
   name: string
-  heroUrl?: string
   logoUrl?: string
   overallScore?: number | null
   currentPrice?: number | null

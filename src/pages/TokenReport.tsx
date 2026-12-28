@@ -535,7 +535,6 @@ export default function TokenReport() {
             symbol={seoData.symbol}
             logoUrl={seoData.logo_url}
             overallScore={reportData.metadata.overallScore}
-            heroUrl={noScores ? undefined : heroUrl}
             currentPrice={seoData.current_price_usd}
             marketCap={seoData.market_cap_usd}
             emptyText={metadata.notice?.label ? `${metadata.notice.label}: no score` : v3 ? "Not enough data" : "Score not available"}

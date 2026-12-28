@@ -342,7 +342,9 @@ export default function ScanLoading() {
 
             <div className="glass mb-4 rounded-xl p-6">
               <Progress value={progress} className="h-2 bg-white/15" aria-label="Analysis progress" />
-              <p className="on-scene-muted mt-4 text-center text-sm" role="status">
+              {/* the steps loop every few seconds: only the start and the end are read out */}
+              <p className="sr-only" role="status">{scanStatus === 'success' ? 'Analysis complete' : 'Analysis running'}</p>
+              <p className="on-scene-muted mt-4 text-center text-sm" aria-hidden="true">
                 {scanStatus === 'success' ? 'Comprehensive analysis complete!' : steps[currentStep]}
               </p>
             </div>

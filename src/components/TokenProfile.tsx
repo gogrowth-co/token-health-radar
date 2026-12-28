@@ -86,8 +86,9 @@ export default function TokenProfile({
   const scored = look.kind === "scored";
   const showAngles = look.kind !== "labelled" && categories.length > 0;
   const hasPrice = typeof price === "number" && price > 0;
-  // a score built on fewer than five angles is partial, also on older scans that do not carry the flag
-  const isPartial = partial || (scored && categories.some((c) => c.score === null));
+  // 3.x says itself when a score is partial (the same words in the API and the report); older scans carry no flag, so there a
+  // score built on fewer than five angles is partial
+  const isPartial = partial || (!scoring && scored && categories.some((c) => c.score === null));
 
   // The horizon is placed by what is on the screen, never by a fixed number: on a phone just under the verdict (and the
   // finding, when there is one), on desktop under the whole left column, so the lit line never runs through a sentence.

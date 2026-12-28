@@ -1,5 +1,5 @@
 
-import { ReactNode } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Info, Lock } from "lucide-react";
@@ -75,6 +75,22 @@ export default function CategoryTabs({
       : [])
   ];
 
+  // On a phone the strip scrolls sideways: keep the open tab in sight, and fade the edge only while there is more to see.
+  const stripRef = useRef<HTMLDivElement>(null);
+  const [atEnd, setAtEnd] = useState(false);
+  const readEnd = () => {
+    const strip = stripRef.current;
+    if (strip) setAtEnd(strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 8);
+  };
+  useEffect(() => {
+    const strip = stripRef.current;
+    const tab = strip?.querySelector<HTMLElement>('[role="tab"][data-state="active"]');
+    if (!strip || !tab) return;
+    const s = strip.getBoundingClientRect(), t = tab.getBoundingClientRect();
+    strip.scrollLeft += t.left + t.width / 2 - (s.left + s.width / 2);
+    readEnd();
+  }, [activeTab]);
+
   // Define category descriptions with explanations for tooltips
   const categoryDescriptions = scoring ? v3Descriptions : {
     [ScanCategory.Security]: "Security metrics assess smart contract risks, ownership status, and audit quality - critical indicators of potential vulnerabilities that could lead to hacks or rug pulls.",
@@ -109,7 +125,7 @@ export default function CategoryTabs({
   
   return (
     <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
-      <TabsList className="mb-6 flex w-full snap-x justify-start overflow-x-auto max-md:[mask-image:linear-gradient(90deg,#000_82%,transparent)] md:grid md:grid-cols-5">
+      <TabsList ref={stripRef} onScroll={readEnd} className={`mb-6 flex w-full snap-x justify-start overflow-x-auto md:grid md:grid-cols-5 ${atEnd ? "" : "max-md:[mask-image:linear-gradient(90deg,#000_82%,transparent)]"}`}>
         <TooltipProvider>
           <Tooltip>
             <TooltipTrigger asChild>
