@@ -61,6 +61,15 @@ const TREASURIES: Record<string, string> = {
   '0x1:0x677fd4ed8ae623f2f625deb2d64f2070e46ca1a1': 'Ondo Finance treasury', // etherscan: "Ondo Finance: Multisig 2"
   '0x1:0x78605df79524164911c144801f41e9811b7db73d': 'Mantle treasury', // etherscan: "Mantle: Treasury"
 };
+// Bridges and shared pool contracts, checked by hand 2026-12-28 (verified source name on Sourcify, quoted after each). Tokens in a
+// bridge live on another network, and one pool contract holds every pool's tokens: neither is a holder (MOG's "largest holder", 29.5%,
+// was the Base bridge). Never by the contract's own name alone.
+const SHARED_CONTRACTS: Record<string, { name: string; category: 'bridge' | 'dex_pool' }> = {
+  '0x1:0x3154cf16ccdb4c6d922629664174b904d80f2c35': { name: 'Base bridge', category: 'bridge' }, // Base L1StandardBridge ("L1ChugSplashProxy")
+  '0x1:0x3ee18b2214aff97000d974cf647e7c347e8fa585': { name: 'Wormhole bridge', category: 'bridge' }, // "TokenBridge" -> "BridgeImplementation"
+  '0x1:0x000000000004444c5dc75cb358380d2e3de08a90': { name: 'Uniswap v4 pools', category: 'dex_pool' }, // "PoolManager"
+  '0x2105:0x498581ff718922c3f8e6a244956af099b2652b2b': { name: 'Uniswap v4 pools', category: 'dex_pool' }, // "PoolManager"
+};
 // 0x…0001 is tagged "Burn" on Etherscan: SafeMoon's 71% there read as "one wallet we could not identify".
 const DEAD = new Set(['0x0000000000000000000000000000000000000000', '0x000000000000000000000000000000000000dead', '0x0000000000000000000000000000000000000001']);
 
@@ -366,6 +375,14 @@ export const evmAdapter: ChainAdapter = {
           h.category_confidence = 'high';
           h.label = lock;
           h.label_source = 'vote_lock_list';
+          continue;
+        }
+        const shared = SHARED_CONTRACTS[`${chainId}:${h.address}`];
+        if (shared) {
+          h.category = shared.category;
+          h.category_confidence = 'high';
+          h.label = shared.name;
+          h.label_source = 'shared_contract_list';
           continue;
         }
         const treasury = TREASURIES[`${chainId}:${h.address}`];

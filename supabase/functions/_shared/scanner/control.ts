@@ -19,6 +19,7 @@ export interface ControlFacts {
   // one person can hold both keys of a 2-signer Safe (tokenomist, second look).
   treasury?: { top1: boolean; top10_pct: number; amount_top1: number; amount_top10: number };
   issuer_exchange?: string | null; // the largest wallet belongs to the exchange that issued this token (LEO, NEXO)
+  issuer_exchange_top10_pct?: number; // share of the base that the issuing exchange's own wallets hold among the ten counted wallets (MX: 81%)
 }
 
 const OUT = new Set(['burn', 'dex_pool', 'lock_or_vesting', 'bridge', 'bonding_curve']);
@@ -66,5 +67,6 @@ export function buildControl(holders: Field<Holder[]> | undefined): ControlFacts
     unidentified: { top1: wallets[0]?.category === 'unknown', top10: wallets.some((h) => h.category === 'unknown') },
     treasury: { top1: !!wallets[0] && isTreasury(wallets[0]), top10_pct: share(ms), amount_top1: wallets[0] && isTreasury(wallets[0]) ? wallets[0].amount : 0, amount_top10: ms.reduce((a, h) => a + h.amount, 0) },
     issuer_exchange: wallets[0]?.label_source === 'issuer_exchange' ? String(wallets[0].label ?? '').split(',')[0] : null,
+    issuer_exchange_top10_pct: share(wallets.filter((h) => h.label_source === 'issuer_exchange')),
   };
 }

@@ -6,6 +6,7 @@
 // GeckoTerminal 404s. Before 2026-09-24 the scanner read that null as "mint
 // and freeze authority revoked" (security 100) — see the 2026-09-24 handoff.
 import { crossCheckBool, crossCheckNumber, type Field, ok, type SourceRef, unknown, usable } from './field.ts';
+import { solanaExchangeOf, solanaIssuerExchangeOf } from './exchange-wallets.ts';
 import type { ScanContext } from './http.ts';
 import { applyLabel, buildConcentration, emptyConcentration, fetchNansenLabels, type Holder, round } from './holders.ts';
 import { metadataPda, parseMetadata } from './metaplex.ts';
@@ -29,6 +30,11 @@ const KNOWN_PROGRAM_OWNERS: Record<string, { name: string; category: Holder['cat
   pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA: { name: 'PumpSwap pool', category: 'dex_pool' }, // github.com/pump-fun/pump-public-docs
 };
 const USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
+
+// Wallets that own token accounts for a program and hold no data of their own, so the program lookup above cannot see them.
+const KNOWN_OWNERS: Record<string, { name: string; category: Holder['category'] }> = {
+  '5Q544fKrFoe6tsEbD7S8EmxGTJYAKtTVhAW5Q5pge4j1': { name: 'Raydium pool', category: 'dex_pool' }, // Raydium Authority V4 (docs.raydium.io, program addresses)
+};
 
 function endpoints(forMethod: 'default' | 'largest') {
   const helius = Deno.env.get('HELIUS_API_KEY');
@@ -192,6 +198,17 @@ export const solanaAdapter: ChainAdapter = {
               h.label = known?.name ?? `program-owned (${p})`;
               h.label_source = 'onchain_program';
             }
+          }
+          // A wallet an exchange publishes as its own is thousands of customers, and Raydium's pool authority is a pool: neither is
+          // "one of ten wallets" (ZEREBRO read 76% in ten wallets with Bybit's 46% among them; the true figure was 22%).
+          const sym = market?.symbol && usable(market.symbol) ? String(market.symbol.value) : null;
+          for (const h of holders) {
+            const known = h.owner ? KNOWN_OWNERS[h.owner] : undefined;
+            const issuer = solanaIssuerExchangeOf(h.owner, sym), ex = solanaExchangeOf(h.owner, sym);
+            if (known) Object.assign(h, { category: known.category, category_confidence: 'high', label: known.name, label_source: 'onchain_program' });
+            else if (h.category !== 'unknown') continue; // a program-owned account is whatever its program says
+            else if (issuer) Object.assign(h, { category: 'project_controlled', category_confidence: 'high', label: `${issuer}, the exchange that issued this token`, label_source: 'issuer_exchange' });
+            else if (ex) Object.assign(h, { category: 'cex', category_confidence: 'high', label: `${ex} (published wallet)`, label_source: 'exchange_list' });
           }
           refs.push(tok.ref, own.ref);
         }

@@ -11,7 +11,7 @@ export interface V3Dimension {
   partial?: Record<string, { why: string; max: number }>;
   limit?: { code: string; max: number; text: string };
 }
-export interface V3Limit { code: string; max: number; text: string }
+export interface V3Limit { code: string; max: number; text: string; source?: string }
 export interface V3Score {
   scoring_version?: string;
   overall: number | null;
@@ -148,7 +148,7 @@ export const noPublicCode = (d: V3Dimension | undefined): boolean => d?.reason =
 
 // ---- the overall
 // Our own openings only: a company name keeps its capital.
-const lower = (s: string) => s.replace(/^(It|Its|A|At|The|Selling|One|Ten) /, (m) => m.toLowerCase());
+const lower = (s: string) => s.replace(/^(It|Its|A|At|The|Selling|One|Ten|No) /, (m) => m.toLowerCase());
 export const isLabelled = (s: V3Score): boolean => !!s.token_class && s.token_class.class !== "ordinary";
 /** A scored token of which only part lives on the scanned network: "About 30% of this token's supply is on this network...". */
 export const networkNote = (s: V3Score): string | null => (!isLabelled(s) && s.token_class?.note ? s.token_class.note : null);
@@ -167,6 +167,15 @@ export function limitLine(s: V3Score): string | null {
   const l = limitSummary(s);
   if (!l) return null;
   return `${l.held ? "" : "Found: "}${l.held ? l.headline : lower(l.headline)}.${l.others.length ? ` Also found: ${l.others.map(lower).join("; ")}.` : ""}`;
+}
+/** The public records behind the findings that have one (a failed issuer, a notice): the site's name and its link. */
+export function limitSources(s: V3Score): Array<{ site: string; url: string }> {
+  const out: Array<{ site: string; url: string }> = [];
+  for (const l of s.limits ?? []) {
+    if (!l.source || out.some((o) => o.url === l.source)) continue;
+    try { out.push({ site: new URL(l.source).hostname.replace(/^www\./, ""), url: l.source }); } catch { /* not a link: leave it out */ }
+  }
+  return out;
 }
 /** Why there is no overall: the label's note, or which of the three core scores is missing and why. */
 export function noOverallText(s: V3Score): string {

@@ -15,6 +15,7 @@ export interface MarketData {
   links: Field<{ twitter?: string; telegram?: string; discord?: string; github?: string; website?: string }>;
   categories: Field<string[]>;
   platform_count: Field<number>;
+  platforms?: Field<Record<string, { address: string; decimals: number | null }>>; // CoinGecko's networks for this token, by its platform name
   canonical_address: Field<string>; // exact-case contract/mint as CoinGecko lists it for this chain
   price_usd: Field<number>;
   market_cap_usd: Field<number>;
@@ -63,6 +64,7 @@ export async function fetchMarketData(ctx: ScanContext, cgPlatform: string, addr
       }, cg.ref),
       categories: ok((d.categories ?? []).filter(Boolean), cg.ref),
       platform_count: ok(Object.keys(d.platforms ?? {}).filter((k) => k && d.platforms[k]).length, cg.ref),
+      platforms: ok(Object.fromEntries(Object.entries(d.detail_platforms ?? {}).filter(([k, v]: [string, any]) => k && v?.contract_address).map(([k, v]: [string, any]) => [k, { address: String(v.contract_address), decimals: typeof v.decimal_place === 'number' ? v.decimal_place : null }])), cg.ref),
       canonical_address: detail?.contract_address ? ok(detail.contract_address, cg.ref, { confidence: 'high' }) : unknown('no_data', undefined, [cg.ref]),
       price_usd: num(m.current_price?.usd, 'usd', 'price'),
       market_cap_usd: num(m.market_cap?.usd, 'usd', 'market cap'),

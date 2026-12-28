@@ -155,7 +155,7 @@ Deno.test('scoring: missing required inputs -> dimension not scored, overall nul
   assertEquals(s.dimensions.community.score, null);
   assertEquals(s.dimensions.development.score, null);
   assertEquals(s.overall, null);
-  assertEquals(s.scoring_version, '3.0.0');
+  assertEquals(s.scoring_version, '3.0.1');
 });
 
 Deno.test('scoring: disputed input is excluded and blocks a required slot', () => {
@@ -1666,7 +1666,7 @@ Deno.test('3.0 overall: a fatal finding sets a maximum instead of being averaged
 
 Deno.test('3.0 overall: without security, tokenomics and liquidity there is no total, and the danger is still listed', () => {
   const s = scoreRecord(good3({ 'liquidity.slippage_10k_pct': ok(60, ref), 'market.volume_24h_usd': ok(400_000, ref), 'liquidity.dex_volume_24h_usd': ok(400_000, ref), 'market.circulating_supply': unknown('not_listed') }));
-  assertEquals([s.overall, s.average, s.limits!.map((l) => l.code)], [null, null, ['costly_exit']] as any);
+  assertEquals([s.overall, s.average, s.limits!.map((l) => l.code)], [null, null, ['costly_exit', 'supply_unknown']] as any); // the caution is listed and limits nothing
   assert(s.overall_reason!.startsWith('not enough data: tokenomics'));
   const noSide = good3(); noSide.social = undefined; // community and development may be missing
   const t = scoreRecord(noSide);
@@ -1787,7 +1787,7 @@ Deno.test('3.0 token class: stablecoins, wrapped and bridged tokens get a label 
 });
 
 Deno.test('3.0 failed issuers: every entry names a court, regulator or bankruptcy source', () => {
-  for (const [id, f] of Object.entries(FAILED_ISSUERS)) assert(/^https:\/\/(www\.)?(justice\.gov|sec\.gov|cftc\.gov|cases\.stretto\.com|restructuring\.ra\.kroll\.com)\//.test(f.source) && f.who && f.what, id);
+  for (const [id, f] of Object.entries(FAILED_ISSUERS)) assert(/^https:\/\/(www\.)?(justice\.gov|sec\.gov|cftc\.gov|finma\.ch|cases\.stretto\.com|restructuring\.ra\.kroll\.com)\//.test(f.source) && f.who && f.what, id);
 });
 
 Deno.test('3.0 team: people and weeks across the whole account; bots, forks and archived repositories left out; mostly silent GitHub is unknown', async () => {
@@ -1959,4 +1959,66 @@ Deno.test('http: a website that blocks bots keeps answering "blocked", it never 
     for (let i = 0; i < 5; i++) seen.push((await ctx.fetchJson('website:wall.example', 'https://wall.example/', { asText: true, retries: 0 }) as any).reason as string);
     assertEquals(seen, ['blocked', 'blocked', 'blocked', 'blocked', 'blocked']);
   } finally { restore(); }
+});
+
+// ---- fourth unseen test (2026-12-28): data fixes, the notice and the caution
+import { solanaExchangeOf, solanaIssuerExchangeOf } from './exchange-wallets.ts';
+import { NOTICES, noticeFor } from './issuers.ts';
+import { otherNetworks, pickBestQuotes } from './collect.ts';
+import { limitSources, verdictText } from '../scoreText.ts';
+
+Deno.test('test 4: a Solana wallet an exchange publishes is that exchange, by the exact-case owner', () => {
+  const bybit = '42brAgAVNzMBP7aaktPvAmBSPEkehnFQejiZc53EpJFd', gate = 'CLNEVwuSAiGsvPtE74yLhda4beNfd8qfZXVKkUcAJZDL', mexc = '5PAhQiYdLBd6SVdjzBQDxUAEFyDdF5ExNPQfcscnPRj5';
+  assertEquals([solanaExchangeOf(bybit, 'ZEREBRO'), solanaExchangeOf(gate, 'BELIEVE'), solanaExchangeOf(bybit.toLowerCase(), 'ZEREBRO'), solanaExchangeOf(undefined, 'X')], ['bybit', 'gate', null, null]);
+  // an exchange is never excluded from its OWN token: there the wallet can be the issuer's
+  assertEquals([solanaExchangeOf(mexc, 'MX'), solanaIssuerExchangeOf(mexc, 'MX'), solanaIssuerExchangeOf(mexc, 'SOL')], [null, 'mexc', null]);
+  assertEquals(exchangeOf('0x0639556f03714a74a5feeaf5736a4a64ff70d206', 'APR'), 'bitget');
+});
+
+Deno.test('test 4: an exchange wallet with 46% is not one of the ten wallets (ZEREBRO read 76%, the true figure was 22%)', () => {
+  const ex = { ...hold(46, 'cex', 'high', 'bybit (published wallet)'), label_source: 'exchange_list' };
+  const before = good3({}, [hold(46), ...many(6, 5), ...many(14, 0.5)]), after = good3({}, [ex, ...many(6, 5), ...many(14, 0.5)]);
+  assertEquals([lim(before), lim(after)], [[['few_wallets', 40]], []] as any);
+});
+
+Deno.test('test 4: a notice is shown with its source and limits nothing', () => {
+  const plain = scoreRecord(good3()), s = scoreRecord(good3({ 'market.coingecko_id': ok('movement', ref) }));
+  assertEquals([s.overall, s.limits!.map((l) => [l.code, l.max])], [plain.overall, [['notice', 100]]] as any);
+  assert(s.limits![0].text.includes('Chapter 11') && s.limits![0].source!.startsWith('https://'));
+  assertEquals(limitSources(s as any), [{ site: 'cointelegraph.com', url: NOTICES.movement.source }]);
+  assert(!verdictText(s as any).includes('High risk')); // an accusation or a related bankruptcy is not a verdict
+  assertEquals(noticeFor(null, '0x1', '0xabc'), null);
+  // undecided cases must say so, every entry carries a date and a link we read
+  for (const [id, n] of Object.entries(NOTICES)) assert(/^https:\/\//.test(n.source) && /20\d\d/.test(n.text) && !/\bfraudster|scam\b/i.test(n.text), id);
+  for (const id of ['zerebro', 'ben-pasternak', 'unicoin-2']) assert(/No court has ruled/.test(NOTICES[id].text), id);
+  // a failed issuer still limits, and now carries its source
+  const f = scoreRecord(good3({ 'market.coingecko_id': ok('dohrnii-2', ref) }));
+  assertEquals([f.overall, f.limits![0].code, f.limits![0].source], [20, 'issuer_failed', FAILED_ISSUERS['dohrnii-2'].source]);
+});
+
+Deno.test('test 4: no circulating figure anywhere is listed as a caution, a source that did not answer is not', () => {
+  const none = scoreRecord(good3({ 'market.circulating_supply': unknown('no_data') }));
+  assertEquals(none.limits!.map((l) => [l.code, l.max]), [['supply_unknown', 100]] as any);
+  const lost = scoreRecord(good3({ 'market.circulating_supply': unknown('rate_limited') }));
+  assertEquals(lost.limits!.map((l) => l.code), []);
+  assertEquals(scoreRecord(good3()).limits, []);
+});
+
+Deno.test('test 4: the issuing exchange holding most of the ten wallets is named as that, not as wallets we could not identify (MX)', () => {
+  const own = (pct: number) => ({ ...hold(pct, 'project_controlled', 'high', 'mexc, the exchange that issued this token'), label_source: 'issuer_exchange' });
+  const rec = good3({}, [own(30), own(25), own(26), hold(16), ...many(16, 0.1)]);
+  assertEquals(fewWallets(rec)!.text, 'The exchange that issued it holds 81% of the supply on this network');
+});
+
+Deno.test('test 4: the sell cost is the best quote on any of the token\'s networks (APR: 24% on Ethereum, 8% on BNB Chain)', () => {
+  const q = (a: number | null, b: number | null) => ({ slippage_10k_pct: a === null ? unknown<number>('no_data') : ok(a, ref, { detail: 'quote' }), slippage_100k_pct: b === null ? unknown<number>('no_data') : ok(b, ref) });
+  const best = pickBestQuotes(q(24, 84), [{ chainId: '0x38', quotes: q(8, null) }, { chainId: '0x89', quotes: q(30, 60) }]);
+  assertEquals([best.slippage_10k_pct.value, best.slippage_100k_pct.value], [8, 60]);
+  assert(/BNB Chain \(24% on the scanned network\)/.test(best.slippage_10k_pct.detail!));
+  const same = pickBestQuotes(q(2, 5), [{ chainId: '0x38', quotes: q(9, 9) }]);
+  assertEquals([same.slippage_10k_pct.value, same.slippage_10k_pct.detail], [2, 'quote']);
+  assertEquals(pickBestQuotes(q(null, null), [{ chainId: 'solana', quotes: q(3, null) }]).slippage_10k_pct.value, 3);
+  const nets = otherNetworks('0x1', ok({ ethereum: { address: '0xa', decimals: 18 }, 'binance-smart-chain': { address: '0xb', decimals: 18 }, monad: { address: '0xc', decimals: 18 }, solana: { address: 'So', decimals: null } }, ref) as any);
+  assertEquals(nets, [{ chainId: '0x38', address: '0xb', decimals: 18 }]); // not the scanned one, not a network we do not scan, not one without decimals
+  assertEquals(otherNetworks('0x1', undefined), []);
 });

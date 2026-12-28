@@ -3,7 +3,7 @@
 // by the golden-set tests, so what the tests check is what production runs.
 import { corroborated, type Field, ok, type SourceRef, unknown, usable, lostReason } from './field.ts';
 import { ScanContext } from './http.ts';
-import { fetchMarketData, fetchUnlocks } from './market.ts';
+import { fetchMarketData, fetchUnlocks, type MarketData } from './market.ts';
 import { runPlausibility } from './plausibility.ts';
 import { isValidSolanaAddress, solanaAdapter } from './solana.ts';
 import { EVM_CHAINS, evmAdapter } from './evm.ts';
@@ -92,7 +92,7 @@ export async function collectToken(
   }
   // CoinGecko vs CoinMarketCap dispute: the project's own published supply settles it when we have one (supply.ts).
   marketFinal.circulating_supply = await settleCirculating(ctx, chainId, address, marketFinal.circulating_supply, chain.decimals);
-  const liquidity = await collectLiquidity(ctx, chainId, address, adapter, chain.decimals, marketFinal.price_usd);
+  const liquidity = await collectLiquidity(ctx, chainId, address, adapter, chain.decimals, marketFinal.price_usd, marketFinal.platforms);
   // The raw DeFiLlama dataset is cached in market.ts (24h from its original fetch); time-dependent values are recomputed every scan.
   const unlocks = await fetchUnlocks(ctx, usable(marketFinal.coingecko_id) ? marketFinal.coingecko_id.value : null, usable(marketFinal.name) ? marketFinal.name.value : null, chainId, address, new Date(scannedAt));
 
@@ -140,7 +140,7 @@ export const LIVE_SHARE = 0.001;
 
 const DEXSCREENER_CHAIN: Record<string, string> = { solana: 'solana', '0x1': 'ethereum', '0x38': 'bsc', '0x2105': 'base', '0xa4b1': 'arbitrum', '0x89': 'polygon', '0xa': 'optimism' };
 
-export async function collectLiquidity(ctx: ScanContext, chainId: string, address: string, adapter: ChainAdapter, decimals: Field<number>, price: Field<number>): Promise<LiquidityFacts> {
+export async function collectLiquidity(ctx: ScanContext, chainId: string, address: string, adapter: ChainAdapter, decimals: Field<number>, price: Field<number>, platforms?: MarketData['platforms']): Promise<LiquidityFacts> {
   // Fallback chain: GeckoTerminal (intermittently serves a bot challenge) -> DexScreener.
   const net = chainId === 'solana' ? 'solana' : EVM_CHAINS[chainId].gecko;
   type Pool = { dex: string; name: string; address: string; liquidity_usd: number; volume_24h_usd: number | null };
@@ -236,7 +236,52 @@ export async function collectLiquidity(ctx: ScanContext, chainId: string, addres
     const f = unknown<number>('missing_input', 'needs decimals and a USD price to size the quote', [], { unit: 'pct' });
     slip = { slippage_10k_pct: f, slippage_100k_pct: f };
   }
+  // A token that lives on several networks is sold where it is cheapest. APR read "Selling $10,000 would lose about 24%" from its
+  // Ethereum pools while the same sale on BNB Chain lost 8% (fourth unseen test). Asked only when a better quote could change anything.
+  if (quotePrice && !fullMarks(slip)) slip = await bestSellQuotes(ctx, chainId, slip, quotePrice, platforms);
   return { ...base, ...slip };
+}
+
+type Quotes = Pick<LiquidityFacts, 'slippage_10k_pct' | 'slippage_100k_pct'>;
+const fullMarks = (q: Quotes): boolean => usable(q.slippage_10k_pct) && q.slippage_10k_pct.value < 0.5 && usable(q.slippage_100k_pct) && q.slippage_100k_pct.value < 1;
+const NETWORK_NAME: Record<string, string> = { solana: 'Solana', '0x1': 'Ethereum', '0x38': 'BNB Chain', '0x2105': 'Base', '0xa4b1': 'Arbitrum', '0x89': 'Polygon', '0xa': 'Optimism' };
+/** The token's contracts on the other networks we scan, per CoinGecko. */
+export function otherNetworks(chainId: string, platforms: MarketData['platforms']): Array<{ chainId: string; address: string; decimals: number }> {
+  if (!platforms || !usable(platforms)) return [];
+  const out: Array<{ chainId: string; address: string; decimals: number }> = [];
+  for (const id of ['solana', ...Object.keys(EVM_CHAINS)]) {
+    if (id === chainId) continue;
+    const p = platforms.value[adapterFor(id).cgPlatform(id) ?? ''];
+    if (p && typeof p.decimals === 'number') out.push({ chainId: id, address: p.address, decimals: p.decimals });
+  }
+  return out.slice(0, 4);
+}
+/** Per sale size, the lowest loss found on any of the token's networks. A quote from another network says which one. */
+export function pickBestQuotes(own: Quotes, others: Array<{ chainId: string; quotes: Quotes }>): Quotes {
+  const best = (key: keyof Quotes): Field<number> => {
+    let f = own[key], from: string | null = null;
+    for (const o of others) {
+      const g = o.quotes[key];
+      if (usable(g) && (!usable(f) || g.value < f.value)) { f = g; from = o.chainId; }
+    }
+    if (!from) return own[key];
+    const here = usable(own[key]) ? `${own[key].value}% on the scanned network` : 'no route on the scanned network';
+    return { ...f, detail: `${f.detail ?? ''}; best quote, found on ${NETWORK_NAME[from] ?? from} (${here})`, sources: [...f.sources, ...own[key].sources] };
+  };
+  return { slippage_10k_pct: best('slippage_10k_pct'), slippage_100k_pct: best('slippage_100k_pct') };
+}
+async function bestSellQuotes(ctx: ScanContext, chainId: string, own: Quotes, priceUsd: number, platforms: MarketData['platforms']): Promise<Quotes> {
+  const nets = otherNetworks(chainId, platforms);
+  if (!nets.length) return own;
+  // Its own call sheet: a quote service that fails on ANOTHER network is not a gap in this scan (provider_failures decides whether a
+  // scan is complete, and whether it is charged for).
+  const side = new ScanContext();
+  side.failProviders = ctx.failProviders;
+  const others = await Promise.all(nets.map(async (n) => {
+    try { return { chainId: n.chainId, quotes: await adapterFor(n.chainId).sellQuotes(side, n.address, n.decimals, priceUsd, n.chainId) }; }
+    catch { return null; } // another network's quote is a bonus: its failure never costs this scan anything
+  }));
+  return pickBestQuotes(own, others.filter((o): o is { chainId: string; quotes: Quotes } => !!o));
 }
 
 /**
