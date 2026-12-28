@@ -1,5 +1,6 @@
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
+import { isEvmAddress, searchAddress } from './addressSearch.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -292,10 +293,11 @@ serve(async (req) => {
       );
     }
 
-    const moralisApiKey = Deno.env.get('MORALIS_API_KEY');
+    const isAddress = isEvmAddress(searchTerm);
+    const moralisApiKey = Deno.env.get('MORALIS_API_KEY') || '';
     const coinGeckoApiKey = Deno.env.get('COINGECKO_API_KEY') || '';
 
-    if (!moralisApiKey) {
+    if (!moralisApiKey && !isAddress) { // an address search does not use Moralis
       console.error('MORALIS_API_KEY not found in environment');
       return new Response(
         JSON.stringify({ error: 'Search service configuration error' }),
@@ -305,17 +307,23 @@ serve(async (req) => {
 
     console.log(`[SEARCH] Searching for: "${searchTerm}"`);
 
-    // Check if input is an address
-    const isAddress = /^(0x)?[0-9a-fA-F]{40}$/i.test(searchTerm.trim());
-
     let results: TokenResult[] = [];
     let source = 'unknown';
+    let addressMessage = '';
 
     if (isAddress) {
-      // For address searches, use Moralis directly (more reliable for contract addresses)
-      console.log(`[SEARCH] Address search via Moralis for: ${searchTerm}`);
-      results = await searchByAddress(searchTerm.trim(), moralisApiKey);
-      source = 'moralis';
+      const found = await searchAddress(searchTerm);
+      source = 'dexscreener';
+      if (found.status === 'unavailable') {
+        // Not "not found": the page shows "please try again" and does not remember the answer
+        return new Response(
+          JSON.stringify({ error: found.message }),
+          { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+      if (found.status !== 'found') addressMessage = found.message;
+      results = found.tokens.flatMap((t) =>
+        transformTokenData({ address: t.address, name: t.name, symbol: t.symbol, logo: t.logo, verified_contract: true, chain: t.chain.id }) ?? []);
     } else {
       // For symbol/name searches, try CoinGecko first, then fallback to Moralis
       console.log(`[SEARCH] Symbol search - trying CoinGecko first for: ${searchTerm}`);
@@ -355,7 +363,7 @@ serve(async (req) => {
           tokens: [],
           count: 0,
           message: isAddress
-            ? `No verified token found for address "${searchTerm}" across supported chains.`
+            ? addressMessage
             : `No verified tokens found for "${searchTerm}". Try searching for a different token or paste a contract address.`,
           source: source
         }),
@@ -577,57 +585,6 @@ async function tryKnownTokenFallback(symbol: string, chainConfig: any, apiKey: s
   }
   
   return [];
-}
-
-async function searchByAddress(searchTerm: string, apiKey: string): Promise<TokenResult[]> {
-  const cleanAddress = searchTerm.startsWith('0x') ? searchTerm : `0x${searchTerm}`;
-  const results: TokenResult[] = [];
-  
-  // Use same chain configuration for address search
-  for (const chainConfig of CHAIN_CONFIG) {
-    try {
-      console.log(`[MORALIS-SEARCH] Checking ${chainConfig.name} for address ${cleanAddress}`);
-      
-      const url = `https://deep-index.moralis.io/api/v2/erc20/metadata?chain=${chainConfig.id}&addresses=${cleanAddress}`;
-      
-      const response = await fetch(url, {
-        method: 'GET',
-        headers: {
-          'X-API-Key': apiKey,
-          'Accept': 'application/json'
-        }
-      });
-
-      if (!response.ok) {
-        console.error(`[MORALIS-SEARCH] ${chainConfig.name} address request failed:`, response.status);
-        continue;
-      }
-
-      const data: MoralisTokenMetadata[] = await response.json();
-      
-      if (data && Array.isArray(data) && data.length > 0) {
-        const tokenData = data[0];
-        console.log(`[MORALIS-SEARCH] Found token on ${chainConfig.name}: ${tokenData.name} (${tokenData.symbol}) with verification: ${tokenData.verified_contract}, spam: ${tokenData.possible_spam}`);
-        
-        // Apply enhanced filtering for address search as well
-        if (tokenData && tokenData.address && !tokenData.possible_spam && tokenData.verified_contract) {
-          // Add chain info to the token data
-          const tokenWithChain = { ...tokenData, chain: chainConfig.id };
-          const transformedToken = transformTokenData(tokenWithChain, chainConfig);
-          if (transformedToken) {
-            results.push(transformedToken);
-          }
-        } else {
-          console.log(`[MORALIS-SEARCH] Address token on ${chainConfig.name} failed verification criteria`);
-        }
-      }
-    } catch (error) {
-      console.error(`[MORALIS-SEARCH] Error checking ${chainConfig.name}:`, error);
-    }
-  }
-  
-  console.log(`[MORALIS-SEARCH] Address search found ${results.length} verified tokens across all chains`);
-  return results;
 }
 
 function transformTokenData(tokenData: MoralisTokenMetadata & { chain: string }, chainConfig?: { id: string; name: string; logo: string }): TokenResult | null {
