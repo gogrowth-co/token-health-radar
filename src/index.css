@@ -123,13 +123,16 @@
     --sidebar-ring: 227 100% 62%;
   }
 
-  /* the verdict sets the light: put one of these on a screen's root and everything that glows follows */
-  .tone-brand { --tone: var(--primary); }
-  .tone-healthy { --tone: var(--score-healthy); }
-  .tone-risk { --tone: var(--score-risk); }
-  .tone-critical { --tone: var(--score-critical); }
-  .tone-none { --tone: var(--score-none); }
 }
+
+/* The verdict sets the light: put one of these on a screen's root and everything that glows follows.
+   Outside @layer on purpose: the class names are built in code (`tone-${tone}`), and Tailwind drops layer classes it cannot
+   find spelled out in a source file. Amber and red once rendered cobalt for exactly that reason. */
+.tone-brand { --tone: var(--primary); }
+.tone-healthy { --tone: var(--score-healthy); }
+.tone-risk { --tone: var(--score-risk); }
+.tone-critical { --tone: var(--score-critical); }
+.tone-none { --tone: var(--score-none); }
 
 @layer base {
   * {

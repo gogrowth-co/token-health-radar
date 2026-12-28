@@ -126,7 +126,7 @@ export default function TokenProfile({
 
   return (
     <section
-      className={`on-scene ${toneClass(tone)} relative isolate overflow-hidden [--horizon:236px] md:[--horizon:52%]`}
+      className={`on-scene ${toneClass(tone)} relative isolate overflow-hidden ${agentToken ? "[--horizon:304px]" : "[--horizon:236px]"} md:[--horizon:52%]`}
       aria-label={`${name} scan result`}
     >
       <ScanScene seed={`${chainId}:${address}`} />
