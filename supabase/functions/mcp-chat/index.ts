@@ -3,7 +3,7 @@ import { corsHeaders } from '../_shared/cors.ts';
 import { checkRateLimit, createRateLimitError } from '../_shared/rateLimit.ts';
 import { getClientIp, verifyJwt } from '../_shared/authGuard.ts';
 import { ScanContext } from '../_shared/scanner/http.ts';
-import { fetchHolderList, holderText, sourceNotice } from '../_shared/scanner/holder-list.ts';
+import { fetchHolderList, fetchSolanaHolderList, holderText, sourceNotice } from '../_shared/scanner/holder-list.ts';
 
 interface ChatMessage {
   role: 'user' | 'assistant';
@@ -325,7 +325,7 @@ Include relevant data points from the provided data.
 Use $ for prices and % for percentages.
 Don't be overly formal - be friendly and direct.
 Always mention the data source at the end (CoinGecko, GeckoTerminal, GoPlus, GitHub, or social APIs). For holders, name the source given in holders.source.
-When holders.network is given, holder percentages are shares of the supply on that network. Without it they are shares of the few accounts that were read: never call them a share of the supply, and never give totalHolders as the number of holders. Use a holder's label when it has one, and never guess who owns an address without a label. top10OutsidePercentage leaves out known exchanges, pools, bridges, locks and burned tokens.
+Holder percentages are shares of the supply on holders.network. Use a holder's label when it has one, and never guess who owns an address without a label. top10OutsidePercentage leaves out known exchanges, pools, bridges, locks and burned tokens.
 Keep responses under 100 words unless specifically asked for details.`;
 
     const userPrompt = `User asked: "${userMessage}"
@@ -1107,127 +1107,6 @@ async function fetchDevelopmentData(coingeckoId: string, tokenAddress: string, c
   }
 }
 
-// Fetch Solana token holders from Helius DAS API
-async function fetchSolanaHolders(mintAddress: string): Promise<{
-  totalHolders: number;
-  topHolders: Array<{ address: string; percentage: number; balance: number }>;
-  top10Percentage: number;
-  concentrationRisk: string;
-  giniCoefficient: number;
-} | null> {
-  try {
-    const HELIUS_API_KEY = Deno.env.get('HELIUS_API_KEY');
-    if (!HELIUS_API_KEY) {
-      console.log('[MCP-CHAT] No HELIUS_API_KEY configured for Solana holders');
-      return null;
-    }
-
-    console.log(`[MCP-CHAT] Fetching Solana holders for: ${mintAddress}`);
-    
-    const url = `https://mainnet.helius-rpc.com/?api-key=${HELIUS_API_KEY}`;
-    
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        jsonrpc: '2.0',
-        id: 'helius-holders',
-        method: 'getTokenAccounts',
-        params: {
-          mint: mintAddress,
-          limit: 50,
-          options: {
-            showZeroBalance: false
-          }
-        }
-      }),
-      signal: AbortSignal.timeout(10000)
-    });
-
-    if (!response.ok) {
-      console.log(`[MCP-CHAT] Helius holders fetch failed: ${response.status}`);
-      return null;
-    }
-
-    const data = await response.json();
-    
-    if (data.error) {
-      console.log('[MCP-CHAT] Helius RPC error:', data.error);
-      return null;
-    }
-
-    const tokenAccounts = data.result?.token_accounts || [];
-    
-    if (tokenAccounts.length === 0) {
-      console.log('[MCP-CHAT] No token accounts found');
-      return null;
-    }
-
-    let totalSupply = 0;
-    const holders: Array<{ owner: string; amount: number }> = [];
-    
-    for (const account of tokenAccounts) {
-      const amount = parseFloat(account.amount || '0');
-      if (amount > 0) {
-        totalSupply += amount;
-        holders.push({ owner: account.owner, amount });
-      }
-    }
-
-    holders.sort((a, b) => b.amount - a.amount);
-
-    const topHolders = holders.slice(0, 10).map(h => ({
-      address: h.owner,
-      percentage: totalSupply > 0 ? (h.amount / totalSupply) * 100 : 0,
-      balance: h.amount
-    }));
-
-    const totalHolders = tokenAccounts.length;
-    const top10Percentage = topHolders.reduce((sum, h) => sum + h.percentage, 0);
-    
-    const balances = holders.map(h => h.amount).filter(b => b > 0);
-    const giniCoefficient = calculateGiniCoefficient(balances);
-
-    let concentrationRisk = 'Low';
-    if (top10Percentage > 80 || giniCoefficient > 0.9) {
-      concentrationRisk = 'High';
-    } else if (top10Percentage > 50 || giniCoefficient > 0.7) {
-      concentrationRisk = 'Medium';
-    }
-
-    console.log('[MCP-CHAT] Solana holders data:', { totalHolders, top10Percentage: top10Percentage.toFixed(2), giniCoefficient: giniCoefficient.toFixed(3), concentrationRisk });
-
-    return {
-      totalHolders,
-      topHolders,
-      top10Percentage,
-      concentrationRisk,
-      giniCoefficient
-    };
-  } catch (err) {
-    console.log('[MCP-CHAT] Solana holders fetch error:', err);
-    return null;
-  }
-}
-
-// Calculate Gini coefficient for wealth distribution
-function calculateGiniCoefficient(values: number[]): number {
-  if (values.length === 0) return 0;
-  
-  const sorted = [...values].sort((a, b) => a - b);
-  const n = sorted.length;
-  const sum = sorted.reduce((a, b) => a + b, 0);
-  
-  if (sum === 0) return 0;
-  
-  let giniSum = 0;
-  for (let i = 0; i < n; i++) {
-    giniSum += (2 * (i + 1) - n - 1) * sorted[i];
-  }
-  
-  return giniSum / (n * sum);
-}
-
 // Format number for display
 function formatNumber(num: number): string {
   if (num >= 1e9) return `$${(num / 1e9).toFixed(2)}B`;
@@ -1661,10 +1540,11 @@ Deno.serve(async (req) => {
 
         case 'holders': {
           const isSolana = ['solana', 'sol', 'spl'].includes(String(token.chain).toLowerCase());
-          const [price, solana, answer] = await Promise.all([
+          const [price, answer] = await Promise.all([
             fetchPrice(coingeckoId),
-            isSolana ? fetchSolanaHolders(token.address) : null,
-            isSolana ? null : fetchHolderList(new ScanContext(), String(token.chain), String(token.address), coingeckoId)
+            isSolana
+              ? fetchSolanaHolderList(new ScanContext(), String(token.address), coingeckoId)
+              : fetchHolderList(new ScanContext(), String(token.chain), String(token.address), coingeckoId)
           ]);
 
           if (price) {
@@ -1672,13 +1552,7 @@ Deno.serve(async (req) => {
             response.available.push('price');
           }
 
-          if (solana) {
-            response.data.holders = solana;
-            response.available.push('holders');
-
-            const naturalResponse = await generateNaturalResponse(intent, response.data, tokenSymbol, lastMessage);
-            response.text = naturalResponse || `The top 10 wallets we could read hold ${solana.top10Percentage.toFixed(1)}% between them. Source: Helius.`;
-          } else if (answer?.status === 'ok') {
+          if (answer.status === 'ok') {
             const { list } = answer;
             console.log('[MCP-CHAT] Holders from', list.source, '- down:', answer.down, '- notes:', answer.notes);
             response.available.push('holders');
@@ -1692,12 +1566,10 @@ Deno.serve(async (req) => {
             response.text = (naturalResponse || holderText(tokenSymbol, answer)) + (notice ? `\n\n${notice}` : '');
             response.errors.push(...answer.down.map((name) => `${name} did not answer`));
           } else {
-            console.log('[MCP-CHAT] No holder list:', answer?.status ?? 'solana', '- down:', answer?.down ?? ['Helius']);
-            response.text = answer
-              ? holderText(tokenSymbol, answer)
-              : `I can't show the holders of ${tokenSymbol} right now: our Solana holder source gave no answer. Please try again in a few minutes.`;
-            response.errors.push(...(answer?.down ?? ['Helius']).map((name) => `${name} did not answer`));
-            response.limited = true;
+            // The text says what went wrong. Not `limited`: that shows "Public MCP is rate-limited" under it, which is not what happened.
+            console.log('[MCP-CHAT] No holder list:', answer.status, '- down:', answer.down);
+            response.text = holderText(tokenSymbol, answer);
+            response.errors.push(...answer.down.map((name) => `${name} did not answer`));
           }
           break;
         }
