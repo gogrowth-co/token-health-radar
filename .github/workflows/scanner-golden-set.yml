@@ -33,6 +33,7 @@ jobs:
         run: |
           deno test -A supabase/functions/_shared/scanner/scanner.test.ts
           deno test -A supabase/functions/_shared/scanner/holder-list.test.ts
+          deno test -A supabase/functions/_shared/scanner/solana-holder-list.test.ts
           deno test -A supabase/functions/_shared/scanner/golden/rules.test.ts
       - name: Golden set (live, read-only)
         env:

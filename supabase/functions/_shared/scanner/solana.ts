@@ -7,7 +7,7 @@
 // and freeze authority revoked" (security 100) — see the 2026-09-24 handoff.
 import { crossCheckBool, crossCheckNumber, type Field, ok, type SourceRef, unknown, usable } from './field.ts';
 import { solanaExchangeOf, solanaIssuerExchangeOf } from './exchange-wallets.ts';
-import type { ScanContext } from './http.ts';
+import type { FetchResult, ScanContext } from './http.ts';
 import { applyLabel, buildConcentration, emptyConcentration, fetchNansenLabels, type Holder, round } from './holders.ts';
 import { metadataPda, parseMetadata } from './metaplex.ts';
 import type { ChainAdapter, ChainFacts } from './types.ts';
@@ -52,16 +52,53 @@ export function isValidSolanaAddress(a: string) {
   return /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(a);
 }
 
+export type SolanaRpc = (method: string, params: unknown[], which?: 'default' | 'largest', exclude?: string) => Promise<FetchResult<any>>;
+/** `exclude` = an endpoint's source id (e.g. 'solana_rpc:helius') to skip, so a second read of the same fact comes from a different
+ *  operator and counts as an independent source. */
+export const solanaRpc = (ctx: ScanContext): SolanaRpc => (method, params, which = 'default', exclude) =>
+  ctx.rpc<any>('solana_rpc', endpoints(which).filter((e) => `solana_rpc:${e.name}` !== exclude), method, params);
+
+/** Reads who owns each token account and which program owns that owner, and names the ones we know for certain (pools, locks, bonding
+ *  curves, exchange wallets). Fills `owner`, `category` and `label` in place; null when the owners could not be read. Shared by the scan
+ *  and by the site chat's holder answer (solana-holder-list.ts). */
+export async function nameSolanaOwners(rpc: SolanaRpc, holders: Holder[], sym: string | null, cgId: string | null): Promise<SourceRef[] | null> {
+  const tok = await rpc('getMultipleAccounts', [holders.map((h) => h.address), { encoding: 'jsonParsed' }]);
+  if (!tok.ok) return null;
+  (tok.data?.value ?? []).forEach((v: any, i: number) => (holders[i].owner = v?.data?.parsed?.info?.owner));
+  const owners = [...new Set(holders.map((h) => h.owner).filter(Boolean))] as string[];
+  const own = owners.length ? await rpc('getMultipleAccounts', [owners, { encoding: 'base64', dataSlice: { offset: 0, length: 0 } }]) : null;
+  if (!own?.ok) return null;
+  const progOf = new Map(owners.map((o, i) => [o, own.data?.value?.[i]?.owner as string | undefined]));
+  for (const h of holders) {
+    const p = h.owner ? progOf.get(h.owner) : undefined;
+    if (p && p !== SYSTEM_PROGRAM) {
+      const known = KNOWN_PROGRAM_OWNERS[p];
+      h.category = known?.category ?? 'contract';
+      h.category_confidence = known ? 'high' : 'low';
+      h.label = known?.name ?? `program-owned (${p})`;
+      h.label_source = 'onchain_program';
+    }
+  }
+  // A wallet an exchange publishes as its own is thousands of customers, and Raydium's pool authority is a pool: neither is
+  // "one of ten wallets" (ZEREBRO read 76% in ten wallets with Bybit's 46% among them; the true figure was 22%).
+  for (const h of holders) {
+    const known = h.owner ? KNOWN_OWNERS[h.owner] : undefined;
+    const issuer = solanaIssuerExchangeOf(h.owner, sym, cgId), ex = solanaExchangeOf(h.owner, sym, cgId);
+    if (known) Object.assign(h, { category: known.category, category_confidence: 'high', label: known.name, label_source: 'onchain_program' });
+    else if (h.category !== 'unknown') continue; // a program-owned account is whatever its program says
+    else if (issuer) Object.assign(h, { category: 'project_controlled', category_confidence: 'high', label: `${issuer}, the exchange that issued this token`, label_source: 'issuer_exchange' });
+    else if (ex) Object.assign(h, { category: 'cex', category_confidence: 'high', label: `${ex} (published wallet)`, label_source: 'exchange_list' });
+  }
+  return [tok.ref, own.ref];
+}
+
 export const solanaAdapter: ChainAdapter = {
   family: 'solana',
   cgPlatform: () => 'solana',
   nansenChain: () => 'solana',
 
   async collect(ctx: ScanContext, mint: string, market): Promise<ChainFacts> {
-    // `exclude` = an endpoint's source id (e.g. 'solana_rpc:helius') to skip, so a second read of the same
-    // fact comes from a different operator and counts as an independent source.
-    const rpc = (method: string, params: unknown[], which: 'default' | 'largest' = 'default', exclude?: string) =>
-      ctx.rpc<any>('solana_rpc', endpoints(which).filter((e) => `solana_rpc:${e.name}` !== exclude), method, params);
+    const rpc = solanaRpc(ctx);
 
     // ---- mint account: decimals, supply, authorities, program, Token-2022 extensions
     const acct = await rpc('getAccountInfo', [mint, { encoding: 'jsonParsed' }]);
@@ -180,40 +217,11 @@ export const solanaAdapter: ChainAdapter = {
       const holders: Holder[] = accts.map((a) => ({ address: a.address, amount: Number(BigInt(a.amount)) / 10 ** a.decimals, pct: round((Number(BigInt(a.amount)) / 10 ** a.decimals / totalOnchain.value) * 100), category: 'unknown' }));
       const refs: SourceRef[] = [largest.ref, supplyRes.ref];
       // Owners of the token accounts, then the program that owns each owner.
-      let ownersRead = false;
-      const tok = await rpc('getMultipleAccounts', [holders.map((h) => h.address), { encoding: 'jsonParsed' }]);
-      if (tok.ok) {
-        (tok.data?.value ?? []).forEach((v: any, i: number) => (holders[i].owner = v?.data?.parsed?.info?.owner));
-        const owners = [...new Set(holders.map((h) => h.owner).filter(Boolean))] as string[];
-        const own = owners.length ? await rpc('getMultipleAccounts', [owners, { encoding: 'base64', dataSlice: { offset: 0, length: 0 } }]) : null;
-        if (own?.ok) {
-          ownersRead = true;
-          const progOf = new Map(owners.map((o, i) => [o, own.data?.value?.[i]?.owner as string | undefined]));
-          for (const h of holders) {
-            const p = h.owner ? progOf.get(h.owner) : undefined;
-            if (p && p !== SYSTEM_PROGRAM) {
-              const known = KNOWN_PROGRAM_OWNERS[p];
-              h.category = known?.category ?? 'contract';
-              h.category_confidence = known ? 'high' : 'low';
-              h.label = known?.name ?? `program-owned (${p})`;
-              h.label_source = 'onchain_program';
-            }
-          }
-          // A wallet an exchange publishes as its own is thousands of customers, and Raydium's pool authority is a pool: neither is
-          // "one of ten wallets" (ZEREBRO read 76% in ten wallets with Bybit's 46% among them; the true figure was 22%).
-          const sym = market?.symbol && usable(market.symbol) ? String(market.symbol.value) : null;
-          const cgId = market?.coingecko_id && usable(market.coingecko_id) ? String(market.coingecko_id.value) : null;
-          for (const h of holders) {
-            const known = h.owner ? KNOWN_OWNERS[h.owner] : undefined;
-            const issuer = solanaIssuerExchangeOf(h.owner, sym, cgId), ex = solanaExchangeOf(h.owner, sym, cgId);
-            if (known) Object.assign(h, { category: known.category, category_confidence: 'high', label: known.name, label_source: 'onchain_program' });
-            else if (h.category !== 'unknown') continue; // a program-owned account is whatever its program says
-            else if (issuer) Object.assign(h, { category: 'project_controlled', category_confidence: 'high', label: `${issuer}, the exchange that issued this token`, label_source: 'issuer_exchange' });
-            else if (ex) Object.assign(h, { category: 'cex', category_confidence: 'high', label: `${ex} (published wallet)`, label_source: 'exchange_list' });
-          }
-          refs.push(tok.ref, own.ref);
-        }
-      }
+      const sym = market?.symbol && usable(market.symbol) ? String(market.symbol.value) : null;
+      const cgId = market?.coingecko_id && usable(market.coingecko_id) ? String(market.coingecko_id.value) : null;
+      const named = await nameSolanaOwners(rpc, holders, sym, cgId);
+      const ownersRead = named !== null;
+      if (named) refs.push(...named);
       // without the owners and their programs a pool or a lock looks like a wallet
       if (!ownersRead) for (const h of holders) h.unchecked = true;
       // Labels (paid, small): Nansen labels wallet OWNERS on Solana.

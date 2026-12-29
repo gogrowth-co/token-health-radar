@@ -1,15 +1,16 @@
-// The largest holders of one EVM token, for the site chat (mcp-chat). Same sources and order as the scan (evm.ts): Chainbase (top 100),
+// The largest holders of one token, for the site chat (mcp-chat). Solana: see fetchSolanaHolderList. EVM: same sources and order as the scan (evm.ts): Chainbase (top 100),
 // then Ethplorer (Ethereum only, 20), then GoPlus (10). Shares are of the token's on-chain supply on this network, computed from
 // balances, never a share of the fetched list. A source that does not answer is reported by name so the chat can tell the visitor.
 import type { FetchResult, ScanContext } from './http.ts';
 import { EVM_CHAINS, goplusAuth, nameKnownHolder } from './evm.ts';
 import { applyLabel, type Holder, type HolderCategory, round } from './holders.ts';
+import { isValidSolanaAddress, nameSolanaOwners, solanaRpc } from './solana.ts';
 
 const CHAIN_ALIASES: Record<string, string> = {
   eth: '0x1', ethereum: '0x1', bsc: '0x38', bnb: '0x38', base: '0x2105', arbitrum: '0xa4b1', polygon: '0x89', matic: '0x89', optimism: '0xa',
 };
 
-export type HolderSource = 'Chainbase' | 'Ethplorer' | 'GoPlus';
+export type HolderSource = 'Chainbase' | 'Ethplorer' | 'GoPlus' | 'Solana network' | 'Solana network, holder count from GeckoTerminal';
 export interface HolderList {
   network: string;
   source: HolderSource;
@@ -26,7 +27,7 @@ export type HolderAnswer =
   | { status: Refused; network: string; down: string[] };
 
 /** Nobody in particular controls what sits here. A treasury or the issuer's own exchange is not in this list: that is one party's supply. */
-const NOT_ONE_HOLDER: HolderCategory[] = ['burn', 'lock_or_vesting', 'bridge', 'dex_pool', 'cex'];
+const NOT_ONE_HOLDER: HolderCategory[] = ['burn', 'lock_or_vesting', 'bridge', 'dex_pool', 'bonding_curve', 'cex'];
 
 /** No answer at all (error, refusal, timeout). "Not found" is an answer. */
 const isDown = (r: FetchResult) => !r.ok && r.reason !== 'not_found' && r.reason !== 'no_data';
@@ -92,7 +93,6 @@ export async function fetchHolderList(ctx: ScanContext, chainInput: string, addr
     const missing = count !== null && (others > 0 ? (100 - listed) / others > hs[hs.length - 1].pct * 2 : listed < 90);
     return listed > 101 || missing ? (rejected++, null) : hs;
   };
-  const share = (hs: Holder[]) => round(hs.slice(0, 10).reduce((t, h) => t + h.pct, 0), 2);
   let source: HolderSource = 'Chainbase';
   let holders = sound(cb?.ok && cb.data?.code === 0 ? cb.data.data : null, (r) => [r.wallet_address, r.original_amount], 10 ** decimals);
   if (!holders && chain.ethplorer) {
@@ -128,7 +128,14 @@ export async function fetchHolderList(ctx: ScanContext, chainInput: string, addr
     else if (t?.is_locked === 1) h.label = 'locked';
     else if (t?.is_contract === 1) h.label = 'contract';
   }
-  const known = (h: Holder) => h.category_confidence === 'high' && NOT_ONE_HOLDER.includes(h.category) && (h.category !== 'cex' || symbol !== null);
+  return { status: 'ok', down, notes, list: summarize(network, source, count, holders, symbol !== null) };
+}
+
+const share = (hs: Holder[]) => round(hs.slice(0, 10).reduce((t, h) => t + h.pct, 0), 2);
+
+/** The list a visitor sees, from holders sorted by share. `exchangesSure`: we know the token's symbol, so an exchange's own token is told apart. */
+function summarize(network: string, source: HolderSource, count: number | null, holders: Holder[], exchangesSure: boolean): HolderList {
+  const known = (h: Holder) => h.category_confidence === 'high' && NOT_ONE_HOLDER.includes(h.category) && (h.category !== 'cex' || exchangesSure);
   const outside = holders.filter((h) => !known(h));
   const burned = holders.filter((h) => known(h) && h.category === 'burn').reduce((t, h) => t + h.pct, 0);
   const top10 = share(holders);
@@ -139,19 +146,63 @@ export async function fetchHolderList(ctx: ScanContext, chainInput: string, addr
   const missing = Math.max(0, 10 - outside.length) * holders[holders.length - 1].pct;
   const judged = holders.length >= 10 && burned < 99.9 ? (share(outside) + missing) / (1 - burned / 100) : top10;
   return {
-    status: 'ok',
-    down,
-    notes,
-    list: {
-      network,
-      source,
-      totalHolders: count,
-      topHolders: holders.slice(0, 10).map((h) => ({ address: h.address, percentage: h.pct, balance: h.amount, ...(h.label ? { label: h.label } : {}) })),
-      top10Percentage: top10,
-      ...(top10Outside !== undefined ? { top10OutsidePercentage: top10Outside } : {}),
-      concentrationRisk: judged > 80 ? 'High' : judged > 50 ? 'Medium' : 'Low',
-    },
+    network,
+    source,
+    totalHolders: count,
+    topHolders: holders.slice(0, 10).map((h) => ({ address: h.address, percentage: h.pct, balance: h.amount, ...(h.label ? { label: h.label } : {}) })),
+    top10Percentage: top10,
+    ...(top10Outside !== undefined ? { top10OutsidePercentage: top10Outside } : {}),
+    concentrationRisk: judged > 80 ? 'High' : judged > 50 ? 'Medium' : 'Low',
   };
+}
+
+const INCINERATOR = '1nc1nerator11111111111111111111111111111111'; // docs.solanalabs.com: what is sent here is destroyed
+/** The largest holders of a Solana token, read the way the scan reads them (solana.ts): the network itself lists the 20 largest accounts,
+ *  shares are of the on-chain supply, accounts of the same owner count as one holder. The number of holders is GeckoTerminal's. Until
+ *  2026-12-29 the chat asked Helius for 50 accounts in no order and called them the supply: every token had "50 holders". */
+export async function fetchSolanaHolderList(ctx: ScanContext, input: string, coingeckoId: string | null = null): Promise<HolderAnswer> {
+  const network = 'Solana', rpc = solanaRpc(ctx);
+  let mint = input.trim();
+  // Solana addresses are case-sensitive and our database keeps them in lower case (a link from the dashboard): CoinGecko knows the exact one.
+  if (mint === mint.toLowerCase() && coingeckoId) {
+    const cg = await ctx.fetchJson('coingecko', `https://api.coingecko.com/api/v3/coins/${encodeURIComponent(coingeckoId)}?localization=false&tickers=false&market_data=false&community_data=false&developer_data=false`, { retries: 1, timeoutMs: 6_000 });
+    const exact = cg.ok ? cg.data?.platforms?.solana : null;
+    if (typeof exact === 'string' && exact.toLowerCase() === mint) mint = exact;
+    else if (isDown(cg)) return { status: 'unavailable', network, down: ['CoinGecko'] };
+  }
+  if (!isValidSolanaAddress(mint)) return { status: 'not_listed', network, down: [] };
+  const [sup, largest, gt] = await Promise.all([
+    rpc('getTokenSupply', [mint]),
+    rpc('getTokenLargestAccounts', [mint], 'largest'),
+    ctx.fetchJson('geckoterminal', `https://api.geckoterminal.com/api/v2/networks/solana/tokens/${mint}/info`, { headers: { Accept: 'application/json' }, retries: 1, timeoutMs: 8_000 }),
+  ]);
+  const down = isDown(gt) ? ['GeckoTerminal'] : [];
+  // "not a Token mint" is the network's answer about this address, not a failure
+  if (!sup.ok && /could not find (account|mint)|not a token mint|invalid param/i.test(sup.detail ?? '')) return { status: 'not_listed', network, down };
+  if (!sup.ok || !largest.ok || !Array.isArray(largest.data?.value)) return { status: 'unavailable', network, down: ["the Solana network's servers", ...down] };
+  const decimals = Number(sup.data?.value?.decimals), supply = Number(sup.data?.value?.amount) / 10 ** decimals;
+  if (!(supply > 0)) return { status: 'no_supply', network, down };
+
+  const accounts: Holder[] = largest.data.value
+    .map((a: any) => ({ address: String(a?.address), amount: Number(a?.amount) / 10 ** decimals, category: 'unknown' as const, pct: 0 }))
+    .filter((h: Holder) => h.amount > 0);
+  if (!accounts.length) return { status: 'not_listed', network, down };
+  for (const h of accounts) h.pct = round((h.amount / supply) * 100);
+  if (accounts.reduce((t, h) => t + h.pct, 0) > 101) return { status: 'inconsistent', network, down };
+
+  const g = gt.ok ? gt.data?.data?.attributes : null;
+  const symbol = typeof g?.symbol === 'string' && g.symbol ? g.symbol : null;
+  const named = await nameSolanaOwners(rpc, accounts, symbol, coingeckoId);
+  const notes = named ? [] : ['we could not read who owns these accounts, so pools and exchanges are not named'];
+  const byOwner = new Map<string, Holder>();
+  for (const h of accounts) {
+    const key = h.owner ?? h.address, seen = byOwner.get(key);
+    if (seen) Object.assign(seen, { amount: seen.amount + h.amount, pct: round(seen.pct + h.pct) });
+    else byOwner.set(key, { ...h, address: key, ...(key === INCINERATOR ? { category: 'burn', category_confidence: 'high', label: 'burn address' } : h.category === 'contract' ? { label: 'contract' } : {}) } as Holder);
+  }
+  const holders = [...byOwner.values()].sort((x, y) => y.pct - x.pct);
+  const count = Number(g?.holders?.count) > 0 ? Number(g.holders.count) : null;
+  return { status: 'ok', down, notes, list: summarize(network, count === null ? 'Solana network' : 'Solana network, holder count from GeckoTerminal', count, holders, symbol !== null) };
 }
 
 const names = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
@@ -160,6 +211,11 @@ const names = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1
 export function sourceNotice(answer: HolderAnswer): string | null {
   if (answer.status !== 'ok') return null;
   const { down, list } = answer, parts: string[] = [];
+  if (list.network === 'Solana') {
+    if (down.length) parts.push('GeckoTerminal did not answer just now, so the total number of holders is missing');
+    parts.push(...answer.notes);
+    return parts.length ? `Note: ${parts.join('. Also, ')}.` : null;
+  }
   const lists = down.filter((d) => d !== 'GoPlus');
   if (lists.length) parts.push(`${names(down)} did not answer just now, so this comes from ${list.source}${list.totalHolders === null ? ' and the total number of holders is missing' : ''}`);
   else if (down.length) parts.push('GoPlus did not answer just now, so some contracts may be missing their label');
@@ -171,6 +227,7 @@ export function sourceNotice(answer: HolderAnswer): string | null {
 export function holderText(symbol: string, answer: HolderAnswer): string {
   if (answer.status === 'unsupported_network') return `I can't read holders for ${symbol} on this network. I cover Ethereum, BNB Chain, Base, Arbitrum, Polygon, Optimism and Solana.`;
   if (answer.status === 'not_listed') return `None of our holder sources lists ${symbol} on ${answer.network}. The token may be too new or too small to be indexed.`;
+  if (answer.status === 'no_supply' && answer.network === 'Solana') return `${symbol} has no token supply on Solana that can be split into holder shares. That is normal for SOL itself, the network's own coin.`;
   if (answer.status === 'no_supply') return `The contract of ${symbol} reports no supply on ${answer.network}, so there are no holder shares to show.`;
   if (answer.status === 'inconsistent') return `I won't show holders for ${symbol}: the lists we got do not add up against its supply on ${answer.network}. This happens with a network's own coin and with tokens that keep balances in an unusual way.${answer.down.length ? ` ${names(answer.down)} did not answer, so it is worth asking again in a few minutes.` : ''}`;
   if (answer.status !== 'ok') return `I can't show the holders of ${symbol} right now: ${names(answer.down)} did not answer. This is a problem on our side, not a finding about the token. Please try again in a few minutes.`;
