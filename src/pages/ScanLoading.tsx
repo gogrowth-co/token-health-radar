@@ -1,3 +1,4 @@
+import { isConnectionError } from "@/lib/fetchWithLimit";
 import { scanFailReason, scoreBucket, trackScan } from "@/lib/analytics";
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -152,6 +153,7 @@ export default function ScanLoading() {
       if (scanError) {
         console.error('[SCAN-LOADING] Comprehensive scan error:', scanError);
         failReason = scanFailReason(scanError);
+        if (isConnectionError(scanError)) throw scanError;
         throw new Error(scanError.message || 'Failed to perform comprehensive token analysis');
       }
 
@@ -189,8 +191,9 @@ export default function ScanLoading() {
 
       trackScan('failed', { chain: normalizedChain, reason: failReason ?? scanFailReason(error) });
       setScanStatus('error');
-      setErrorMessage(error.message || 'An error occurred during comprehensive token analysis');
-      toast.error('Comprehensive scan failed: ' + (error.message || 'Unknown error'));
+      const words = isConnectionError(error) ? "The scan didn't answer. It may be your connection or a problem on our side. It says nothing about the token." : error.message || 'An error occurred during comprehensive token analysis';
+      setErrorMessage(words);
+      toast.error(words);
     }
   };
 

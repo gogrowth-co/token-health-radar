@@ -1,3 +1,4 @@
+import LoadError from "@/components/LoadError";
 import { useSearchParams, Link } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { Helmet } from "@/components/ui/helmet";
@@ -28,6 +29,8 @@ export default function AgentScanSearch() {
   const chain = params.get("chain") || "base";
   const [results, setResults] = useState<AgentEntry[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const isNumericQuery = /^\d+$/.test(query.trim());
 
   useEffect(() => {
@@ -41,6 +44,7 @@ export default function AgentScanSearch() {
       }
 
       setLoading(true);
+      setFailed(false);
 
       try {
         const [liveSearchResult, cachedSearchResult] = await Promise.allSettled([
@@ -98,16 +102,20 @@ export default function AgentScanSearch() {
         }
 
         setResults(Array.from(seen.values()).slice(0, 20));
+        const answered = liveSearchResult.status === "fulfilled" && !liveSearchResult.value.error
+          && cachedSearchResult.status === "fulfilled" && !cachedSearchResult.value.error;
+        setFailed(!answered && seen.size === 0);
       } catch (err) {
         console.error("Search error:", err);
         setResults([]);
+        setFailed(true);
       } finally {
         setLoading(false);
       }
     }
 
     search();
-  }, [query, chain, isNumericQuery]);
+  }, [query, chain, isNumericQuery, attempt]);
 
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground">
@@ -152,6 +160,8 @@ export default function AgentScanSearch() {
               <Skeleton key={i} className="h-16 w-full rounded-lg" />
             ))}
           </div>
+        ) : failed ? (
+          <LoadError what="the search results" onRetry={() => setAttempt((n) => n + 1)} />
         ) : !isNumericQuery && results.length === 0 ? (
           <div className="text-center py-16 space-y-3">
             <p className="text-muted-foreground">No agents found matching "{query}"</p>

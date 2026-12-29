@@ -1,3 +1,5 @@
+import LoadError from "@/components/LoadError";
+import { isConnectionError } from "@/lib/fetchWithLimit";
 import { useParams } from "react-router-dom";
 import { useEffect, useState, useRef } from "react";
 import { Helmet } from "@/components/ui/helmet";
@@ -10,6 +12,8 @@ import AgentCrossSell from "@/components/agent-scan/AgentCrossSell";
 import AgentScanLoading from "@/components/agent-scan/AgentScanLoading";
 import { calculateAgentTrustScore, type AgentScanData, type AgentTrustResult } from "@/lib/agent-scoring";
 import { supabase } from "@/integrations/supabase/client";
+
+const NO_ANSWER = "no_answer";
 
 export default function AgentScanResult() {
   const { chain, agentId } = useParams<{ chain: string; agentId: string }>();
@@ -38,7 +42,7 @@ export default function AgentScanResult() {
         setStep(5);
 
         if (fnError) {
-          setError(fnError.message || "Scan failed");
+          setError(isConnectionError(fnError) ? NO_ANSWER : fnError.message || "Scan failed");
           setLoading(false);
           return;
         }
@@ -58,7 +62,7 @@ export default function AgentScanResult() {
         setResult(trustResult);
         setLoading(false);
       } catch (err: any) {
-        setError(err.message || "Unknown error");
+        setError(isConnectionError(err) ? NO_ANSWER : err.message || "Unknown error");
         setLoading(false);
       }
     }
@@ -84,8 +88,14 @@ export default function AgentScanResult() {
         <Navbar />
         <main className="flex-1 flex items-center justify-center">
           <div className="text-center space-y-4 px-4">
-            <h1 className="text-2xl font-bold">Scan Failed</h1>
-            <p className="text-muted-foreground">{error || "Unable to scan this agent. Please try again."}</p>
+            {error === NO_ANSWER ? (
+              <LoadError as="h1" what="this agent's trust score" note="It says nothing about the agent." onRetry={() => window.location.reload()} />
+            ) : (
+              <>
+                <h1 className="text-2xl font-bold">Scan Failed</h1>
+                <p className="text-muted-foreground">{error || "Unable to scan this agent. Please try again."}</p>
+              </>
+            )}
           </div>
         </main>
         <Footer />

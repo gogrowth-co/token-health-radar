@@ -61,6 +61,8 @@ const queryClient = new QueryClient({
         if (error?.status >= 400 && error?.status < 500) {
           return false;
         }
+        // no answer within the time limit: say so now, instead of making the visitor wait for three more
+        if (/TimeoutError|AbortError|No answer in/.test(String(error?.message ?? error))) return false;
         return failureCount < 3;
       },
       staleTime: 60 * 60 * 1000, // 1 hour - token reports don't change frequently

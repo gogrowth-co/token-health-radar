@@ -5,12 +5,15 @@ import Footer from "@/components/Footer";
 import BlogTemplate from "@/components/cms/BlogTemplate";
 import { usePublicPage } from "@/hooks/usePublications";
 import NotFound from "./NotFound";
+import LoadError from "@/components/LoadError";
 import { Loader2 } from "lucide-react";
 
 export default function DynamicPage() {
   const { slug } = useParams();
-  const { data: page, isLoading } = usePublicPage(slug);
-  if (isLoading) return <div className="flex min-h-screen flex-col"><Navbar /><main className="flex flex-1 items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-primary" /></main><Footer /></div>;
+  const { data: page, isLoading, isError, refetch, isRefetching } = usePublicPage(slug);
+  if (isLoading || (isError && isRefetching)) return <div className="flex min-h-screen flex-col"><Navbar /><main className="flex flex-1 items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-primary" /></main><Footer /></div>;
+  // no answer is not "page not found"
+  if (isError) return <div className="flex min-h-screen flex-col"><Navbar /><main className="flex flex-1 items-center justify-center"><LoadError as="h1" what="this article" onRetry={() => refetch()} /></main><Footer /></div>;
   if (!page) return <NotFound />;
   const canonical = `https://tokenhealthscan.com/publications/${page.slug}`;
   const image = page.featured_image || "https://tokenhealthscan.com/lovable-uploads/tokenhealthscan-og.png";

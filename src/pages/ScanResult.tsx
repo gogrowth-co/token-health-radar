@@ -1,3 +1,5 @@
+import LoadError from "@/components/LoadError";
+import { isConnectionError } from "@/lib/fetchWithLimit";
 import { PRO_SCANS_PER_MONTH } from "@/lib/plans";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -36,6 +38,8 @@ enum ScanCategory {
   Development = "development"
 }
 
+const NO_ANSWER = "no_answer";
+
 export default function ScanResult() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -50,6 +54,7 @@ export default function ScanResult() {
   const [activeTab, setActiveTab] = useState<ScanCategory>(ScanCategory.Security);
   const [scanLimitData, setScanLimitData] = useState<any>(null);
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   
   // Get parameters from URL - support both formats and chain with normalization
   const tokenFromParam = searchParams.get("token") || "";
@@ -103,6 +108,7 @@ export default function ScanResult() {
   useEffect(() => {
     const loadScanData = async () => {
       const dataKey = `${chainId}:${tokenAddress}`;
+      let shown = false; // a recent copy is on the page already: a failed refresh must not replace it
       try {
         setLoading(true);
         setError(null);
@@ -132,6 +138,7 @@ export default function ScanResult() {
               console.log(`[CACHE] Using cached scan data (age: ${Math.round(cacheAge / 1000)}s)`);
               setScanDataKey(dataKey);
               setScanData(cachedEntry.data);
+              shown = true;
               setLoading(false); // Show cached data immediately!
               // Continue to fetch fresh data in background below
             } else {
@@ -156,7 +163,7 @@ export default function ScanResult() {
 
           if (tokenError) {
             console.error("[DB] token_data_cache query failed:", tokenError);
-            throw new Error(`Failed to load token data: ${tokenError.message}`);
+            throw isConnectionError(tokenError) ? new Error(NO_ANSWER) : new Error(`Failed to load token data: ${tokenError.message}`);
           }
 
           if (!tokenData) {
@@ -225,6 +232,10 @@ export default function ScanResult() {
 
           const cacheResults = await Promise.allSettled(cacheQueries.map(q => q.query));
           
+          // A score that did not arrive must never read as "not scored", and an old score must never stand in for the latest scan.
+          const lost = cacheResults.some((r, i) => !['descOverride', 'agentToken'].includes(cacheQueries[i].name) && (r.status === 'rejected' || (r.value as { error?: unknown }).error));
+          if (lost) throw new Error(NO_ANSWER);
+
           // Process cache results with proper error handling
           const cacheData: any = {};
           let hasValidScores = false;
@@ -322,7 +333,7 @@ export default function ScanResult() {
 
         } catch (dbError) {
           console.error("ScanResult: Database query error:", dbError);
-          setError(dbError instanceof Error ? dbError.message : "Failed to load scan data from database");
+          if (!shown) setError(dbError instanceof Error ? dbError.message : "Failed to load scan data from database");
         }
 
         setLoading(false);
@@ -334,7 +345,7 @@ export default function ScanResult() {
     };
 
     loadScanData();
-  }, [tokenAddress, chainId, coinGeckoId]); // Removed user and isAuthenticated to prevent unnecessary reloads
+  }, [tokenAddress, chainId, coinGeckoId, attempt]); // Removed user and isAuthenticated to prevent unnecessary reloads
 
   const handleCategoryChange = (category: ScanCategory) => {
     setActiveTab(category);
@@ -378,6 +389,20 @@ export default function ScanResult() {
             <Loader2 className="h-8 w-8 animate-spin text-primary" />
             <p className={isMobile ? "text-sm" : "text-base"}>Loading scan results...</p>
           </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
+  if (error === NO_ANSWER) {
+    return (
+      <div className="flex flex-col min-h-screen">
+        <Navbar />
+        <main className="flex-1 container px-4 py-8 flex items-center justify-center">
+          <LoadError as="h1" what="this scan result" note="It says nothing about the token." onRetry={() => setAttempt((n) => n + 1)}>
+            <Button variant="outline" onClick={() => navigate("/")}>Back to search</Button>
+          </LoadError>
         </main>
         <Footer />
       </div>
