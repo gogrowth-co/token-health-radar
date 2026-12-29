@@ -1,3 +1,4 @@
+import LoadError from "@/components/LoadError";
 import { useHorizonUnder } from "@/components/scene/useHorizonUnder";
 import ScanScene from "@/components/scene/ScanScene";
 import { scoreLabel } from "@/utils/scoreDisplay";
@@ -19,6 +20,7 @@ import { ArrowRight, Loader2, Shield } from "lucide-react";
 type ScanHistory = {
   id: string;
   token_address: string;
+  chain_id: string;
   score_total: number;
   scanned_at: string;
   token_name?: string;
@@ -58,6 +60,8 @@ export default function Dashboard() {
   const { isAdmin } = useUserRole();
   const [scans, setScans] = useState<ScanHistory[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const fetchScanHistory = async () => {
@@ -66,12 +70,14 @@ export default function Dashboard() {
         return;
       }
 
+      setFailed(false);
       try {
         const { data: scanData, error } = await supabase
           .from("token_scans")
           .select(`
             id, 
             token_address,
+            chain_id,
             score_total,
             scanned_at,
             token_data_cache (
@@ -85,6 +91,7 @@ export default function Dashboard() {
 
         if (error) {
           console.error("Error fetching scan history:", error);
+          setFailed(true);
           return;
         }
 
@@ -92,6 +99,7 @@ export default function Dashboard() {
         const formattedScans = scanData.map(scan => ({
           id: scan.id,
           token_address: scan.token_address,
+          chain_id: scan.chain_id,
           score_total: scan.score_total,
           scanned_at: scan.scanned_at,
           token_name: scan.token_data_cache?.name || "Unknown Token",
@@ -101,13 +109,14 @@ export default function Dashboard() {
         setScans(formattedScans);
       } catch (error) {
         console.error("Error in scan history fetch:", error);
+        setFailed(true);
       } finally {
         setLoading(false);
       }
     };
 
     fetchScanHistory();
-  }, [user]);
+  }, [user, attempt]);
 
   if (!isAuthenticated) {
     return (
@@ -159,6 +168,8 @@ export default function Dashboard() {
                     <div className="flex justify-center py-8">
                       <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
                     </div>
+                  ) : failed ? (
+                    <LoadError what="your scans" onRetry={() => { setLoading(true); setAttempt((n) => n + 1); }} />
                   ) : scans.length > 0 ? (
                     <div className="space-y-4">
                       {scans.map((scan) => (
@@ -175,7 +186,7 @@ export default function Dashboard() {
                               <p className="font-medium">{scoreLabel(scan.score_total, "Not scored")}</p>
                             </div>
                             <Button variant="outline" size="sm" asChild>
-                              <Link to={`/scan-result?token=${scan.token_address}`}>
+                              <Link to={`/scan-result?chain=${scan.chain_id}&address=${scan.token_address}`}>
                                 <ArrowRight className="h-4 w-4" />
                               </Link>
                             </Button>

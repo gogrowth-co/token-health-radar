@@ -1,3 +1,4 @@
+import LoadError from "@/components/LoadError";
 import type React from "react";
 import { toneColor } from "@/lib/scoreBand";
 import AgentCrossSell from "@/components/agent-scan/AgentCrossSell";
@@ -68,13 +69,21 @@ export default function AIAgents() {
   const [filter, setFilter] = useState("all");
   const [sort, setSort] = useState<"mcap" | "score">("mcap");
   const [refreshKey, setRefreshKey] = useState(0);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     async function load() {
-      const { data: agentData } = await supabase
+      setFailed(false);
+      const { data: agentData, error: agentError } = await supabase
         .from("agent_tokens")
         .select("*")
         .order("display_order", { ascending: true });
+
+      if (agentError) {
+        setFailed(true);
+        setLoading(false);
+        return;
+      }
 
       const list = agentData || [];
       setAgents(list);
@@ -91,6 +100,13 @@ export default function AIAgents() {
           supabase.from("token_community_cache").select("token_address, chain_id, score, updated_at").in("token_address", addresses),
           supabase.from("token_development_cache").select("token_address, chain_id, score, updated_at").in("token_address", addresses),
         ]);
+
+        // a missing answer would show scored tokens as never scanned
+        if ([secRes, tokRes, liqRes, comRes, devRes].some((r) => r.error)) {
+          setFailed(true);
+          setLoading(false);
+          return;
+        }
 
         const map: Record<string, { totalScore: number; count: number; latest: string }> = {};
 
@@ -229,7 +245,7 @@ export default function AIAgents() {
           <h1 className="text-4xl md:text-5xl font-bold mb-3">
             AI Agent Tokens
           </h1>
-          {!loading && (
+          {!loading && !failed && (
             <p className="text-muted-foreground">
               {agents.length} tokens tracked · {scannedCount} health-scored
             </p>
@@ -303,6 +319,8 @@ export default function AIAgents() {
               <Skeleton key={i} className="h-16 w-full rounded-lg" />
             ))}
           </div>
+        ) : failed ? (
+          <LoadError what="the AI agent tokens" onRetry={() => { setLoading(true); setRefreshKey((k) => k + 1); }} />
         ) : filtered.length === 0 ? (
           <p className="text-center text-muted-foreground py-16">
             No AI agent tokens found

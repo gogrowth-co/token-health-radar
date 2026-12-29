@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
+import LoadError from "@/components/LoadError";
 
 interface AgentEntry {
   agentId: string;
@@ -27,19 +28,23 @@ export default function AgentDirectory() {
   const [agents, setAgents] = useState<AgentEntry[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     async function load() {
       setLoading(true);
+      setFailed(false);
       try {
         // Query agent_scans for distinct agents on this chain
-        const { data } = await supabase
+        const { data, error } = await supabase
           .from("agent_scans")
           .select("agent_id, agent_name, chain, created_at")
           .eq("chain", chain)
           .order("created_at", { ascending: false })
           .limit(500);
 
+        if (error) setFailed(true);
         if (data) {
           // Deduplicate by agent_id, keep most recent scan
           const seen = new Map<string, AgentEntry>();
@@ -60,11 +65,12 @@ export default function AgentDirectory() {
         }
       } catch (err) {
         console.error("Directory fetch error:", err);
+        setFailed(true);
       }
       setLoading(false);
     }
     load();
-  }, [chain, page]);
+  }, [chain, page, attempt]);
 
   const totalPages = Math.ceil(total / pageSize);
 
@@ -121,6 +127,8 @@ export default function AgentDirectory() {
               <Skeleton key={i} className="h-16 w-full rounded-lg" />
             ))}
           </div>
+        ) : failed ? (
+          <LoadError what="the agent list" onRetry={() => setAttempt((n) => n + 1)} />
         ) : agents.length === 0 ? (
           <div className="text-center py-16 space-y-3">
             <p className="text-muted-foreground">No agents have been scanned on this chain yet.</p>

@@ -14,6 +14,7 @@ import TokenScore from "@/components/TokenScore";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { supabase } from "@/integrations/supabase/client";
+import LoadError from "@/components/LoadError";
 import { isScore, scoreLabel } from "@/utils/scoreDisplay";
 
 // Define interfaces for our token data
@@ -93,6 +94,8 @@ export default function TokenDirectory() {
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [tokens, setTokens] = useState<TokenReport[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [allCategories, setAllCategories] = useState<string[]>([]);
 
   // Fetch token reports from database
@@ -100,6 +103,7 @@ export default function TokenDirectory() {
     const fetchTokenReports = async () => {
       try {
         setIsLoading(true);
+        setFailed(false);
         
         console.log('Fetching token reports...');
         
@@ -111,6 +115,7 @@ export default function TokenDirectory() {
 
         if (reportsError) {
           console.error('Error fetching token reports:', reportsError);
+          setFailed(true);
           return;
         }
 
@@ -187,13 +192,14 @@ export default function TokenDirectory() {
         
       } catch (error) {
         console.error('Error in fetchTokenReports:', error);
+        setFailed(true);
       } finally {
         setIsLoading(false);
       }
     };
 
     fetchTokenReports();
-  }, []);
+  }, [attempt]);
 
   const filteredTokens = useMemo(() => {
     return tokens.filter(token => {
@@ -295,7 +301,7 @@ export default function TokenDirectory() {
           </div>
 
           {/* Results Summary */}
-          <div className="text-center mb-8">
+          <div className={failed ? "hidden" : "text-center mb-8"}>
             <p className="text-muted-foreground">
               {filteredTokens.length} {filteredTokens.length === 1 ? 'token' : 'tokens'} found
               {selectedCategory !== "all" && ` in ${selectedCategory}`}
@@ -354,7 +360,8 @@ export default function TokenDirectory() {
           </div>
 
           {/* Empty State */}
-          {filteredTokens.length === 0 && !isLoading && (
+          {failed && <LoadError what="the token reports" onRetry={() => setAttempt((n) => n + 1)} />}
+          {!failed && filteredTokens.length === 0 && !isLoading && (
             <div className="text-center py-12">
               <div className="mb-4">
                 <Search className="w-16 h-16 mx-auto text-muted-foreground opacity-50" />

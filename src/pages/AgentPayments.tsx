@@ -1,3 +1,5 @@
+import LoadError from "@/components/LoadError";
+import { fetchWithLimit } from "@/lib/fetchWithLimit";
 import { useEffect, useState } from "react";
 import { Helmet } from "@/components/ui/helmet";
 import Navbar from "@/components/Navbar";
@@ -49,12 +51,13 @@ const short = (s: string, n = 4) => (s.length > n * 2 + 1 ? `${s.slice(0, n)}…
 export default function AgentPayments() {
   const [ledger, setLedger] = useState<Ledger | null>(null);
   const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let alive = true;
     const load = async () => {
       try {
-        const res = await fetch(`${FUNCTIONS_URL}/x402-ledger?limit=200`);
+        const res = await fetchWithLimit(`${FUNCTIONS_URL}/x402-ledger?limit=200`);
         if (!res.ok) throw new Error(String(res.status));
         const data = (await res.json()) as Ledger;
         if (alive) {
@@ -71,7 +74,7 @@ export default function AgentPayments() {
       alive = false;
       clearInterval(timer);
     };
-  }, []);
+  }, [attempt]);
 
   const payers = ledger ? new Set(ledger.payments.map((p) => p.payer).filter(Boolean)).size : 0;
 
@@ -106,7 +109,7 @@ export default function AgentPayments() {
               <CardHeader className="pb-2">
                 <CardTitle className="text-sm font-medium text-muted-foreground">{s.label}</CardTitle>
               </CardHeader>
-              <CardContent>{s.value === null ? <Skeleton className="h-9 w-20" /> : <div className="text-3xl font-bold">{s.value}</div>}</CardContent>
+              <CardContent>{s.value === null ? (error ? <div className="text-3xl font-bold text-muted-foreground" title="Could not load">–</div> : <Skeleton className="h-9 w-20" />) : <div className="text-3xl font-bold">{s.value}</div>}</CardContent>
             </Card>
           ))}
         </section>
@@ -119,8 +122,9 @@ export default function AgentPayments() {
             {RULE.minLiquidity}) to the stored scores. Sasha screens candidate pools with it before it looks at them; the screen never
             opens a position.
           </p>
-          {error && <p className="text-sm text-destructive">Could not load the ledger. Try again in a moment.</p>}
-          <div className="overflow-x-auto rounded-lg border">
+          {error && ledger && <p className="text-sm text-muted-foreground">The latest payments could not be loaded. These are from a moment ago.</p>}
+          {error && !ledger && <LoadError what="the payment ledger" onRetry={() => { setError(false); setAttempt((n) => n + 1); }} />}
+          <div className={error && !ledger ? "hidden" : "overflow-x-auto rounded-lg border"}>
             <table className="w-full text-sm">
               <thead className="bg-muted/50 text-left">
                 <tr>
@@ -134,7 +138,7 @@ export default function AgentPayments() {
                 </tr>
               </thead>
               <tbody>
-                {!ledger &&
+                {!ledger && !error &&
                   Array.from({ length: 4 }).map((_, i) => (
                     <tr key={i}>
                       <td colSpan={7} className="p-3">

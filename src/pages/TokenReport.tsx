@@ -1,3 +1,4 @@
+import LoadError from "@/components/LoadError";
 import { useEffect, useState, useMemo, lazy, Suspense } from "react";
 import { useParams, Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -114,7 +115,7 @@ interface TokenCacheData {
 
 export default function TokenReport() {
   const { symbol } = useParams<{ symbol: string }>();
-  const { data, isLoading, error, refetch, isError } = useTokenReport(symbol);
+  const { data, isLoading, error, refetch, isError, isRefetching } = useTokenReport(symbol);
 
   // Signal to Netlify Prerender Extension that the page is ready
   useEffect(() => {
@@ -364,7 +365,7 @@ export default function TokenReport() {
   };
 
   // Guard: Show loading state until symbol param is available and data is loaded
-  if (isLoading || !symbol) {
+  if (isLoading || !symbol || (isError && isRefetching)) {
     return (
       <div className="min-h-screen bg-background">
         <Navbar />
@@ -384,6 +385,20 @@ export default function TokenReport() {
     const errorMessage = error as any;
     const isNotFound = errorMessage?.message === 'not_found';
 
+    if (!isNotFound) {
+      return (
+        <div className="min-h-screen bg-background">
+          <Navbar />
+          <div className="flex min-h-[400px] items-center justify-center">
+            <LoadError as="h1" what="this token report" note="It says nothing about the token." onRetry={() => refetch()}>
+              <Button asChild variant="outline"><Link to="/token">Browse all tokens</Link></Button>
+            </LoadError>
+          </div>
+          <Footer />
+        </div>
+      );
+    }
+
     return (
       <div className="min-h-screen bg-background">
         <Navbar />
@@ -391,13 +406,10 @@ export default function TokenReport() {
           <div className="text-center max-w-md">
             <XCircle className="h-16 w-16 text-danger mx-auto mb-4" />
             <h1 className="text-2xl font-bold mb-4">
-              {isNotFound ? 'Report Not Found' : 'Failed to Load Report'}
+              Report Not Found
             </h1>
             <p className="text-muted-foreground mb-6">
-              {isNotFound
-                ? "The token report you're looking for doesn't exist or hasn't been generated yet."
-                : "We encountered an issue loading this report. This might be a temporary network problem."
-              }
+              {"The token report you're looking for doesn't exist or hasn't been generated yet."}
             </p>
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <Button onClick={() => refetch()} variant="default">

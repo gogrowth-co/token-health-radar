@@ -1,3 +1,4 @@
+import { isConnectionError } from "@/lib/fetchWithLimit";
 import { useState, useEffect, useRef } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
@@ -199,7 +200,7 @@ export default function CopilotPanel({ token, standalone = false }: CopilotPanel
         console.error('[COPILOT] Function error:', funcError);
         const errorMessage: ChatMessage = {
           role: 'assistant',
-          text: `Request failed: ${funcError.message}`,
+          text: isConnectionError(funcError) ? "I didn't get an answer in time. It may be your connection or a problem on our side. Please ask again." : `Request failed: ${funcError.message}`,
           timestamp: new Date()
         };
         setMessages(prev => [...prev.slice(0, -1), errorMessage]);

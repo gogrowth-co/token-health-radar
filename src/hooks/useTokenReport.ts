@@ -79,7 +79,7 @@ async function fetchTokenReport(symbol: string): Promise<TokenReportResponse> {
 
   if (reportError) {
     console.error('Error loading report:', reportError);
-    throw new Error('Failed to load report');
+    throw new Error(`Failed to load report: ${reportError.message}`);
   }
 
   if (!reportResult) {
@@ -123,6 +123,8 @@ export function useTokenReport(symbol: string | undefined) {
       if (error?.message === 'not_found') {
         return false;
       }
+      // No answer within the time limit: the page says so and offers "Try again"
+      if (/TimeoutError|AbortError|No answer in/.test(error?.message ?? '')) return false;
       // Retry network errors up to 3 times
       return failureCount < 3;
     },
