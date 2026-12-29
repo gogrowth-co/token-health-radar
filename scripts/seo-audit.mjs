@@ -15,7 +15,6 @@ const ROUTES = [
   "/",
   "/pricing",
   "/token-scan-guide",
-  "/token-sniffer-comparison",
   "/solana-launchpads",
   "/ethereum-launchpads",
   "/ai-agents",
